@@ -45,7 +45,7 @@ func TestOAuthMetadata(t *testing.T) {
 			if metadata.ClientID != host.origin+filename {
 				t.Fatalf("wrong client ID: %s", metadata.ClientID)
 			}
-			if metadata.Scope != "atproto transition:generic transition:email transition:chat.bsky identity:handle" {
+			if metadata.Scope != "atproto transition:generic transition:email transition:chat.bsky identity:handle space:racing.puppykitty.drive?manage=create repo:net.bisks.dislike?action=create&action=delete" {
 				t.Fatal("incorrect advertised scopes")
 			}
 			redirect := host.origin + "/auth/web/callback"

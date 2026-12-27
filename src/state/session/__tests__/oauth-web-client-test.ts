@@ -14,6 +14,7 @@ jest.mock('../oauth-scopes', () => ({
 
 const prodScope =
   'atproto transition:generic transition:email transition:chat.bsky'
+const advertisedScope = `${prodScope} identity:handle space:racing.puppykitty.drive?manage=create repo:net.bisks.dislike?action=create&action=delete`
 const originalBaseUrl = process.env.EXPO_PUBLIC_OAUTH_BASE_URL
 const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window')
 
@@ -53,20 +54,20 @@ it('keeps the prod client identity and SDK storage when AppView routing changes'
   expect(mockClient).toHaveBeenCalledWith({
     clientMetadata: expect.objectContaining({
       client_id: 'https://witchsky.app/oauth-client-metadata.json',
-      scope: `${prodScope} identity:handle`,
+      scope: advertisedScope,
     }),
     identityResolver: {},
   })
 })
 
-it('advertises optional handle access in the loopback client ID', () => {
+it('advertises optional scopes in the loopback client ID', () => {
   const {getWebOAuthClient} = loadClient('localhost', '8081')
   getWebOAuthClient()
   const redirect = 'http://127.0.0.1:8081/'
   expect(mockClient).toHaveBeenCalledWith(
     expect.objectContaining({
       clientMetadata: expect.objectContaining({
-        client_id: `http://localhost?redirect_uri=${encodeURIComponent(redirect)}&scope=${encodeURIComponent(`${prodScope} identity:handle`)}`,
+        client_id: `http://localhost?redirect_uri=${encodeURIComponent(redirect)}&scope=${encodeURIComponent(advertisedScope)}`,
         redirect_uris: [redirect],
       }),
     }),

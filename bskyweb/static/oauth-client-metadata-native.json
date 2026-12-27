@@ -5,7 +5,7 @@
   "redirect_uris": [
     "racing.puppykitty.app:/auth/callback"
   ],
-  "scope": "atproto transition:generic transition:email transition:chat.bsky identity:handle",
+  "scope": "atproto transition:generic transition:email transition:chat.bsky identity:handle space:racing.puppykitty.drive?manage=create repo:net.bisks.dislike?action=create&action=delete",
   "token_endpoint_auth_method": "none",
   "response_types": [
     "code"

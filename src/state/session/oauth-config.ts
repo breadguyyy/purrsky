@@ -258,7 +258,15 @@ export function createOAuthMetadata({
     redirect_uris: [
       native ? nativeRedirectUri(baseUrl) : `${baseUrl}/auth/web/callback`,
     ] as [string],
-    scope: buildOAuthScope(appview, chat, ['handle', 'email']),
+    /*
+     * Authorization servers reject a request for any scope missing here with
+     * `invalid_scope`, so advertise everything the app may ask for later.
+     */
+    scope: buildOAuthScope(
+      appview,
+      chat,
+      Object.keys(OPTIONAL_OAUTH_SCOPES) as OAuthPermission[],
+    ),
     token_endpoint_auth_method: 'none' as const,
     response_types: ['code'] as ['code'],
     grant_types: ['authorization_code', 'refresh_token'] as [

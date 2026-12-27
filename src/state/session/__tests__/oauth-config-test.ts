@@ -6,13 +6,15 @@ import {
   hasOAuthPermission,
   isNativeRedirectUrl,
   nativeRedirectUri,
+  type OAuthPermission,
+  OPTIONAL_OAUTH_SCOPES,
 } from '../oauth-config'
 
 const prodScope =
   'atproto transition:generic transition:email transition:chat.bsky'
 
 it.each([false, true])(
-  'preserves prod client identity and advertises optional handle access (native=%s)',
+  'preserves prod client identity and declares every requestable scope (native=%s)',
   native => {
     const metadata = createOAuthMetadata({
       baseUrl: 'https://witchsky.app',
@@ -21,7 +23,12 @@ it.each([false, true])(
     expect(metadata.client_id).toBe(
       `https://witchsky.app/oauth-client-metadata${native ? '-native' : ''}.json`,
     )
-    expect(metadata.scope).toBe(`${prodScope} identity:handle`)
+    const permissions = Object.keys(OPTIONAL_OAUTH_SCOPES) as OAuthPermission[]
+    const declared = metadata.scope.split(' ')
+    for (const permission of permissions) {
+      const requested = buildOAuthScope(undefined, undefined, [permission])
+      expect(declared).toEqual(expect.arrayContaining(requested.split(' ')))
+    }
     expect(metadata.redirect_uris).toEqual([
       native
         ? 'app.witchsky:/auth/callback'

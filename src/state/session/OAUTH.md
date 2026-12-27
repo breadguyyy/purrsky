@@ -6,6 +6,10 @@ web builds generate it automatically for both hosting outputs.
 
 Witchsky uses the production grant:
 `atproto transition:generic transition:email transition:chat.bsky`.
+The metadata also declares every scope in `OPTIONAL_OAUTH_SCOPES`, which the app
+requests only when a feature needs it. Authorization servers read the hosted
+metadata, so after adding one, run `pnpm oauth:generate` and deploy both metadata
+hosts; until then requests for it fail with `invalid_scope`.
 Web and native keep the original metadata URLs without audience query parameters.
 Custom AppViews change request routing, not the OAuth client identity or grant.
 Loopback development also retains prod's root redirect and client-ID encoding.
