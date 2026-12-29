@@ -1,0 +1,23 @@
+diff --git a/src/sha256.js b/src/sha256.js
+--- a/src/sha256.js
++++ b/src/sha256.js
+@@ -63,7 +63,7 @@
+ 
+   var createMethod = function (is224) {
+     var method = createOutputMethod('hex', is224);
+-    if (NODE_JS) {
++    if (NODE_JS && typeof module === 'object' && typeof module.require === 'function') {
+       method = nodeWrap(method, is224);
+     }
+     method.create = function () {
+@@ -80,8 +80,8 @@
+   };
+ 
+   var nodeWrap = function (method, is224) {
+-    var crypto = eval("require('crypto')");
+-    var Buffer = eval("require('buffer').Buffer");
++    var crypto = module.require('crypto');
++    var Buffer = module.require('buffer').Buffer;
+     var algorithm = is224 ? 'sha224' : 'sha256';
+     var nodeMethod = function (message) {
+       if (typeof message === 'string') {

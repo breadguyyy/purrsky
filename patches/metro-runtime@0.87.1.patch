@@ -1,0 +1,12 @@
+diff --git a/src/modules/HMRClient.js b/src/modules/HMRClient.js
+--- a/src/modules/HMRClient.js
++++ b/src/modules/HMRClient.js
+@@ -6,7 +6,7 @@ const inject = ({ module: [id, code], sourceURL }) => {
+   if (global.globalEvalWithSourceUrl) {
+     global.globalEvalWithSourceUrl(code, sourceURL);
+   } else {
+-    eval(code);
++    (0, eval)(code);
+   }
+ };
+ const injectUpdate = (update) => {

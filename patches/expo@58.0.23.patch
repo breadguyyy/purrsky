@@ -57,3 +57,31 @@ index f2ee3f5a326e01a0f974d935521437d03a06172a..36ffedf3cf7050ea1eeb781f4eeb3bfa
    ],
    "main": "build/Expo.js",
    "module": "build/Expo.js",
+diff --git a/build/async-require/fetchThenEvalJs.js b/build/async-require/fetchThenEvalJs.js
+--- a/build/async-require/fetchThenEvalJs.js
++++ b/build/async-require/fetchThenEvalJs.js
+@@ -16,8 +16,8 @@
+             throw new Error(JSON.parse(body).message || `Unknown error fetching '${url}'`);
+         }
+         if (status === 200) {
+-            // eslint-disable-next-line no-eval
+-            return eval(body);
++            // Split bundles register modules in the global runtime.
++            return (0, eval)(body);
+         } else {
+             // Format Metro errors if possible.
+             if (process.env.NODE_ENV === 'development') {
+diff --git a/src/async-require/fetchThenEvalJs.ts b/src/async-require/fetchThenEvalJs.ts
+--- a/src/async-require/fetchThenEvalJs.ts
++++ b/src/async-require/fetchThenEvalJs.ts
+@@ -22,8 +22,8 @@ export function fetchThenEvalAsync(url: string): Promise<void> {
+     }
+ 
+     if (status === 200) {
+-      // eslint-disable-next-line no-eval
+-      return eval(body);
++      // Split bundles register modules in the global runtime.
++      return (0, eval)(body);
+     } else {
+       // Format Metro errors if possible.
+       if (process.env.NODE_ENV === 'development') {

@@ -52,3 +52,43 @@ index 372d855472d852d356a15840b5d862e5219ce4a9..3a3c31e87ff7a91692f725b9c78c1e8c
  @MainActor
  private func getDeviceName() -> String {
    #if os(iOS) || os(tvOS)
+diff --git a/build/uuid/index.web.js b/build/uuid/index.web.js
+--- a/build/uuid/index.web.js
++++ b/build/uuid/index.web.js
+@@ -6,12 +6,10 @@ function uuidv4() {
+     process.env.NODE_ENV === 'test' || // Node.js has supported global crypto since v15.
+     typeof crypto === 'undefined' && // Only use abstract imports in server environments.
+     typeof window === 'undefined') {
+-        // NOTE: Metro statically extracts all `require` statements to resolve them for environments
+-        // that don't support `require` natively. Here we check if we're running in a server environment
+-        // by using the standard `typeof window` check, then running `eval` to skip Metro's static
+-        // analysis and keep the `require` statement intact for runtime evaluation.
+-        // eslint-disable-next-line no-eval
+-        return eval('require')('node:crypto').randomUUID();
++        // Use the Node module loader when it is available without a static require.
++        if (typeof module !== 'undefined' && typeof module.require === 'function') {
++            return module.require('node:crypto').randomUUID();
++        }
+     }
+     return crypto.randomUUID();
+ }
+diff --git a/src/uuid/index.web.ts b/src/uuid/index.web.ts
+--- a/src/uuid/index.web.ts
++++ b/src/uuid/index.web.ts
+@@ -12,12 +12,10 @@ function uuidv4(): string {
+       // Only use abstract imports in server environments.
+       typeof window === 'undefined')
+   ) {
+-    // NOTE: Metro statically extracts all `require` statements to resolve them for environments
+-    // that don't support `require` natively. Here we check if we're running in a server environment
+-    // by using the standard `typeof window` check, then running `eval` to skip Metro's static
+-    // analysis and keep the `require` statement intact for runtime evaluation.
+-    // eslint-disable-next-line no-eval
+-    return eval('require')('node:crypto').randomUUID();
++    // Use the Node module loader when it is available without a static require.
++    if (typeof module !== 'undefined' && typeof module.require === 'function') {
++      return module.require('node:crypto').randomUUID();
++    }
+   }
+ 
+   return crypto.randomUUID();
