@@ -11,15 +11,13 @@ import {
 async function imageSize(
   uri: string,
 ): Promise<{width: number; height: number} | undefined> {
-  const {promise, resolve} = Promise.withResolvers<
-    {width: number; height: number} | undefined
-  >()
-  Image.getSize(
-    uri,
-    (width, height) => resolve(width && height ? {width, height} : undefined),
-    () => resolve(undefined),
-  )
-  return promise
+  return new Promise(resolve => {
+    Image.getSize(
+      uri,
+      (width, height) => resolve(width && height ? {width, height} : undefined),
+      () => resolve(undefined),
+    )
+  })
 }
 
 export async function uploadColibriAttachment(

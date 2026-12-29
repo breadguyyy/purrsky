@@ -189,26 +189,24 @@ export class VoiceEngine {
     expected: readonly string[],
     matches?: Waiter['matches'],
   ): Promise<Record<string, unknown> & {$type: string}> {
-    const {promise, resolve, reject} = Promise.withResolvers<
-      Record<string, unknown> & {$type: string}
-    >()
-    const waiter: Waiter = {
-      types: new Set(expected),
-      matches,
-      resolve,
-      reject,
-      timer: setTimeout(() => {
+    return new Promise((resolve, reject) => {
+      const waiter: Waiter = {
+        types: new Set(expected),
+        matches,
+        resolve,
+        reject,
+        timer: setTimeout(() => {
+          this.waiters = this.waiters.filter(entry => entry !== waiter)
+          reject(new Error('Voice server did not answer in time'))
+        }, 15_000),
+      }
+      this.waiters.push(waiter)
+      if (!this.send(frame)) {
+        clearTimeout(waiter.timer)
         this.waiters = this.waiters.filter(entry => entry !== waiter)
-        reject(new Error('Voice server did not answer in time'))
-      }, 15_000),
-    }
-    this.waiters.push(waiter)
-    if (!this.send(frame)) {
-      clearTimeout(waiter.timer)
-      this.waiters = this.waiters.filter(entry => entry !== waiter)
-      reject(new Error('Voice connection is not open'))
-    }
-    return promise
+        reject(new Error('Voice connection is not open'))
+      }
+    })
   }
 
   private rejectWaiters(error: Error) {
@@ -319,9 +317,10 @@ export class VoiceEngine {
     const url = `${endpoint.replace(/^http/, 'ws').replace(/\/$/, '')}${VOICE_SIGNAL_PATH}`
     const socket = new WebSocket(url, [AUTH_SUBPROTOCOL, token])
     this.ws = socket
-    const {promise, resolve, reject} = Promise.withResolvers<void>()
-    socket.onopen = () => resolve()
-    socket.onerror = () => reject(new Error('Could not connect to voice'))
+    const promise = new Promise<void>((resolve, reject) => {
+      socket.onopen = () => resolve()
+      socket.onerror = () => reject(new Error('Could not connect to voice'))
+    })
     socket.onmessage = event => {
       const raw =
         typeof event.data === 'string' ? event.data : String(event.data)

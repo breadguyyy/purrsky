@@ -10,14 +10,14 @@ export function confirmColibri(
       typeof window !== 'undefined' && window.confirm(`${title}\n\n${message}`),
     )
   }
-  const {promise, resolve} = Promise.withResolvers<boolean>()
-  Alert.alert(title, message, [
-    {text: 'Cancel', style: 'cancel', onPress: () => resolve(false)},
-    {
-      text: confirmLabel,
-      style: 'destructive',
-      onPress: () => resolve(true),
-    },
-  ])
-  return promise
+  return new Promise(resolve => {
+    Alert.alert(title, message, [
+      {text: 'Cancel', style: 'cancel', onPress: () => resolve(false)},
+      {
+        text: confirmLabel,
+        style: 'destructive',
+        onPress: () => resolve(true),
+      },
+    ])
+  })
 }

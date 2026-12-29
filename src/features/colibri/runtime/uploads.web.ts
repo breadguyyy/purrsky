@@ -21,19 +21,17 @@ async function measure(
   _mimeType: string,
 ): Promise<{width: number; height: number} | undefined> {
   if (!file.type.startsWith('image/')) return undefined
-  const {promise, resolve} = Promise.withResolvers<
-    {width: number; height: number} | undefined
-  >()
-  const image = new Image()
-  image.onload = () =>
-    resolve(
-      image.naturalWidth && image.naturalHeight
-        ? {width: image.naturalWidth, height: image.naturalHeight}
-        : undefined,
-    )
-  image.onerror = () => resolve(undefined)
-  image.src = url
-  return promise
+  return new Promise(resolve => {
+    const image = new Image()
+    image.onload = () =>
+      resolve(
+        image.naturalWidth && image.naturalHeight
+          ? {width: image.naturalWidth, height: image.naturalHeight}
+          : undefined,
+      )
+    image.onerror = () => resolve(undefined)
+    image.src = url
+  })
 }
 
 export async function uploadColibriAttachment(
