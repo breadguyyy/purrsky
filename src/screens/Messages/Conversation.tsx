@@ -34,8 +34,6 @@ import {useMarkJoinRequestsRead} from '#/state/queries/messages/mark-join-reques
 import {useSession} from '#/state/session'
 import {MessagesList} from '#/screens/Messages/components/MessagesList'
 import {atoms as a, web} from '#/alf'
-import {AgeRestrictedScreen} from '#/components/ageAssurance/AgeRestrictedScreen'
-import {useAgeAssuranceCopy} from '#/components/ageAssurance/useAgeAssuranceCopy'
 import {
   EmailDialogScreenID,
   useEmailDialogControl,
@@ -47,6 +45,7 @@ import {type ConvoWithDetails, parseConvoView} from '#/components/dms/util'
 import {Error} from '#/components/Error'
 import * as Layout from '#/components/Layout'
 import {IS_LIQUID_GLASS} from '#/env'
+import {ColibriDirectMessagesView} from '#/features/colibri/screens/ColibriDirectMessagesScreen'
 import {chat} from '#/lexicons'
 import * as bsky from '#/types/bsky'
 import {ChatDisabled} from './components/ChatDisabled'
@@ -59,15 +58,9 @@ type Props = NativeStackScreenProps<
   'MessagesConversation'
 >
 
-export function MessagesConversationScreen(props: Props) {
-  const {t: l} = useLingui()
-  const aaCopy = useAgeAssuranceCopy()
+export function MessagesConversationScreen({route}: Props) {
   return (
-    <AgeRestrictedScreen
-      screenTitle={l`Conversation`}
-      infoText={aaCopy.chatsInfoText}>
-      <MessagesConversationScreenInner {...props} />
-    </AgeRestrictedScreen>
+    <ColibriDirectMessagesView conversation={route.params.conversation} />
   )
 }
 

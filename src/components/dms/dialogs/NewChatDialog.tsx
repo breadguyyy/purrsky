@@ -24,11 +24,14 @@ export function NewChat({
   onNewChat,
   startInGroupChat = false,
   onClose,
+  hideFab = false,
 }: {
   control: Dialog.DialogControlProps
   onNewChat: (chatId: string) => void
   startInGroupChat?: boolean
   onClose?: () => void
+  /** Render only the dialog when the host already provides its own trigger. */
+  hideFab?: boolean
 }) {
   const t = useTheme()
   const {t: l} = useLingui()
@@ -154,7 +157,7 @@ export function NewChat({
 
   return (
     <>
-      {!chatDisabled && (
+      {!chatDisabled && !hideFab && (
         <FAB
           testID="newChatFAB"
           onPress={wrappedOnPress}

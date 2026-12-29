@@ -14,6 +14,7 @@ import {useNavigationDeduped} from '#/lib/hooks/useNavigationDeduped'
 import {
   getCurrentRoute,
   getTabState,
+  isChatSectionRoute,
   isTab,
   TabState,
 } from '#/lib/routes/helpers'
@@ -65,6 +66,10 @@ import {useAgeAssurance} from '#/ageAssurance'
 import {useAnalytics} from '#/analytics'
 import {IS_WEB_TOUCH_DEVICE} from '#/env'
 import {useAvatarDecoration, useAvatarShape} from '#/features/avatarDecorations'
+import {
+  useColibriHasUnread,
+  useColibriUnreadCount,
+} from '#/features/colibri/state/unread'
 import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
 import {accentForeground} from '#/features/themes/accentForeground'
 import {router} from '#/routes'
@@ -87,6 +92,15 @@ export function BottomBarWeb() {
   const enableSquareAvatars = useEnableSquareAvatars()
 
   const unreadMessageCount = useUnreadMessageCount()
+  const colibriUnreadCount = useColibriUnreadCount()
+  const colibriHasUnread = useColibriHasUnread()
+  const combinedUnreadCount = unreadMessageCount.count + colibriUnreadCount
+  const combinedUnreadLabel =
+    combinedUnreadCount > 0
+      ? combinedUnreadCount >= 100
+        ? '99+'
+        : String(combinedUnreadCount)
+      : undefined
   const notificationCountStr = useUnreadNotifications()
   const [notificationsCustomText] = useBadgePreference('notificationsBadgeText')
   const notificationsTabBadgeDisplay = useNotificationsTabBadgeDisplay()
@@ -185,8 +199,8 @@ export function BottomBarWeb() {
             {hasSession && (
               <>
                 <NavItem
-                  routeName="Messages"
-                  href="/messages"
+                  routeName="ColibriHome"
+                  href="/chat"
                   navItem="chat"
                   notificationCount={
                     aa.flags.chatDisabled ||
@@ -194,7 +208,7 @@ export function BottomBarWeb() {
                       chatsTabBadgeDisplay !== 'text')
                       ? undefined
                       : badgeText(
-                          unreadMessageCount.numUnread ||
+                          combinedUnreadLabel ||
                             (unreadMessageCount.hasNew && chatsText?.trim()
                               ? '•'
                               : undefined),
@@ -205,22 +219,40 @@ export function BottomBarWeb() {
                     aa.flags.chatDisabled || chatsTabBadgeDisplay === 'hidden'
                       ? false
                       : chatsTabBadgeDisplay === 'visible'
-                        ? unreadMessageCount.count > 0 ||
+                        ? combinedUnreadCount > 0 ||
                           unreadMessageCount.hasNew
                         : unreadMessageCount.hasNew
                   }>
                   {({isActive}) => {
                     const Icon = isActive ? MessageFilled : Message
                     return (
-                      <Icon
-                        aria-hidden={true}
-                        width={iconWidth - 1}
-                        style={[
-                          styles.ctrlIcon,
-                          t.atoms.text,
-                          styles.messagesIcon,
-                        ]}
-                      />
+                      <View style={[a.relative]}>
+                        <Icon
+                          aria-hidden={true}
+                          width={iconWidth - 1}
+                          style={[
+                            styles.ctrlIcon,
+                            t.atoms.text,
+                            styles.messagesIcon,
+                          ]}
+                        />
+                        {colibriHasUnread ? (
+                          <View
+                            style={[
+                              a.absolute,
+                              a.rounded_full,
+                              {
+                                width: 8,
+                                height: 8,
+                                right: -1,
+                                bottom: -1,
+                                backgroundColor: t.palette.primary_500,
+                                zIndex: 30,
+                              },
+                            ]}
+                          />
+                        ) : null}
+                      </View>
                     )
                   }}
                 </NavItem>
@@ -397,8 +429,10 @@ const NavItem: React.FC<{
     currentRoute.name === 'Profile' && routeName === 'Profile' && !isOwnProfile
 
   const isActive =
-    isTab(currentRoute.name, routeName) &&
-    (routeName !== 'Profile' || isOwnProfile)
+    routeName === 'ColibriHome'
+      ? isChatSectionRoute(currentRoute.name)
+      : isTab(currentRoute.name, routeName) &&
+        (routeName !== 'Profile' || isOwnProfile)
 
   if (IS_WEB_TOUCH_DEVICE) {
     return (

@@ -5,7 +5,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import {plural} from '@lingui/core/macro'
 import {Trans, useLingui} from '@lingui/react/macro'
 import {type BottomTabBarProps} from '@react-navigation/bottom-tabs'
-import {StackActions} from '@react-navigation/native'
+import {StackActions, useNavigation} from '@react-navigation/native'
 
 import {PressableScale} from '#/lib/custom-animations/PressableScale'
 import {BOTTOM_BAR_AVI} from '#/lib/demo'
@@ -16,6 +16,7 @@ import {useMinimalShellFooterTransform} from '#/lib/hooks/useMinimalShellTransfo
 import {useNavigationTabState} from '#/lib/hooks/useNavigationTabState'
 import {clamp} from '#/lib/numbers'
 import {getTabState, TabState} from '#/lib/routes/helpers'
+import {getMessagesNavigationAction} from '#/lib/routes/navigation'
 import {type SharedNavTab, TAB_TO_NAV_ITEM} from '#/lib/routes/tab-to-nav-item'
 import {getShapeStyle} from '#/lib/shapes'
 import {emitSoftReset} from '#/state/events'
@@ -66,6 +67,10 @@ import {Text} from '#/components/Typography'
 import {useAgeAssurance} from '#/ageAssurance'
 import {useAnalytics} from '#/analytics'
 import {useAvatarDecoration, useAvatarShape} from '#/features/avatarDecorations'
+import {
+  useColibriHasUnread,
+  useColibriUnreadCount,
+} from '#/features/colibri/state/unread'
 import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
 import {useActorStatus} from '#/features/liveNow'
 import {accentForeground} from '#/features/themes/accentForeground'
@@ -83,6 +88,15 @@ export function BottomBar({navigation}: BottomTabBarProps) {
     useNavigationTabState()
   const numUnreadNotifications = useUnreadNotifications()
   const numUnreadMessages = useUnreadMessageCount()
+  const colibriUnreadCount = useColibriUnreadCount()
+  const colibriHasUnread = useColibriHasUnread()
+  const combinedUnreadCount = numUnreadMessages.count + colibriUnreadCount
+  const combinedUnreadLabel =
+    combinedUnreadCount > 0
+      ? combinedUnreadCount >= 100
+        ? '99+'
+        : String(combinedUnreadCount)
+      : undefined
   const [notificationsCustomText] = useBadgePreference('notificationsBadgeText')
   const notificationsTabBadgeDisplay = useNotificationsTabBadgeDisplay()
   const notificationsText =
@@ -279,17 +293,35 @@ export function BottomBar({navigation}: BottomTabBarProps) {
             <Btn
               testID="bottomBarMessagesBtn"
               icon={
-                isAtMessages ? (
-                  <MessageFilled
-                    width={iconWidth - 1}
-                    style={[styles.ctrlIcon, t.atoms.text, styles.feedsIcon]}
-                  />
-                ) : (
-                  <Message
-                    width={iconWidth - 1}
-                    style={[styles.ctrlIcon, t.atoms.text, styles.feedsIcon]}
-                  />
-                )
+                <View style={[a.relative]}>
+                  {isAtMessages ? (
+                    <MessageFilled
+                      width={iconWidth - 1}
+                      style={[styles.ctrlIcon, t.atoms.text, styles.feedsIcon]}
+                    />
+                  ) : (
+                    <Message
+                      width={iconWidth - 1}
+                      style={[styles.ctrlIcon, t.atoms.text, styles.feedsIcon]}
+                    />
+                  )}
+                  {colibriHasUnread ? (
+                    <View
+                      style={[
+                        a.absolute,
+                        a.rounded_full,
+                        {
+                          width: 8,
+                          height: 8,
+                          right: -1,
+                          bottom: -1,
+                          backgroundColor: t.palette.primary_500,
+                          zIndex: 30,
+                        },
+                      ]}
+                    />
+                  ) : null}
+                </View>
               }
               onPress={onPressMessages}
               onLongPress={onLongPressMessages}
@@ -298,7 +330,7 @@ export function BottomBar({navigation}: BottomTabBarProps) {
                 (chatsTabBadgeDisplay === 'exact' ||
                   chatsTabBadgeDisplay === 'text')
                   ? badgeText(
-                      numUnreadMessages.numUnread ||
+                      combinedUnreadLabel ||
                         (numUnreadMessages.hasNew && chatsText?.trim()
                           ? '•'
                           : undefined),
@@ -309,7 +341,7 @@ export function BottomBar({navigation}: BottomTabBarProps) {
               hasNew={
                 !aa.flags.chatDisabled && chatsTabBadgeDisplay !== 'hidden'
                   ? chatsTabBadgeDisplay === 'visible'
-                    ? numUnreadMessages.count > 0 || numUnreadMessages.hasNew
+                    ? combinedUnreadCount > 0 || numUnreadMessages.hasNew
                     : numUnreadMessages.hasNew
                   : false
               }
@@ -533,6 +565,7 @@ function Btn({
 
 function MessagesTabMenu({control}: {control: Menu.MenuControlProps}) {
   const {t: l} = useLingui()
+  const navigation = useNavigation()
 
   const {mutate: markAllChatsRead} = useUpdateAllRead('accepted', {
     onMutate: () => {
@@ -557,11 +590,21 @@ function MessagesTabMenu({control}: {control: Menu.MenuControlProps}) {
       <Menu.Outer showCancel>
         <Menu.Group>
           <Menu.Item
-            label={l`Mark all chats as read`}
+            label={l`Direct Messages`}
+            onPress={() => {
+              control.close(() => navigation.dispatch(getMessagesNavigationAction()))
+            }}>
+            <Menu.ItemIcon icon={Message} />
+            <Menu.ItemText>
+              <Trans>Direct Messages</Trans>
+            </Menu.ItemText>
+          </Menu.Item>
+          <Menu.Item
+            label={l`Mark all direct messages as read`}
             onPress={() => markAllChatsRead()}>
             <Menu.ItemIcon icon={CircleCheckIcon} />
             <Menu.ItemText>
-              <Trans>Mark all chats as read</Trans>
+              <Trans>Mark all direct messages as read</Trans>
             </Menu.ItemText>
           </Menu.Item>
           <Menu.Item

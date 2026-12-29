@@ -8,6 +8,8 @@ jest.mock('@react-navigation/native', () => ({
 }))
 jest.mock('#/lib/routes/helpers', () => ({
   getCurrentRoute: () => ({params: {view: mockView}}),
+  isChatSectionRoute: (name: string) =>
+    name.startsWith('Colibri') || name.startsWith('Messages'),
 }))
 jest.mock('#/state/session', () => ({
   useSession: () => ({hasSession: true}),

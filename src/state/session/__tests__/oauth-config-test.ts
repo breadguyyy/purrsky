@@ -1,5 +1,6 @@
 import {
   buildOAuthScope,
+  COLIBRI_OAUTH_SCOPE_TOKENS,
   createOAuthMetadata,
   DEFAULT_APPVIEW_AUDIENCE,
   hasOAuthAppViewScope,
@@ -92,6 +93,16 @@ it('keeps the default grant stable and adds requested optional access', () => {
   expect(buildOAuthScope(appview, chat)).toBe(prodScope)
   expect(buildOAuthScope(appview, chat, ['handle', 'email'])).toBe(
     `${prodScope} identity:handle`,
+  )
+})
+
+it('advertises the Colibri permission scope in metadata and requests', () => {
+  const metadata = createOAuthMetadata({baseUrl: 'https://witchsky.app'})
+  expect(metadata.scope.split(' ')).toEqual(
+    expect.arrayContaining([...COLIBRI_OAUTH_SCOPE_TOKENS]),
+  )
+  expect(buildOAuthScope(undefined, undefined, ['colibri'])).toBe(
+    `${prodScope} ${COLIBRI_OAUTH_SCOPE_TOKENS.join(' ')}`,
   )
 })
 

@@ -50,6 +50,12 @@ export async function createWebConfig({mode, projectRoot, outputDir}) {
       define: defines,
     },
     treeshake: true,
+    // Watch mode otherwise re-runs every transform on each edit. Incremental
+    // builds keep unchanged modules in the graph and only transform changed
+    // modules and their dependents.
+    experimental: {
+      incrementalBuild: mode === 'development',
+    },
     onLog(level, log, defaultHandler) {
       if (level === 'warn' && ignoredWarningCodes.has(log.code)) return
       defaultHandler(level, log)

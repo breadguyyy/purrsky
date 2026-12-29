@@ -1347,6 +1347,18 @@ export function useSessionApi() {
 }
 
 /**
+ * Raw OAuth session for services that need PDS service-auth or space
+ * endpoints directly (Colibri). Undefined for password sessions and logged-out
+ * visitors.
+ */
+export function useOAuthSession() {
+  const bundle = useContext(BundleContext)
+  return bundle && 'oauthAgent' in bundle
+    ? bundle.oauthAgent.oauthSession
+    : undefined
+}
+
+/**
  * Compatibility surface for Witchsky features that still use the legacy
  * `@atproto/api` agent. Requests share the active PasswordSession, so token
  * refresh and logout remain owned by the upstream session bundle rather than

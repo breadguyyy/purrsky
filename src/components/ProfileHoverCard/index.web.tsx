@@ -396,6 +396,7 @@ export function ProfileHoverCardInner(props: ProfileHoverCardProps) {
             ref={refs.setFloating}
             style={{
               ...floatingStyles,
+              zIndex: 100,
               // Before positioning, the card sits at (0, 0) and can steal hover
               // from avatars near the top of the feed, immediately closing it.
               visibility: isPositioned ? 'visible' : 'hidden',

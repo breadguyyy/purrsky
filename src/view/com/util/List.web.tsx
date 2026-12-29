@@ -63,6 +63,8 @@ export type ListProps<ItemT = any> = Omit<
   desktopFixedHeight?: number | boolean
   // Web only prop to contain the scroll to the container rather than the window
   disableFullWindowScroll?: boolean
+  /** Disable the centered-column max width for full-width content. */
+  disableCenterMaxWidth?: boolean
   /**
    * @deprecated Should be using Layout components
    */
@@ -91,6 +93,7 @@ function ListImpl<ItemT>(
     ListFooterComponent,
     ListEmptyComponent,
     disableFullWindowScroll: disableFullWindowScrollProp,
+    disableCenterMaxWidth,
     contentContainerStyle,
     data,
     desktopFixedHeight,
@@ -392,7 +395,7 @@ function ListImpl<ItemT>(
           styles.parentTreeVisibilityDetector
         }
       />
-      <Layout.Center>
+      <Layout.Center ignoreMaxWidth={disableCenterMaxWidth}>
         <View
           ref={containerRef}
           style={[

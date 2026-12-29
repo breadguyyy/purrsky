@@ -74,10 +74,6 @@ import {
   Apps_Filled_Corner0_Rounded as AppsFilledIcon,
   Apps_Stroke2_Corner0_Rounded as AppsIcon,
 } from '#/components/icons/Apps'
-import {
-  Newspaper_Filled_Corner2_Rounded as NewspaperFilledIcon,
-  Newspaper_Stroke2_Corner2_Rounded as NewspaperIcon,
-} from '#/components/icons/Newspaper'
 import {ArrowBoxLeft_Stroke2_Corner0_Rounded as LeaveIcon} from '#/components/icons/Arrow'
 import {
   Bell_Filled_Corner0_Rounded as BellFilledIcon,
@@ -95,11 +91,11 @@ import {type Props as SVGIconProps} from '#/components/icons/common'
 import {DotGrid3x1_Stroke2_Corner0_Rounded as EllipsisIcon} from '#/components/icons/DotGrid'
 import {Earth_Stroke2_Corner0_Rounded as EarthIcon} from '#/components/icons/Earth'
 import {EditBig_Stroke2_Corner2_Rounded as EditBigIcon} from '#/components/icons/EditBig'
+import {EditBigFilledPen_Stroke2_Corner2_Rounded as StartedPostIcon} from '#/components/icons/EditBigFilledPen'
 import {
   Folder_Filled_Corner0_Rounded as DriveFilledIcon,
   Folder_Stroke2_Corner0_Rounded as DriveIcon,
 } from '#/components/icons/Folder'
-import {EditBigFilledPen_Stroke2_Corner2_Rounded as StartedPostIcon} from '#/components/icons/EditBigFilledPen'
 import {
   Hashtag_Filled_Corner0_Rounded as HashtagFilledIcon,
   Hashtag_Stroke2_Corner0_Rounded as HashtagIcon,
@@ -116,6 +112,10 @@ import {
   Message_Stroke2_Corner0_Rounded as MessageIcon,
   Message_Stroke2_Corner0_Rounded_Filled as MessageFilledIcon,
 } from '#/components/icons/Message'
+import {
+  Newspaper_Filled_Corner2_Rounded as NewspaperFilledIcon,
+  Newspaper_Stroke2_Corner2_Rounded as NewspaperIcon,
+} from '#/components/icons/Newspaper'
 import {PlusLarge_Stroke2_Corner0_Rounded as PlusIcon} from '#/components/icons/Plus'
 import {
   SettingsGear2_Filled_Corner0_Rounded as SettingsFilledIcon,
@@ -143,12 +143,16 @@ import {
   useNameGradient,
   useNameStyle,
 } from '#/features/avatarDecorations'
+import {
+  useColibriHasUnread,
+  useColibriUnreadCount,
+} from '#/features/colibri/state/unread'
 import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
 import {useActorStatus} from '#/features/liveNow'
+import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
 import {accentForeground} from '#/features/themes/accentForeground'
 import {useActiveThemeUpdate} from '#/features/themes/api'
 import {TILES_AVAILABLE} from '#/features/tiles/availability'
-import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
 import {composeStartOf} from '#/features/topics/compose'
 import {type app} from '#/lexicons'
 import {router} from '#/routes'
@@ -548,6 +552,7 @@ interface NavItemProps {
   count?: string
   exactMatch?: boolean
   hasNew?: boolean
+  iconDot?: boolean
   href: string
   icons: {
     inactive: React.ComponentType<SVGIconProps>
@@ -564,6 +569,21 @@ interface NavItemProps {
 const APPS_ROUTES = ['Apps', 'TileApp']
 /** The Drive list, the paste editor and an item's own page. */
 const DRIVE_ROUTES = ['Drive', 'DriveItem', 'DriveEditor']
+/** Every Colibri route, so Chat stays selected across Spaces and channels. */
+const COLIBRI_ROUTES = [
+  'ColibriHome',
+  'ColibriDirectMessages',
+  'ColibriInbox',
+  'ColibriSpace',
+  'ColibriChannel',
+  'ColibriThread',
+  'ColibriInvite',
+  'ColibriCreateSpace',
+  'ColibriLegacySpace',
+  'ColibriPack',
+  'ColibriSettings',
+  'ColibriAdmin',
+]
 /** Every route of the news hub, so its nav item stays lit across its tabs. */
 const NEWS_HUB_ROUTES = [
   'NewsFeed',
@@ -581,6 +601,7 @@ function NavItem({
   count,
   exactMatch = false,
   hasNew,
+  iconDot = false,
   href,
   icons,
   label,
@@ -682,6 +703,22 @@ function NavItem({
           a.z_10,
         ]}>
         <Icon aria-hidden={true} width={NAV_ICON_WIDTH} style={t.atoms.text} />
+        {iconDot ? (
+          <View
+            style={[
+              a.absolute,
+              a.rounded_full,
+              {
+                width: 8,
+                height: 8,
+                right: -1,
+                bottom: -1,
+                backgroundColor: t.palette.primary_500,
+                zIndex: 30,
+              },
+            ]}
+          />
+        ) : null}
         {typeof count === 'string' && count ? (
           <View
             style={[
@@ -739,7 +776,13 @@ function NavItem({
       </View>
       {!minimal && (
         <View style={[a.flex_row, a.align_center, a.gap_sm]}>
-          <Text style={[a.text_xl, isSelected ? a.font_bold : a.font_normal]}>
+          <Text
+            style={[
+              a.text_xl,
+              isSelected || (!IS_NATIVE && isRelated)
+                ? a.font_bold
+                : a.font_normal,
+            ]}>
             {label}
           </Text>
           {beta && <BetaTag />}
@@ -871,15 +914,29 @@ export function DesktopLeftNav({
   const aa = useAgeAssurance()
   // splitview uses the minimal variant of the leftnav. unfortunately there's no easy
   // way to thread this data through because of the view hierarchy, so just check the route name
+  const isColibriScreen = !IS_NATIVE && routeName.startsWith('Colibri')
+  const usesColibriLayout =
+    isColibriScreen ||
+    (!IS_NATIVE &&
+      (routeName === 'Messages' || routeName === 'MessagesConversation'))
   const isMessagesRelatedScreen =
     !IS_NATIVE &&
-    routeName.startsWith('Messages') &&
+    (routeName.startsWith('Messages') || isColibriScreen) &&
     aa.state.access === aa.Access.Full
   const {leftNavMinimal: leftNavMinimalBreakpoint, centerColumnOffset} =
     useLayoutBreakpoints()
   const deckLayoutEnabled = useDeckLayoutEnabled()
   const numUnreadNotifications = useUnreadNotifications()
   const numUnreadMessages = useUnreadMessageCount()
+  const colibriUnreadCount = useColibriUnreadCount()
+  const colibriHasUnread = useColibriHasUnread()
+  const combinedUnreadCount = numUnreadMessages.count + colibriUnreadCount
+  const combinedUnreadLabel =
+    combinedUnreadCount > 0
+      ? combinedUnreadCount >= 100
+        ? '99+'
+        : String(combinedUnreadCount)
+      : undefined
   const [notificationsCustomText] = useBadgePreference('notificationsBadgeText')
   const notificationsTabBadgeDisplay = useNotificationsTabBadgeDisplay()
   const notificationsText =
@@ -1014,8 +1071,9 @@ export function DesktopLeftNav({
           />
           <NavItem
             label={l`Chat`}
-            href="/messages"
+            href="/chat"
             navItem="chat"
+            relatedRoutes={COLIBRI_ROUTES}
             onNavigateTab={onNavigateTab}
             minimal={leftNavMinimal}
             count={
@@ -1023,7 +1081,7 @@ export function DesktopLeftNav({
               (chatsTabBadgeDisplay === 'exact' ||
                 chatsTabBadgeDisplay === 'text')
                 ? badgeText(
-                    numUnreadMessages.numUnread ||
+                    combinedUnreadLabel ||
                       (numUnreadMessages.hasNew && chatsText?.trim()
                         ? '•'
                         : undefined),
@@ -1034,10 +1092,11 @@ export function DesktopLeftNav({
             hasNew={
               !aa.flags.chatDisabled && chatsTabBadgeDisplay !== 'hidden'
                 ? chatsTabBadgeDisplay === 'visible'
-                  ? numUnreadMessages.count > 0 || numUnreadMessages.hasNew
+                  ? combinedUnreadCount > 0 || numUnreadMessages.hasNew
                   : numUnreadMessages.hasNew
                 : false
             }
+            iconDot={colibriHasUnread}
             icons={{
               inactive: MessageIcon,
               active: MessageFilledIcon,
@@ -1122,9 +1181,9 @@ export function DesktopLeftNav({
           'wsky-nav--desktop',
           leftNavMinimal && 'wsky-nav--compact',
         ),
-        // The deck lays columns right of the rail, so pin it to the left edge
-        // instead of deriving its position from the centered column.
-        deckLayoutEnabled && IS_WEB
+        // The deck lays columns right of the rail, and Colibri fills the
+        // remaining viewport, so pin the rail to the left edge there too.
+        (deckLayoutEnabled && IS_WEB) || (usesColibriLayout && IS_WEB)
           ? [a.left_0, t.atoms.bg, t.atoms.border_contrast_low, a.border_r]
           : styles.leftNav,
         native(a.bottom_0),
@@ -1136,7 +1195,7 @@ export function DesktopLeftNav({
           web(a.overflow_x_hidden),
         ],
         web({maxHeight: '100vh', overflowY: 'auto', scrollbarWidth: 'thin'}),
-        !(deckLayoutEnabled && IS_WEB) && {
+        !((deckLayoutEnabled || usesColibriLayout) && IS_WEB) && {
           transform: [
             {
               translateX:

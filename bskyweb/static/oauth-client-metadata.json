@@ -5,7 +5,7 @@
   "redirect_uris": [
     "https://witchsky.app/auth/web/callback"
   ],
-  "scope": "atproto transition:generic transition:email transition:chat.bsky identity:handle space:racing.puppykitty.drive?manage=create repo:net.bisks.dislike?action=create&action=delete",
+  "scope": "atproto transition:generic transition:email transition:chat.bsky identity:handle space:racing.puppykitty.drive?manage=create repo:net.bisks.dislike?action=create&action=delete blob:*/* repo:blue.moji.collection.item repo:blue.moji.packs.pack repo:blue.moji.packs.packitem rpc:social.colibri.beta.sync.subscribeEvents?aud=* rpc:social.colibri.beta.voice.subscribeSignals?aud=* rpc:social.colibri.beta.voice.moderate?aud=* rpc:social.colibri.labeler.linkExternalAccount?aud=* rpc:social.colibri.labeler.unlinkExternalAccount?aud=* include:social.colibri.beta.permissionAccount?aud=did:web:api.colibri.social#colibri_appview include:social.colibri.beta.permissionCommunity?aud=did:web:api.colibri.social#colibri_appview include:social.colibri.beta.permissionMessaging?aud=did:web:api.colibri.social#colibri_appview include:social.colibri.beta.permissionNotification?aud=did:web:api.colibri.social#colibri_appview include:social.colibri.beta.permissionPush?aud=did:web:api.colibri.social#colibri_notifs",
   "token_endpoint_auth_method": "none",
   "response_types": [
     "code"

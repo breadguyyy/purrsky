@@ -1,0 +1,643 @@
+import {useState} from 'react'
+import {SectionList, TextInput, View} from 'react-native'
+import {Image} from 'expo-image'
+import {type MemberView} from '@colibri-social/sdk'
+import {type HideMessagesWindow} from '@colibri-social/sdk/spaces'
+import {Trans, useLingui} from '@lingui/react/macro'
+import {useQueryClient} from '@tanstack/react-query'
+
+import {atoms as a, useTheme} from '#/alf'
+import {Check_Stroke2_Corner0_Rounded as CheckIcon} from '#/components/icons/Check'
+import {DotGrid3x1_Stroke2_Corner0_Rounded as EllipsisIcon} from '#/components/icons/DotGrid'
+import {EditBig_Stroke2_Corner0_Rounded as EditIcon} from '#/components/icons/EditBig'
+import {TimesLarge_Stroke2_Corner0_Rounded as CloseIcon} from '#/components/icons/Times'
+import {Trash_Stroke2_Corner0_Rounded as TrashIcon} from '#/components/icons/Trash'
+import * as InlineMenu from '#/components/InlineMenu'
+import {Loader} from '#/components/Loader'
+import {Text} from '#/components/Typography'
+import {DecoratedName} from '#/features/avatarDecorations'
+import {accentForeground} from '#/features/themes/accentForeground'
+import {useColibriRuntime} from '../runtime/provider'
+import {asColibriDid} from '../state/ids'
+import {colibriKeys} from '../state/keys'
+import {useColibriLocal} from '../state/localStore'
+import {type ColibriSpaceLayout, useColibriBansQuery} from '../state/queries'
+import {confirmColibri} from './confirm'
+import {HoverPressable as Pressable} from './HoverPressable'
+import {type ProfileAnchor, profileAnchorFromEvent} from './profileAnchor'
+
+const HIDE_WINDOWS: {value: HideMessagesWindow; label: string}[] = [
+  {value: 'lastHour', label: 'Last hour'},
+  {value: 'lastDay', label: 'Last day'},
+  {value: 'lastWeek', label: 'Last week'},
+  {value: 'all', label: 'All messages'},
+]
+
+type MemberSection = {
+  key: string
+  title: string
+  badge?: {name: string; color?: string}
+  data: MemberView[]
+}
+
+export function MembersPanel({
+  space,
+  layout,
+  embedded = false,
+  onClose,
+  onOpenProfile,
+}: {
+  space: string
+  layout: ColibriSpaceLayout | undefined
+  /** Fills its container instead of being a sidebar with its own heading. */
+  embedded?: boolean
+  onClose?: () => void
+  onOpenProfile: (did: string, anchor?: ProfileAnchor) => void
+}) {
+  const {t: l} = useLingui()
+  const t = useTheme()
+  const queryClient = useQueryClient()
+  const {runtime} = useColibriRuntime()
+  const presence = useColibriLocal(state => state.presence)
+  const bans = useColibriBansQuery(space)
+  const [query, setQuery] = useState('')
+  const [error, setError] = useState('')
+  const [editingRoles, setEditingRoles] = useState<string | undefined>()
+  const [selectedRoles, setSelectedRoles] = useState<Set<string>>(new Set())
+  const [banTarget, setBanTarget] = useState<MemberView | undefined>()
+  const [hideMessages, setHideMessages] =
+    useState<HideMessagesWindow>('lastDay')
+
+  const viewer = layout?.community.viewer
+  const permissions = viewer?.permissions ?? []
+  const roles = layout?.roles ?? []
+  const roleByKey = new Map(roles.map(role => [role.rkey, role]))
+  const viewerTop = viewer?.isOwner
+    ? Number.POSITIVE_INFINITY
+    : Math.max(
+        ...(viewer?.roles ?? []).map(key => roleByKey.get(key)?.position ?? -1),
+        -1,
+      )
+
+  const canActOn = (member: MemberView) => {
+    if (!viewer) return false
+    if (viewer.isOwner) return true
+    const protectedTarget = member.roles.some(
+      key => roleByKey.get(key)?.protected,
+    )
+    if (protectedTarget) return false
+    const targetTop = Math.max(
+      ...member.roles.map(key => roleByKey.get(key)?.position ?? -1),
+      -1,
+    )
+    return viewerTop > targetTop
+  }
+  const canRole = (member: MemberView) =>
+    canActOn(member) &&
+    (!!viewer?.isOwner || permissions.includes('role.manage'))
+  const canKick = (member: MemberView) =>
+    canActOn(member) &&
+    (!!viewer?.isOwner || permissions.includes('member.kick'))
+  const canBan = (member: MemberView) =>
+    canActOn(member) &&
+    (!!viewer?.isOwner || permissions.includes('member.ban'))
+  const canUnban = !!viewer?.isOwner || permissions.includes('member.unban')
+
+  const members = (layout?.members ?? []).filter(member => {
+    const q = query.toLowerCase()
+    return (
+      !q ||
+      (member.actor.displayName ?? '').toLowerCase().includes(q) ||
+      member.actor.handle.toLowerCase().includes(q)
+    )
+  })
+  const hoisted = roles.filter(role => role.hoisted)
+  const rest = members.filter(
+    member => !hoisted.some(role => member.roles.includes(role.rkey)),
+  )
+  const isOnline = (member: MemberView) =>
+    presence[member.actor.did]?.onlineState !== 'offline'
+  const onlineMembers = rest.filter(isOnline)
+  const offlineMembers = rest.filter(member => !isOnline(member))
+  const sections: MemberSection[] = [
+    ...hoisted.map(role => ({
+      key: role.rkey,
+      title: role.name,
+      badge: {name: role.name, color: role.color},
+      data: members.filter(member => member.roles.includes(role.rkey)),
+    })),
+    {key: 'online', title: l`Online`, data: onlineMembers},
+    {key: 'offline', title: l`Offline`, data: offlineMembers},
+  ].filter(section => section.data.length > 0)
+
+  const refresh = async () => {
+    await queryClient.invalidateQueries({
+      queryKey: colibriKeys.spaceLayout(space),
+    })
+    await queryClient.invalidateQueries({
+      queryKey: ['colibriMembers', {space}],
+    })
+  }
+
+  const startRoles = (member: MemberView) => {
+    setEditingRoles(member.actor.did)
+    setSelectedRoles(new Set(member.roles))
+    setError('')
+  }
+
+  const saveRoles = async (member: MemberView) => {
+    if (!runtime) return
+    try {
+      await runtime.client.spaces.members.setRoles({
+        community: asColibriDid(space),
+        subject: asColibriDid(member.actor.did),
+        roles: [...selectedRoles],
+      })
+      setEditingRoles(undefined)
+      await refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  const kick = async (member: MemberView) => {
+    if (!runtime) return
+    const confirmed = await confirmColibri(
+      l`Kick member`,
+      l`Remove this member from the Space? They can join again.`,
+      l`Kick`,
+    )
+    if (!confirmed) return
+    try {
+      await runtime.client.spaces.members.kick({
+        community: asColibriDid(space),
+        subject: asColibriDid(member.actor.did),
+      })
+      await refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  const ban = async () => {
+    if (!runtime || !banTarget) return
+    try {
+      await runtime.client.spaces.members.ban({
+        community: asColibriDid(space),
+        subject: asColibriDid(banTarget.actor.did),
+        hideMessages,
+      })
+      setBanTarget(undefined)
+      await refresh()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  const unban = async (subject: string) => {
+    if (!runtime) return
+    try {
+      await runtime.client.spaces.members.unban({
+        community: asColibriDid(space),
+        subject: asColibriDid(subject),
+      })
+      await queryClient.invalidateQueries({queryKey: colibriKeys.bans(space)})
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    }
+  }
+
+  return (
+    <View
+      style={[
+        a.h_full,
+        a.fade_in,
+        t.atoms.bg,
+        !embedded && [
+          {width: 280, borderLeftWidth: 1},
+          t.atoms.border_contrast_low,
+        ],
+      ]}>
+      <View
+        style={[
+          a.flex_row,
+          a.align_center,
+          a.justify_between,
+          a.px_md,
+          a.pt_md,
+          a.pb_sm,
+        ]}>
+        <Text style={[a.font_bold, a.text_md]}>
+          <Trans>Members</Trans>
+        </Text>
+        {onClose ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={l`Close members`}
+            accessibilityHint=""
+            onPress={onClose}
+            style={[a.p_xs]}>
+            <CloseIcon width={16} style={t.atoms.text_contrast_medium} />
+          </Pressable>
+        ) : null}
+      </View>
+      <View style={[a.px_md, a.pb_sm, a.gap_sm]}>
+        {error ? (
+          <Text style={[a.text_xs, {color: t.palette.negative_500}]}>
+            {error}
+          </Text>
+        ) : null}
+        <TextInput
+          accessibilityLabel="Text input field"
+          accessibilityHint=""
+          value={query}
+          onChangeText={setQuery}
+          placeholder={l`Search members`}
+          placeholderTextColor={t.atoms.text_contrast_medium.color}
+          style={[a.p_sm, a.rounded_sm, t.atoms.bg_contrast_25, t.atoms.text]}
+        />
+      </View>
+      {editingRoles ? (
+        <View style={[a.p_sm, a.rounded_md, a.gap_xs, t.atoms.bg_contrast_25]}>
+          <Text style={[a.text_sm, a.font_semi_bold]}>
+            <Trans>Edit roles</Trans>
+          </Text>
+          {roles.map(role => (
+            <Pressable
+              accessibilityRole="button"
+              key={role.rkey}
+              onPress={() =>
+                setSelectedRoles(current => {
+                  const next = new Set(current)
+                  if (next.has(role.rkey)) next.delete(role.rkey)
+                  else next.add(role.rkey)
+                  return next
+                })
+              }
+              style={[a.flex_row, a.align_center, a.gap_sm]}>
+              <View
+                style={[
+                  a.align_center,
+                  a.justify_center,
+                  a.rounded_sm,
+                  {
+                    width: 16,
+                    height: 16,
+                    borderWidth: 1,
+                    borderColor: t.palette.primary_500,
+                  },
+                ]}>
+                {selectedRoles.has(role.rkey) ? (
+                  <CheckIcon
+                    width={12}
+                    style={{color: t.palette.primary_500}}
+                  />
+                ) : null}
+              </View>
+              <Text>{role.name}</Text>
+            </Pressable>
+          ))}
+          <View style={[a.flex_row, a.gap_sm]}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                const member = members.find(
+                  entry => entry.actor.did === editingRoles,
+                )
+                if (member) void saveRoles(member)
+              }}
+              style={[
+                a.px_sm,
+                a.py_xs,
+                a.rounded_sm,
+                {backgroundColor: t.palette.primary_500},
+              ]}>
+              <Text
+                style={[
+                  a.text_xs,
+                  {color: accentForeground(t, t.palette.primary_500)},
+                ]}>
+                <Trans>Save</Trans>
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setEditingRoles(undefined)}>
+              <Text style={[a.text_xs]}>
+                <Trans>Cancel</Trans>
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+      {banTarget ? (
+        <View style={[a.p_sm, a.rounded_md, a.gap_xs, t.atoms.bg_contrast_25]}>
+          <Text style={[a.text_sm, a.font_semi_bold]}>
+            <Trans>Ban {banTarget.actor.handle}</Trans>
+          </Text>
+          <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
+            <Trans>Hide their messages from:</Trans>
+          </Text>
+          <View style={[a.flex_row, a.flex_wrap, a.gap_xs]}>
+            {HIDE_WINDOWS.map(option => (
+              <Pressable
+                accessibilityRole="button"
+                key={option.value}
+                onPress={() => setHideMessages(option.value)}
+                style={[
+                  a.px_sm,
+                  a.py_xs,
+                  a.rounded_sm,
+                  hideMessages === option.value
+                    ? {backgroundColor: t.palette.primary_500}
+                    : t.atoms.bg_contrast_50,
+                ]}>
+                <Text style={[a.text_xs]}>
+                  {hideMessages === option.value ? option.label : option.label}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+          <View style={[a.flex_row, a.gap_sm]}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void ban()}
+              style={[
+                a.px_sm,
+                a.py_xs,
+                a.rounded_sm,
+                {backgroundColor: t.palette.negative_500},
+              ]}>
+              <Text style={[a.text_xs, {color: t.palette.white}]}>
+                <Trans>Ban</Trans>
+              </Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setBanTarget(undefined)}>
+              <Text style={[a.text_xs]}>
+                <Trans>Cancel</Trans>
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+      {/* Spaces can have thousands of members, and each row looks up its name
+          decoration, so only mount the rows near the viewport. */}
+      <SectionList
+        style={[a.flex_1]}
+        contentContainerStyle={[a.px_sm, a.pb_xl]}
+        sections={sections}
+        keyExtractor={member => member.actor.did}
+        stickySectionHeadersEnabled={false}
+        initialNumToRender={20}
+        windowSize={5}
+        renderSectionHeader={({section}) => (
+          <Text
+            style={[
+              a.px_xs,
+              a.pb_xs,
+              a.text_xs,
+              a.font_semi_bold,
+              t.atoms.text_contrast_medium,
+            ]}>
+            {section.title} · {section.data.length}
+          </Text>
+        )}
+        renderSectionFooter={() => <View style={[a.pb_sm]} />}
+        renderItem={({item: member, section}) => (
+          <View style={[a.pb_xs]}>
+            <MemberRow
+              member={member}
+              badge={section.badge}
+              online={isOnline(member)}
+              onPress={anchor => onOpenProfile(member.actor.did, anchor)}
+              onEditRoles={() => startRoles(member)}
+              onKick={() => void kick(member)}
+              onBan={() => setBanTarget(member)}
+              canRole={canRole(member)}
+              canKick={canKick(member)}
+              canBan={canBan(member)}
+            />
+          </View>
+        )}
+        ListFooterComponent={
+          <>
+            {bans.data?.length ? (
+              <View style={[a.mt_md, a.gap_xs]}>
+                <Text
+                  style={[
+                    a.text_xs,
+                    a.font_semi_bold,
+                    t.atoms.text_contrast_medium,
+                  ]}>
+                  <Trans>Banned</Trans>
+                </Text>
+                {bans.data.map(banEntry => (
+                  <View
+                    key={banEntry.actor.did}
+                    style={[a.flex_row, a.align_center, a.gap_sm]}>
+                    <DecoratedName
+                      did={banEntry.actor.did}
+                      style={[a.flex_1, a.text_sm]}>
+                      {banEntry.actor.displayName || banEntry.actor.handle}
+                    </DecoratedName>
+                    {canUnban ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => void unban(banEntry.actor.did)}
+                        style={[
+                          a.px_sm,
+                          a.py_xs,
+                          a.rounded_sm,
+                          t.atoms.bg_contrast_25,
+                        ]}>
+                        <Text style={[a.text_xs]}>
+                          <Trans>Unban</Trans>
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                ))}
+              </View>
+            ) : null}
+            {!members.length && !bans.isLoading ? (
+              <Text style={[t.atoms.text_contrast_medium]}>
+                <Trans>No members match.</Trans>
+              </Text>
+            ) : null}
+            {bans.isLoading ? <Loader size="sm" /> : null}
+          </>
+        }
+      />
+    </View>
+  )
+}
+
+function MemberRow({
+  member,
+  badge,
+  online,
+  onPress,
+  onEditRoles,
+  onKick,
+  onBan,
+  canRole,
+  canKick,
+  canBan,
+}: {
+  member: MemberView
+  badge?: {name: string; color?: string}
+  online?: boolean
+  onPress: (anchor?: ProfileAnchor) => void
+  onEditRoles: () => void
+  onKick: () => void
+  onBan: () => void
+  canRole: boolean
+  canKick: boolean
+  canBan: boolean
+}) {
+  const {t: l} = useLingui()
+  const t = useTheme()
+  const hasActions = canRole || canKick || canBan
+  return (
+    <View style={[a.flex_row, a.align_center, a.gap_xs]}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityHint=""
+        onPress={event => onPress(profileAnchorFromEvent(event))}
+        style={({hovered, pressed}) => [
+          a.flex_1,
+          a.flex_row,
+          a.align_center,
+          a.gap_sm,
+          a.p_xs,
+          a.rounded_sm,
+          a.transition_all,
+          (hovered || pressed) && t.atoms.bg_contrast_25,
+          {transform: [{scale: pressed ? 0.99 : hovered ? 1.01 : 1}]},
+        ]}>
+        <View style={[a.relative]}>
+          <View
+            style={[
+              a.rounded_full,
+              a.align_center,
+              a.justify_center,
+              {width: 28, height: 28, overflow: 'hidden'},
+              t.atoms.bg_contrast_25,
+            ]}>
+            {member.actor.avatar ? (
+              <Image
+                source={{uri: member.actor.avatar}}
+                style={{width: 28, height: 28}}
+              />
+            ) : (
+              <Text style={[a.text_xs, a.font_bold]}>
+                {(member.actor.displayName || member.actor.handle)
+                  .slice(0, 1)
+                  .toUpperCase()}
+              </Text>
+            )}
+          </View>
+          {online ? (
+            <View
+              style={[
+                a.absolute,
+                a.rounded_full,
+                {
+                  width: 9,
+                  height: 9,
+                  right: -1,
+                  bottom: -1,
+                  borderWidth: 2,
+                  borderColor: String(t.atoms.bg.backgroundColor),
+                  backgroundColor: t.palette.primary_500,
+                },
+              ]}
+            />
+          ) : null}
+        </View>
+        <View style={[a.flex_1]}>
+          <View style={[a.flex_row, a.align_center, a.gap_xs]}>
+            <DecoratedName
+              did={member.actor.did}
+              numberOfLines={1}
+              title={
+                member.nickname ||
+                member.actor.displayName ||
+                member.actor.handle
+              }
+              style={[a.flex_shrink, a.text_sm, a.font_semi_bold]}>
+              {member.nickname ||
+                member.actor.displayName ||
+                member.actor.handle}
+            </DecoratedName>
+            {badge ? (
+              <View
+                style={[
+                  a.px_xs,
+                  a.rounded_sm,
+                  {
+                    backgroundColor: badge.color || t.palette.primary_500,
+                    maxWidth: 80,
+                  },
+                ]}>
+                <Text
+                  numberOfLines={1}
+                  title={badge.name}
+                  style={[
+                    a.text_xs,
+                    {
+                      color: accentForeground(
+                        t,
+                        badge.color || t.palette.primary_500,
+                      ),
+                    },
+                  ]}>
+                  {badge.name}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+          <Text
+            numberOfLines={1}
+            title={`@${member.actor.handle}`}
+            style={[a.text_xs, t.atoms.text_contrast_medium]}>
+            @{member.actor.handle}
+          </Text>
+        </View>
+      </Pressable>
+      {hasActions ? (
+        <InlineMenu.Root>
+          <InlineMenu.Trigger label={l`Member actions`}>
+            {({props}) => (
+              <Pressable {...props} style={[a.p_xs]}>
+                <EllipsisIcon width={16} style={t.atoms.text_contrast_medium} />
+              </Pressable>
+            )}
+          </InlineMenu.Trigger>
+          <InlineMenu.Outer>
+            {canRole ? (
+              <InlineMenu.Item label={l`Edit roles`} onPress={onEditRoles}>
+                <InlineMenu.ItemIcon icon={EditIcon} />
+                <InlineMenu.ItemText>{l`Edit roles`}</InlineMenu.ItemText>
+              </InlineMenu.Item>
+            ) : null}
+            {canKick ? (
+              <InlineMenu.Item label={l`Kick`} onPress={onKick}>
+                <InlineMenu.ItemIcon icon={TrashIcon} />
+                <InlineMenu.ItemText>{l`Kick`}</InlineMenu.ItemText>
+              </InlineMenu.Item>
+            ) : null}
+            {canBan ? (
+              <InlineMenu.Item label={l`Ban`} destructive onPress={onBan}>
+                <InlineMenu.ItemIcon icon={TrashIcon} />
+                <InlineMenu.ItemText>{l`Ban`}</InlineMenu.ItemText>
+              </InlineMenu.Item>
+            ) : null}
+          </InlineMenu.Outer>
+        </InlineMenu.Root>
+      ) : null}
+    </View>
+  )
+}

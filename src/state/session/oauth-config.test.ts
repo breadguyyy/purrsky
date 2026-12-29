@@ -3,6 +3,7 @@ import {type DidString, isValidDid} from '@atproto/syntax'
 
 import {DRIVE_SPACE_COLLECTIONS, UPLOAD_COLLECTION} from '#/features/drive/constants'
 import {
+  COLIBRI_OAUTH_SCOPE_TOKENS,
   hasOAuthPermission,
   hasOAuthSpaceScope,
   OPTIONAL_OAUTH_SCOPES,
@@ -146,6 +147,12 @@ describe('hasOAuthSpaceScope', () => {
       ),
     ).toBe(true)
   })
+})
+
+it('declares the Colibri permission in the optional scope set', () => {
+  expect(OPTIONAL_OAUTH_SCOPES.colibri.split(' ')).toEqual([
+    ...COLIBRI_OAUTH_SCOPE_TOKENS,
+  ])
 })
 
 describe('the existing permissions still behave', () => {

@@ -137,12 +137,14 @@ export function MessagesList({
   footer,
   hasAcceptOverride,
   transparentHeaderHeight,
+  colibri = false,
 }: {
   hasScrolled: boolean
   setHasScrolled: React.Dispatch<React.SetStateAction<boolean>>
   footer?: React.ReactNode
   hasAcceptOverride?: boolean
   transparentHeaderHeight?: number
+  colibri?: boolean
 }) {
   const ax = useAnalytics()
   const convoState = useConvoActive()
@@ -766,6 +768,7 @@ export function MessagesList({
         <MessageItem
           item={item}
           isGroupChat={convoState.convo.kind === 'group'}
+          colibri={colibri}
           prevMessage={getNeighborMessage(renderItems, index - 1)}
           nextMessage={getNeighborMessage(renderItems, index + 1)}
           relatedProfiles={convoState.relatedProfiles}
@@ -833,6 +836,7 @@ export function MessagesList({
                   renderItem={renderItem}
                   keyExtractor={keyExtractor}
                   disableFullWindowScroll={true}
+                  disableCenterMaxWidth={colibri}
                   disableVirtualization={true}
                   // The extra two items account for the header and the footer components
                   initialNumToRender={IS_NATIVE ? 32 : 62}

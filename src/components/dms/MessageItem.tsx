@@ -132,12 +132,14 @@ function isWithinClusterBoundary({
 let MessageItem = ({
   item,
   isGroupChat = false,
+  colibri = false,
   prevMessage,
   nextMessage,
   relatedProfiles,
 }: {
   item: ConvoItem & {type: 'message' | 'pending-message'}
   isGroupChat?: boolean
+  colibri?: boolean
   prevMessage: MessageItemNeighbor
   nextMessage: MessageItemNeighbor
   relatedProfiles: Map<string, chat.bsky.actor.defs.ProfileViewBasic>
@@ -149,6 +151,7 @@ let MessageItem = ({
   const {t: l} = useLingui()
   const moderationOpts = useModerationOpts()
   const queryClient = useQueryClient()
+  const avatarSize = colibri ? 36 : AVATAR_SIZE
 
   const {message} = item
   const profile = useMaybeProfileShadow(relatedProfiles.get(message.sender.did))
@@ -189,6 +192,7 @@ let MessageItem = ({
 
   const isFromSelf =
     message.sender?.did != null && message.sender.did === currentAccount?.did
+  const isSelfAligned = !colibri && isFromSelf
 
   const prevIsMessage = bsky.isType(
     chat.bsky.convo.defs.messageView,
@@ -268,14 +272,18 @@ let MessageItem = ({
     ? a.ml_sm.marginLeft
     : DISPLAY_NAME_INSET
 
-  const bubbleColor = isFromSelf
-    ? isPending
-      ? pendingColor
-      : t.palette.primary_500
-    : t.palette.contrast_50
-  const highlightColor = isFromSelf
-    ? t.palette.primary_300
-    : t.palette.primary_100
+  const bubbleColor = colibri
+    ? 'transparent'
+    : isFromSelf
+      ? isPending
+        ? pendingColor
+        : t.palette.primary_500
+      : t.palette.contrast_50
+  const highlightColor = colibri
+    ? t.palette.contrast_50
+    : isFromSelf
+      ? t.palette.primary_300
+      : t.palette.primary_100
 
   const rt = new RichTextAPI({
     text: message.text,
@@ -298,9 +306,12 @@ let MessageItem = ({
   const bottomRadiusSV = useSharedValue(targetBottomRadius)
   const topRadiusSV = useSharedValue(targetTopRadius)
 
-  const showDisplayName =
-    isGroupChat && !isFromSelf && isFirstInCluster && !isEmojiOnly
-  const showAvatar = isGroupChat && !isFromSelf && isLastInCluster
+  const showDisplayName = colibri
+    ? !isEmojiOnly
+    : isGroupChat && !isFromSelf && isFirstInCluster && !isEmojiOnly
+  const showAvatar = colibri
+    ? true
+    : isGroupChat && !isFromSelf && isLastInCluster
 
   /*
    * Emoji-only messages have no bubble background (see the `!isOnlyEmoji` gate
@@ -367,13 +378,13 @@ let MessageItem = ({
     profile && moderationOpts ? (
       <PreviewableUserAvatar
         profile={profile}
-        size={AVATAR_SIZE}
+        size={avatarSize}
         type={profile.associated?.labeler ? 'labeler' : 'user'}
         onBeforePress={() => unstableCacheProfileView(queryClient, profile)}
         moderation={moderateProfile(profile, moderationOpts).ui('avatar')}
       />
     ) : (
-      <ProfileCard.AvatarPlaceholder size={AVATAR_SIZE} />
+      <ProfileCard.AvatarPlaceholder size={avatarSize} />
     )
 
   const groupedReactions = useMemo(
@@ -416,11 +427,15 @@ let MessageItem = ({
           entering={FadeIn}
           exiting={FadeOut}
           style={[
-            a.absolute,
-            {top: '100%'},
-            isFromSelf ? [a.right_0] : [a.left_0, isGroupChat && a.ml_sm],
-            a.px_sm,
-            a.z_10,
+            colibri
+              ? [a.flex_row, a.flex_wrap, a.gap_xs, a.mt_xs]
+              : [
+                  a.absolute,
+                  {top: '100%'},
+                  isFromSelf ? [a.right_0] : [a.left_0, isGroupChat && a.ml_sm],
+                  a.px_sm,
+                  a.z_10,
+                ],
           ]}>
           <Pressable
             accessible={true}
@@ -431,7 +446,7 @@ let MessageItem = ({
             style={[
               a.flex_row,
               a.gap_2xs,
-              isFromSelf ? a.justify_end : a.justify_start,
+              isSelfAligned ? a.justify_end : a.justify_start,
               a.rounded_lg,
               a.border,
               t.atoms.border_contrast_low,
@@ -508,19 +523,33 @@ let MessageItem = ({
           },
         }}
         style={[
-          messageInset,
-          isFirstInCluster ? a.mt_md : {marginTop: CLUSTERED_MESSAGE_GAP},
+          a.w_full,
+          colibri ? [a.px_md, a.py_sm] : messageInset,
+          !colibri &&
+            (isFirstInCluster
+              ? a.mt_md
+              : {marginTop: CLUSTERED_MESSAGE_GAP}),
           hasReactions && {paddingBottom: 26},
         ]}>
-        <View style={[a.relative]}>
+        <View style={[a.relative, a.w_full]}>
           {showAvatar ? (
-            <View style={[a.absolute, a.bottom_0, a.z_50]}>{avatar}</View>
+            <View
+              style={[
+                a.absolute,
+                a.z_50,
+                colibri ? {top: 0} : a.bottom_0,
+              ]}>
+              {avatar}
+            </View>
           ) : null}
           <View
             style={[
               a.relative,
-              a.flex_grow,
-              !isFromSelf && isGroupChat && {paddingLeft: AVATAR_SIZE},
+              colibri ? a.flex_1 : a.flex_grow,
+              colibri && a.w_full,
+              (colibri || (!isFromSelf && isGroupChat)) && {
+                paddingLeft: avatarSize + (colibri ? 8 : 0),
+              },
             ]}>
             {replyTo ? (
               <ReplyCaption
@@ -532,6 +561,25 @@ let MessageItem = ({
                 onPress={onPressReplyTo}
                 enableSquareButtons={!!enableSquareButtons}
               />
+            ) : colibri ? (
+              <View
+                style={[a.flex_row, a.align_center, a.gap_xs, a.flex_wrap]}>
+                {displayName ? (
+                  <Text
+                    gradient={decoratedName ? nameGradient : undefined}
+                    style={[
+                      a.font_semi_bold,
+                      decoratedName && nameStyle,
+                    ]}
+                    emoji>
+                    {displayName}
+                  </Text>
+                ) : null}
+                <Text
+                  style={[a.text_xs, t.atoms.text_contrast_medium]}>
+                  {new Date(message.sentAt).toLocaleString()}
+                </Text>
+              </View>
             ) : displayName && showDisplayName ? (
               <Text
                 gradient={decoratedName ? nameGradient : undefined}
@@ -540,7 +588,7 @@ let MessageItem = ({
                   t.atoms.text_contrast_medium,
                   a.pt_xs,
                   a.pb_2xs,
-                  {paddingLeft: displayNameInset},
+                  !colibri && {paddingLeft: displayNameInset},
                   decoratedName && nameStyle,
                 ]}
                 emoji>
@@ -553,9 +601,10 @@ let MessageItem = ({
             !showBlockedMessages ? (
               <BlockedPlaceholder profile={profile} style={borderRadiusStyle} />
             ) : (
-              <View style={[a.relative]}>
+              <View style={[a.relative, a.w_full]}>
                 <ActionsWrapper
                   isFromSelf={isFromSelf}
+                  colibri={colibri}
                   message={message}
                   senderProfile={profile}
                   moderationOpts={moderationOpts}>
@@ -590,25 +639,28 @@ let MessageItem = ({
                     <Animated.View
                       accessibilityHint={l`Double tap or long press the message to add a reaction`}
                       style={[
-                        !isFromSelf && isGroupChat && a.ml_sm,
-                        !isEmojiOnly && [
-                          getShapeStyle(
-                            enableSquareButtons,
-                            a.rounded_sm,
-                            a.rounded_xl,
-                          ),
-                          a.py_sm,
-                          a.px_md,
-                          a.max_w_full,
-                          {
-                            marginTop: hasEmbedAndText
-                              ? CLUSTERED_MESSAGE_GAP
-                              : 0,
-                          },
-                          isFromSelf ? a.self_end : a.self_start,
-                          borderRadiusStyle,
-                          highlightStyle,
-                        ],
+                        !isFromSelf && isGroupChat && !colibri && a.ml_sm,
+                        !isEmojiOnly &&
+                          (colibri
+                            ? [a.max_w_full]
+                            : [
+                                getShapeStyle(
+                                  enableSquareButtons,
+                                  a.rounded_sm,
+                                  a.rounded_xl,
+                                ),
+                                a.py_sm,
+                                a.px_md,
+                                a.max_w_full,
+                                {
+                                  marginTop: hasEmbedAndText
+                                    ? CLUSTERED_MESSAGE_GAP
+                                    : 0,
+                                },
+                                isFromSelf ? a.self_end : a.self_start,
+                                borderRadiusStyle,
+                                highlightStyle,
+                              ]),
                       ]}>
                       {replyTo && !isEmojiOnly ? (
                         <ReplyQuote
@@ -623,7 +675,7 @@ let MessageItem = ({
                         value={rt}
                         style={[
                           a.text_md,
-                          isFromSelf && {
+                          isSelfAligned && {
                             color: accentForeground(t, t.palette.primary_500),
                           },
                           // Emoji-only: add top leading to avoid clipping the
@@ -633,7 +685,7 @@ let MessageItem = ({
                           isEmojiOnly && [
                             a.leading_tight,
                             // Visually align bottom of the emoji with the avatar
-                            !isFromSelf &&
+                            !isSelfAligned &&
                               platform({
                                 android: {marginTop: a.mt_2xs.marginTop},
                                 default: {marginBottom: -a.mb_sm.marginBottom},
@@ -656,7 +708,7 @@ let MessageItem = ({
         {isLastInCluster && (
           <MessageItemMetadata
             item={item}
-            style={[isFromSelf ? a.text_right : a.text_left]}
+            style={[isSelfAligned ? a.text_right : a.text_left]}
           />
         )}
       </View>

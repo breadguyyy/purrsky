@@ -388,6 +388,9 @@ module.exports = function (_config) {
         'expo-asset',
         'expo-sharing',
         'expo-video',
+        'expo-audio',
+        '@config-plugins/react-native-webrtc',
+        './plugins/withColibriVoice.js',
         [
           'expo-camera',
           {

@@ -31,6 +31,16 @@ export function getCurrentRoute(state?: State) {
   return node
 }
 
+/** Routes that belong to the Chat tab: Colibri Spaces and Bluesky DMs. */
+export function isChatSectionRoute(name: string) {
+  return name.startsWith('Colibri') || name.startsWith('Messages')
+}
+
+/** Whether a Chat-tab route is its root rather than a nested page. */
+export function isChatRootRoute(name: string) {
+  return name === 'ColibriHome' || name === 'Messages'
+}
+
 export function isStateAtTabRoot(state: State | undefined) {
   if (!state) {
     // NOTE
@@ -52,7 +62,7 @@ export function isStateAtTabRoot(state: State | undefined) {
     isTab(currentRoute.name, 'Home') ||
     isTab(currentRoute.name, 'Search') ||
     isSecondaryTabRoot ||
-    isTab(currentRoute.name, 'Messages') ||
+    isChatRootRoute(currentRoute.name) ||
     isTab(currentRoute.name, 'Notifications') ||
     isTab(currentRoute.name, 'MyProfile')
   )
@@ -117,6 +127,18 @@ export function getTabState(state: State | undefined, tab: string): TabState {
       return TabState.Outside
     }
     return currentRoute.name === tab ? TabState.InsideAtRoot : TabState.Inside
+  }
+
+  if (tab === 'Messages') {
+    const onMessagesTab =
+      isTab(activeTabRoute, tab) || isChatSectionRoute(activeTabRoute)
+    if (onMessagesTab && isChatRootRoute(currentRoute.name)) {
+      return TabState.InsideAtRoot
+    }
+    if (isChatSectionRoute(currentRoute.name) || onMessagesTab) {
+      return TabState.Inside
+    }
+    return TabState.Outside
   }
 
   if (isTab(currentRoute.name, tab)) {

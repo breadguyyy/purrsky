@@ -1377,11 +1377,6 @@
       "count": 2
     }
   },
-  "src/Navigation.tsx": {
-    "simple-import-sort/imports": {
-      "count": 1
-    }
-  },
   "src/analytics/metrics/client.ts": {
     "typescript/no-explicit-any": {
       "count": 4
@@ -2811,9 +2806,6 @@
   },
   "src/view/shell/desktop/LeftNav.tsx": {
     "no-unused-vars": {
-      "count": 1
-    },
-    "simple-import-sort/imports": {
       "count": 1
     }
   },

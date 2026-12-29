@@ -104,8 +104,8 @@ import {AtmosphereScreen} from '#/screens/Atmosphere'
 import {AtmosphereActivityListScreen} from '#/screens/Atmosphere/ActivityList'
 import {CustomFeedScreen} from '#/screens/CustomFeed'
 import {CustomFeedLikedByScreen} from '#/screens/CustomFeed/CustomFeedLikedBy'
-import {EventScreen} from '#/screens/Event/EventScreen'
 import {DebugComposerScreen} from '#/screens/DebugComposer'
+import {EventScreen} from '#/screens/Event/EventScreen'
 import HashtagScreen from '#/screens/Hashtag'
 import {AuthCallback} from '#/screens/Login/AuthCallback'
 import {MessagesScreen} from '#/screens/Messages/ChatList'
@@ -129,6 +129,7 @@ import {PostLikedByScreen} from '#/screens/Post/PostLikedBy'
 import {PostQuotesScreen} from '#/screens/Post/PostQuotes'
 import {PostRepostedByScreen} from '#/screens/Post/PostRepostedBy'
 import {PostQuoteChainScreen} from '#/screens/Post/QuoteChain'
+import {PostTopicScreen} from '#/screens/PostTopic'
 import {ProfileKnownFollowersScreen} from '#/screens/Profile/KnownFollowers'
 import {ProfileFollowersScreen} from '#/screens/Profile/ProfileFollowers'
 import {ProfileFollowsScreen} from '#/screens/Profile/ProfileFollows'
@@ -137,7 +138,6 @@ import {ProfileSearchScreen} from '#/screens/Profile/ProfileSearch'
 import {ProfileListScreen} from '#/screens/ProfileList'
 import {SavedFeeds} from '#/screens/SavedFeeds'
 import {SearchScreen} from '#/screens/Search'
-import {PostTopicScreen} from '#/screens/PostTopic'
 import TopicFeedScreen from '#/screens/TopicFeed'
 import {type Theme, useBreakpoints, useTheme} from '#/alf'
 import {
@@ -148,15 +148,30 @@ import {EphemeralLoginHost} from '#/components/EphemeralLoginHost'
 import {useAnalytics} from '#/analytics'
 import {setNavigationMetadata} from '#/analytics/metadata'
 import {IS_ANDROID, IS_LIQUID_GLASS, IS_NATIVE, IS_WEB} from '#/env'
+import {useLogAppQrOpen} from '#/features/appQrCard/useLogAppQrOpen'
+import {ColibriCallHost} from '#/features/colibri/components/ColibriCallHost'
+import {renderColibriLayout} from '#/features/colibri/components/ColibriLayout'
+import {openColibriNotification} from '#/features/colibri/navigation'
+import {isColibriPushPayload} from '#/features/colibri/notificationPath'
+import {ColibriAlertsHost} from '#/features/colibri/notifications/useAlerts'
+import {ColibriPushHost} from '#/features/colibri/notifications/usePush'
+import {ColibriRuntimeHost} from '#/features/colibri/runtime/provider'
+import {ColibriAdminScreen} from '#/features/colibri/screens/ColibriAdminScreen'
+import {ColibriChannelScreen} from '#/features/colibri/screens/ColibriChannelScreen'
+import {ColibriCreateSpaceScreen} from '#/features/colibri/screens/ColibriCreateSpaceScreen'
+import {ColibriDirectMessagesScreen} from '#/features/colibri/screens/ColibriDirectMessagesScreen'
+import {ColibriHomeScreen} from '#/features/colibri/screens/ColibriHomeScreen'
+import {ColibriInboxScreen} from '#/features/colibri/screens/ColibriInboxScreen'
+import {ColibriInviteScreen} from '#/features/colibri/screens/ColibriInviteScreen'
+import {ColibriLegacySpaceScreen} from '#/features/colibri/screens/ColibriLegacySpaceScreen'
+import {ColibriPackScreen} from '#/features/colibri/screens/ColibriPackScreen'
+import {ColibriSettingsScreen} from '#/features/colibri/screens/ColibriSettingsScreen'
+import {ColibriSpaceScreen} from '#/features/colibri/screens/ColibriSpaceScreen'
+import {ColibriThreadScreen} from '#/features/colibri/screens/ColibriThreadScreen'
 import {DriveEditorScreen} from '#/features/drive/screens/DriveEditorScreen'
 import {DriveItemScreen} from '#/features/drive/screens/DriveItemScreen'
 import {DriveScreen} from '#/features/drive/screens/DriveScreen'
 import {HomeScreen} from '#/features/followingV2/home'
-import {TILES_AVAILABLE} from '#/features/tiles/availability'
-import {AppsScreen} from '#/features/tiles/screens/AppsScreen'
-import {TileAppScreen} from '#/features/tiles/screens/TileAppScreen'
-import {useLogAppQrOpen} from '#/features/appQrCard/useLogAppQrOpen'
-import {PostImageScreen} from '#/features/postImage'
 import {OutletDirectoryScreen} from '#/features/frontpages/directory'
 import {FrontpageScreen} from '#/features/frontpages/FrontpageScreen'
 import {NewsroomScreen as LegacyFrontpageScreen} from '#/features/frontpages/legacy/NewsroomScreen'
@@ -164,15 +179,19 @@ import {NewsArticleScreen} from '#/features/news/article/NewsArticleScreen'
 import {NewsExploreScreen} from '#/features/news/explore'
 import {NewsOutletsScreen} from '#/features/news/outlets'
 import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
-import {NewsFeedScreen} from '#/features/newsFeed/NewsFeedScreen'
 import {NewsFeedScreen as LegacyNewsFeedScreen} from '#/features/newsFeed/legacy/NewsFeedScreen'
+import {NewsFeedScreen} from '#/features/newsFeed/NewsFeedScreen'
 import {NewsSettingsScreen} from '#/features/newsFeed/NewsSettingsScreen'
+import {PostImageScreen} from '#/features/postImage'
 import {SUPPLEMENTS_ENABLED} from '#/features/supplements/config'
 import {
   NewSupplementScreen as NewsSupplementNewScreen,
   SupplementScreen,
 } from '#/features/supplements/SupplementScreen'
 import {SupplementsScreen} from '#/features/supplements/SupplementsScreen'
+import {TILES_AVAILABLE} from '#/features/tiles/availability'
+import {AppsScreen} from '#/features/tiles/screens/AppsScreen'
+import {TileAppScreen} from '#/features/tiles/screens/TileAppScreen'
 import {router} from '#/routes'
 
 function deferredNamedScreen<
@@ -1122,12 +1141,69 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         getComponent={() => PostTopicScreen}
         options={{title: title(msg`Topic`)}}
       />
-      <Stack.Group screenLayout={renderMessagesSplitViewLayout}>
+      <Stack.Group screenLayout={renderColibriLayout}>
+        <Stack.Screen
+          name="ColibriDirectMessages"
+          getComponent={() => ColibriDirectMessagesScreen}
+          options={{title: title(msg`Direct Messages`), requireAuth: true}}
+        />
         <Stack.Screen
           name="MessagesConversation"
           getComponent={() => MessagesConversationScreen}
           options={{title: title(msg`Chat`), requireAuth: true}}
         />
+        <Stack.Screen
+          name="ColibriInbox"
+          getComponent={() => ColibriInboxScreen}
+          options={{title: title(msg`Inbox`), requireAuth: true}}
+        />
+        <Stack.Screen
+          name="ColibriSpace"
+          getComponent={() => ColibriSpaceScreen}
+          options={{title: title(msg`Space`), requireAuth: true}}
+        />
+        <Stack.Screen
+          name="ColibriChannel"
+          getComponent={() => ColibriChannelScreen}
+          options={{title: title(msg`Channel`), requireAuth: true}}
+        />
+        <Stack.Screen
+          name="ColibriThread"
+          getComponent={() => ColibriThreadScreen}
+          options={{title: title(msg`Thread`), requireAuth: true}}
+        />
+        <Stack.Screen
+          name="ColibriInvite"
+          getComponent={() => ColibriInviteScreen}
+          options={{title: title(msg`Join Space`), requireAuth: true}}
+        />
+        <Stack.Screen
+          name="ColibriCreateSpace"
+          getComponent={() => ColibriCreateSpaceScreen}
+          options={{title: title(msg`Create Space`), requireAuth: true}}
+        />
+        <Stack.Screen
+          name="ColibriLegacySpace"
+          getComponent={() => ColibriLegacySpaceScreen}
+          options={{title: title(msg`Migrate community`), requireAuth: true}}
+        />
+        <Stack.Screen
+          name="ColibriPack"
+          getComponent={() => ColibriPackScreen}
+          options={{title: title(msg`Emoji pack`), requireAuth: true}}
+        />
+        <Stack.Screen
+          name="ColibriSettings"
+          getComponent={() => ColibriSettingsScreen}
+          options={{title: title(msg`Colibri settings`), requireAuth: true}}
+        />
+        <Stack.Screen
+          name="ColibriAdmin"
+          getComponent={() => ColibriAdminScreen}
+          options={{title: title(msg`Manage Space`), requireAuth: true}}
+        />
+      </Stack.Group>
+      <Stack.Group screenLayout={renderMessagesSplitViewLayout}>
         <Stack.Screen
           name="MessagesConversationSettings"
           getComponent={() => MessagesConversationSettingsScreen}
@@ -1487,7 +1563,13 @@ function MessagesTabNavigator() {
   return (
     <MessagesTab.Navigator
       screenOptions={screenOptions(t)}
-      initialRouteName="Messages">
+      initialRouteName="ColibriHome">
+      <MessagesTab.Screen
+        name="ColibriHome"
+        getComponent={() => ColibriHomeScreen}
+        options={{requireAuth: true}}
+        layout={renderColibriLayout}
+      />
       <MessagesTab.Screen
         name="Messages"
         getComponent={() => MessagesScreen}
@@ -1495,6 +1577,7 @@ function MessagesTabNavigator() {
           requireAuth: true,
           animationTypeForReplace: route.params?.animation ?? 'push',
         })}
+        layout={renderColibriLayout}
       />
       {commonScreens(MessagesTab as typeof Flat)}
     </MessagesTab.Navigator>
@@ -1537,10 +1620,16 @@ const FlatNavigator = ({
         options={{title: title(msg`Notifications`), requireAuth: true}}
       />
       <Flat.Screen
+        name="ColibriHome"
+        getComponent={() => ColibriHomeScreen}
+        options={{title: title(msg`Chat`), requireAuth: true}}
+        layout={renderColibriLayout}
+      />
+      <Flat.Screen
         name="Messages"
         getComponent={() => MessagesScreen}
         options={{title: title(msg`Messages`), requireAuth: true}}
-        layout={renderMessagesSplitViewLayout}
+        layout={renderColibriLayout}
       />
       <Flat.Screen
         name="Start"
@@ -1659,6 +1748,10 @@ function RoutesContainer({
       }
 
       if (payload) {
+        if (isColibriPushPayload(payload)) {
+          openColibriNotification(payload)
+          return
+        }
         ax.metric('notifications:openApp', {
           reason: payload.reason,
           causedBoot: true,
@@ -1775,9 +1868,14 @@ function RoutesContainer({
       // We will need to confirm we handle nested navigators correctly by the time we migrate to React Navigation 8.x
       // -sfn
       navigationInChildEnabled>
-      {children}
-      {/* Login links need navigation context, including inside the modal. */}
-      <EphemeralLoginHost />
+      <ColibriRuntimeHost>
+        <ColibriPushHost />
+        <ColibriAlertsHost />
+        {children}
+        {/* Login links need navigation context, including inside the modal. */}
+        <EphemeralLoginHost />
+        <ColibriCallHost />
+      </ColibriRuntimeHost>
     </NavigationContainer>
   )
 }

@@ -31,8 +31,6 @@ import {EmptyState} from '#/view/com/util/EmptyState'
 import {List, type ListRef} from '#/view/com/util/List'
 import {ChatListSkeleton} from '#/screens/Messages/components/ChatListSkeleton'
 import {atoms as a, useBreakpoints, useTheme, web} from '#/alf'
-import {AgeRestrictedScreen} from '#/components/ageAssurance/AgeRestrictedScreen'
-import {useAgeAssuranceCopy} from '#/components/ageAssurance/useAgeAssuranceCopy'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {type DialogControlProps, useDialogControl} from '#/components/Dialog'
 import {NewChat} from '#/components/dms/dialogs/NewChatDialog'
@@ -52,12 +50,12 @@ import {
 import {SettingsGear2_Stroke2_Corner0_Rounded as SettingsIcon} from '#/components/icons/SettingsGear2'
 import * as InlineMenu from '#/components/InlineMenu'
 import * as Layout from '#/components/Layout'
-import {Link} from '#/components/Link'
 import {ListFooter} from '#/components/Lists'
 import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
 import {useAgeAssurance} from '#/ageAssurance'
 import {IS_NATIVE, IS_WEB} from '#/env'
+import {ColibriDirectMessagesView} from '#/features/colibri/screens/ColibriDirectMessagesScreen'
 import {type chat} from '#/lexicons'
 import {ChatDisabled} from './components/ChatDisabled'
 import {ChatListItem} from './components/ChatListItem'
@@ -83,30 +81,11 @@ function keyExtractor(item: ListItem) {
 
 type Props = NativeStackScreenProps<MessagesTabNavigatorParams, 'Messages'>
 
-export function MessagesScreen(props: Props) {
-  const {t: l} = useLingui()
-  const aaCopy = useAgeAssuranceCopy()
-  const aa = useAgeAssurance()
-
+export function MessagesScreen({route}: Props) {
   return (
-    <AgeRestrictedScreen
-      screenTitle={l`Chats`}
-      infoText={aaCopy.chatsInfoText}
-      rightHeaderSlot={
-        aa.flags.chatDisabled ? null : (
-          <Link
-            to="/messages/settings"
-            label={l`Chat settings`}
-            size="small"
-            color="secondary">
-            <ButtonText>
-              <Trans>Chat settings</Trans>
-            </ButtonText>
-          </Link>
-        )
-      }>
-      <MessagesScreenInner {...props} />
-    </AgeRestrictedScreen>
+    <ColibriDirectMessagesView
+      conversation={route.params?.pushToConversation}
+    />
   )
 }
 
@@ -559,7 +538,7 @@ export function Header({
         <>
           <Layout.Header.Content align="left">
             <Layout.Header.TitleText>
-              <Trans>Chats</Trans>
+              <Trans>Direct Messages</Trans>
             </Layout.Header.TitleText>
           </Layout.Header.Content>
 
@@ -599,7 +578,7 @@ export function Header({
           <Layout.Header.MenuButton />
           <Layout.Header.Content align="left">
             <Layout.Header.TitleText>
-              <Trans>Chats</Trans>
+              <Trans>Direct Messages</Trans>
             </Layout.Header.TitleText>
           </Layout.Header.Content>
           <InboxRequests count={requestCount} variant="ghost" />
@@ -660,10 +639,12 @@ function ChatSettingsMenu({
       </InlineMenu.Trigger>
       <InlineMenu.Outer>
         <InlineMenu.Item
-          label={l`Mark all chats as read`}
+          label={l`Mark all direct messages as read`}
           onPress={() => markAllChatsRead()}>
           <InlineMenu.ItemIcon icon={CircleCheckIcon} />
-          <InlineMenu.ItemText>{l`Mark all chats as read`}</InlineMenu.ItemText>
+          <InlineMenu.ItemText>
+            {l`Mark all direct messages as read`}
+          </InlineMenu.ItemText>
         </InlineMenu.Item>
         <InlineMenu.Item
           label={l`Mark all requests as read`}
@@ -674,7 +655,7 @@ function ChatSettingsMenu({
           </InlineMenu.ItemText>
         </InlineMenu.Item>
         <InlineMenu.Item
-          label={l`Chat settings`}
+          label={l`Direct message settings`}
           onPress={() => {
             if (action === 'navigate') {
               navigation.navigate('MessagesSettings')
@@ -683,7 +664,9 @@ function ChatSettingsMenu({
             }
           }}>
           <InlineMenu.ItemIcon icon={SettingsIcon} />
-          <InlineMenu.ItemText>{l`Chat settings`}</InlineMenu.ItemText>
+          <InlineMenu.ItemText>
+            {l`Direct message settings`}
+          </InlineMenu.ItemText>
         </InlineMenu.Item>
       </InlineMenu.Outer>
     </InlineMenu.Root>

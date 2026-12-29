@@ -25,6 +25,11 @@ import {useCloseAllActiveElements} from '#/state/util'
 import {useAnalytics} from '#/analytics'
 import {IS_ANDROID, IS_IOS} from '#/env'
 import {
+  colibriNotificationPath,
+  type ColibriPushPayload,
+  isColibriPushPayload,
+} from '#/features/colibri/notificationPath'
+import {
   isNavigationReady,
   navigate,
   navigateToPath,
@@ -61,6 +66,7 @@ type ChatNotificationReason = Extract<NotificationReason, `chat-${string}`>
  */
 export type NotificationPayload =
   | undefined
+  | ColibriPushPayload
   | {
       reason: Exclude<
         NotificationReason,
@@ -100,13 +106,17 @@ export type ChatNotificationPayload = Extract<
 export function isChatNotificationPayload(
   payload: NonNullable<NotificationPayload>,
 ): payload is ChatNotificationPayload {
-  return payload.reason.startsWith('chat-')
+  return (
+    'reason' in payload &&
+    typeof payload.reason === 'string' &&
+    payload.reason.startsWith('chat-')
+  )
 }
 
 export function isModerationNotificationPayload(
   payload: NonNullable<NotificationPayload>,
 ): payload is ModerationPushPayload {
-  return payload.reason === 'moderation-inbox'
+  return 'reason' in payload && payload.reason === 'moderation-inbox'
 }
 
 const DEFAULT_HANDLER_OPTIONS = {
@@ -177,6 +187,12 @@ export function useNotificationsHandler() {
   useEffect(() => {
     const handleNotification = (payload?: NotificationPayload) => {
       if (!payload) return
+
+      if (isColibriPushPayload(payload)) {
+        const path = colibriNotificationPath(payload)
+        if (path) void navigateToPath(path)
+        return
+      }
 
       if (isModerationNotificationPayload(payload)) {
         if (payload.recipientDid !== currentAccount?.did) {
@@ -278,6 +294,15 @@ export function useNotificationsHandler() {
 
         if (!payload) return Promise.resolve(DEFAULT_HANDLER_OPTIONS)
 
+        if (isColibriPushPayload(payload)) {
+          return Promise.resolve({
+            shouldShowList: true,
+            shouldShowBanner: true,
+            shouldPlaySound: true,
+            shouldSetBadge: false,
+          } satisfies Notifications.NotificationBehavior)
+        }
+
         if (isModerationNotificationPayload(payload)) {
           void queryClient.invalidateQueries({
             queryKey: ['moderation-inbox', {did: payload.recipientDid}],
@@ -345,6 +370,24 @@ export function useNotificationsHandler() {
         const payload = getNotificationPayload(e.notification)
 
         if (payload) {
+          if (isColibriPushPayload(payload)) {
+            handleNotification(payload)
+            void dismissOpenedPush(identifier, false).catch(error => {
+              notyLogger.error(
+                'useNotificationsHandler: error dismissing push',
+                {error},
+              )
+            })
+            try {
+              Notifications.clearLastNotificationResponse()
+            } catch (error) {
+              notyLogger.error(
+                'useNotificationsHandler: error clearing notification response',
+                {error},
+              )
+            }
+            return
+          }
           logger.debug(
             'User pressed a notification, opening notifications tab',
             {},
@@ -401,6 +444,7 @@ export function useNotificationsHandler() {
     // Whenever currentAccount changes, we should try to handle it again.
     if (
       storedAccountSwitchPayload &&
+      !isColibriPushPayload(storedAccountSwitchPayload) &&
       (isChatNotificationPayload(storedAccountSwitchPayload) ||
         (isModerationNotificationPayload(storedAccountSwitchPayload) &&
           isNavigationReady())) &&
@@ -463,10 +507,13 @@ export function getNotificationPayload(
     IS_IOS ? e.request.trigger.payload : e.request.content.data
   ) as NotificationPayload
 
-  if (payload?.reason === 'moderation-inbox') {
+  if (isColibriPushPayload(payload)) {
+    return payload
+  }
+  if (payload && 'reason' in payload && payload.reason === 'moderation-inbox') {
     return parseModerationPush(payload)
   }
-  if (payload && payload.reason) {
+  if (payload && 'reason' in payload && payload.reason) {
     return payload
   } else {
     if (payload) {
@@ -480,6 +527,9 @@ export function getNotificationPayload(
 }
 
 export function notificationToURL(payload: NotificationPayload): string | null {
+  if (isColibriPushPayload(payload)) {
+    return colibriNotificationPath(payload) ?? null
+  }
   switch (payload?.reason) {
     case 'like':
     case 'repost':

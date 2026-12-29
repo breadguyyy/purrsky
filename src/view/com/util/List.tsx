@@ -56,6 +56,8 @@ export type ListProps<ItemT = any> = Omit<
   disableFullWindowScroll?: boolean
   /** Disable the centered native tablet column for full-bleed content. */
   disableTabletLayout?: boolean
+  /** Disable the web centered-column max width for full-width content. */
+  disableCenterMaxWidth?: boolean
   sideBorders?: boolean
   progressViewOffset?: number
 }

@@ -14,18 +14,23 @@ export function ActionsWrapper({
   senderProfile,
   moderationOpts,
   children,
+  colibri = false,
 }: {
   message: chat.bsky.convo.defs.MessageView
   isFromSelf: boolean
   senderProfile?: bsky.profile.AnyProfileView
   moderationOpts: ModerationOpts | undefined
   children: React.ReactNode
+  colibri?: boolean
 }) {
   const {t: l} = useLingui()
   const {setReply} = useMessageReplies()
 
   return (
-    <SwipeToReply isFromSelf={isFromSelf} onReply={() => setReply(message)}>
+    <SwipeToReply
+      isFromSelf={isFromSelf}
+      onReply={() => setReply(message)}
+      colibri={colibri}>
       {swipeGesture => (
         <MessageContextMenu
           message={message}

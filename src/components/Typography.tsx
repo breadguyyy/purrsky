@@ -1,3 +1,5 @@
+import {useState} from 'react'
+
 import {UITextView} from '#/platform/ui-text-view'
 import {
   atoms as a,
@@ -10,6 +12,8 @@ import {
   web,
 } from '#/alf'
 import {normalizeTextStyles, type TextProps} from '#/alf/typography'
+import {Portal} from '#/components/Portal'
+import {IS_WEB} from '#/env'
 import {GradientNameText} from '#/features/avatarDecorations/GradientNameText'
 import {nameGradientTextStyle} from '#/features/avatarDecorations/nameGradientStyle'
 
@@ -19,13 +23,83 @@ export {Text as Span} from 'react-native'
 /**
  * Our main text component. Use this most of the time.
  */
-export function Text({
+export function Text(props: TextProps) {
+  if (IS_WEB && props.title) {
+    return <WithHoverTitle {...props} />
+  }
+  return <TextInner {...props} />
+}
+
+function WithHoverTitle({title, dataSet, ...rest}: TextProps) {
+  const [position, setPosition] = useState<{
+    left: number
+    top: number
+    above: boolean
+  } | null>(null)
+
+  const onPointerEnter = (event: {currentTarget: unknown}) => {
+    const element = event.currentTarget as HTMLElement | null
+    if (!element || !('scrollWidth' in element)) return
+    const ellipsized =
+      element.scrollWidth > element.clientWidth + 1 ||
+      element.scrollHeight > element.clientHeight + 1
+    if (!ellipsized) {
+      setPosition(null)
+      return
+    }
+    const rect = element.getBoundingClientRect()
+    const above = rect.bottom + 40 > window.innerHeight
+    setPosition({
+      left: rect.left + rect.width / 2,
+      top: above ? rect.top - 8 : rect.bottom + 8,
+      above,
+    })
+  }
+
+  return (
+    <>
+      <TextInner
+        {...rest}
+        dataSet={dataSet}
+        onPointerEnter={onPointerEnter}
+        onPointerLeave={() => setPosition(null)}
+      />
+      {position && title ? (
+        <Portal>
+          <div
+            style={{
+              position: 'fixed',
+              zIndex: 9999,
+              pointerEvents: 'none',
+              left: position.left,
+              top: position.top,
+              transform: position.above
+                ? 'translate(-50%, -100%)'
+                : 'translateX(-50%)',
+              padding: '4px 10px',
+              borderRadius: 10,
+              background: 'var(--backgroundLight)',
+              color: 'var(--text)',
+              whiteSpace: 'nowrap',
+              fontSize: 12,
+              lineHeight: 1.35,
+              boxShadow: '0 4px 16px rgba(0, 0, 0, 0.25)',
+            }}>
+            {title}
+          </div>
+        </Portal>
+      ) : null}
+    </>
+  )
+}
+
+function TextInner({
   children,
   emoji,
   gradient,
   style,
   selectable,
-  title,
+  title: _title,
   dataSet,
   numberOfLines,
   allowFontScaling = true,
@@ -56,7 +130,7 @@ export function Text({
     selectable,
     numberOfLines,
     style: s,
-    dataSet: Object.assign({tooltip: title}, dataSet || {}),
+    dataSet,
     allowFontScaling,
     ...native({
       selectionColor: platform({

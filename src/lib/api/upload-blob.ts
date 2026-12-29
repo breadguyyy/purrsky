@@ -84,7 +84,7 @@ async function uploadBlobResult(
   return {blob: res.body.blob}
 }
 
-async function asBlob(uri: string): Promise<Blob> {
+export async function asBlob(uri: string): Promise<Blob> {
   return withSafeFile(uri, async safeUri => {
     // Android does not support fetch() on file:// URIs; use XHR. RN sometimes
     // fires onerror or omits status even when the blob is readable, so we use

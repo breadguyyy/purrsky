@@ -1,5 +1,5 @@
 import {useEffect, useEffectEvent, useRef, useState} from 'react'
-import {Pressable, View} from 'react-native'
+import {Pressable, TextInput, View} from 'react-native'
 import {
   useKeyboardHandler,
   useReanimatedKeyboardAnimation,
@@ -11,24 +11,21 @@ import Animated, {
 } from 'react-native-reanimated'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import {scheduleOnRN} from 'react-native-worklets'
-import {GlassContainer} from 'expo-glass-effect'
 import {LinearGradient} from 'expo-linear-gradient'
 import {type $Typed} from '@atproto/lex'
 import {ScrollEdgeEffect} from '@bsky.app/expo-scroll-edge-effect'
 import {RichText} from '@bsky/sdk/richtext'
-import {useLingui} from '@lingui/react/macro'
+import {Trans, useLingui} from '@lingui/react/macro'
 import {type RouteProp, useNavigation, useRoute} from '@react-navigation/native'
 import {countGraphemes} from 'unicode-segmenter/grapheme'
 
-import {HITSLOP_10, MAX_DM_GRAPHEME_LENGTH} from '#/lib/constants'
-import {PressableScale} from '#/lib/custom-animations/PressableScale'
+import {MAX_DM_GRAPHEME_LENGTH} from '#/lib/constants'
 import {useHaptics} from '#/lib/haptics'
 import {useNonReactiveCallback} from '#/lib/hooks/useNonReactiveCallback'
 import {
   type CommonNavigatorParams,
   type NavigationProp,
 } from '#/lib/routes/types'
-import {getShapeStyle} from '#/lib/shapes'
 import {
   applyFacetSyntax,
   parseMarkdownLinks,
@@ -39,23 +36,26 @@ import {
   useMessageDraft,
   useSaveMessageDraft,
 } from '#/state/messages/message-drafts'
-import {useEnableSquareButtons} from '#/state/preferences/enable-square-buttons'
 import {atoms as a, native, platform, tokens, useTheme, utils} from '#/alf'
 import {Composer, useComposerInternalApiRef} from '#/components/Composer'
+import * as Dialog from '#/components/Dialog'
 import {useMessageReplies} from '#/components/dms/MessageReplies'
 import * as EmojiPicker from '#/components/EmojiPicker'
-import {GlassView} from '#/components/GlassView'
 import {EmojiArc_Stroke2_Corner0_Rounded as EmojiSmileIcon} from '#/components/icons/Emoji'
+import {Gif_Stroke2_Corner0_Rounded as GifIcon} from '#/components/icons/Gif'
 import {PaperPlaneVertical_Filled_Stroke2_Corner1_Rounded as PaperPlaneIcon} from '#/components/icons/PaperPlane'
-import {Loader} from '#/components/Loader'
+import {PlusLarge_Stroke2_Corner0_Rounded as PlusIcon} from '#/components/icons/Plus'
 import * as Toast from '#/components/Toast'
+import {Text} from '#/components/Typography'
 import {IS_ANDROID, IS_IOS, IS_LIQUID_GLASS, IS_NATIVE, IS_WEB} from '#/env'
-import {accentForeground} from '#/features/themes/accentForeground'
+import {
+  ChatComposerBox,
+  ChatComposerIconButton,
+} from '#/features/colibri/components/ChatComposerBox'
+import {GifPickerDialog} from '#/features/gifPicker/GifPickerDialog'
 import {type chat} from '#/lexicons'
 import {getMessageComposerHorizontalPadding} from './messageComposerLayout'
 import {type MessageEmbedState} from './MessageInputEmbed'
-
-const MIN_HEIGHT = 40
 
 export function MessageComposer({
   textInputId,
@@ -76,7 +76,6 @@ export function MessageComposer({
   children?: React.ReactNode
   loading?: boolean
 }) {
-  const enableSquareButtons = useEnableSquareButtons()
   const t = useTheme()
   const {t: l} = useLingui()
   const haptics = useHaptics()
@@ -85,6 +84,10 @@ export function MessageComposer({
   const {getDraft, clearDraft} = useMessageDraft()
   const composerInternalApiRef = useComposerInternalApiRef()
   const {replyTo, clearReply} = useMessageReplies()
+  const gifControl = Dialog.useDialogControl()
+  const attachControl = Dialog.useDialogControl()
+  const [attachUrl, setAttachUrl] = useState('')
+  const [focused, setFocused] = useState(false)
 
   const [text, setText] = useState(getDraft)
   useSaveMessageDraft(text)
@@ -260,181 +263,182 @@ export function MessageComposer({
           (node: React.ComponentRef<typeof View>) =>
             void composerInternalApiRef.current?.setAutocompleteAnchor(node),
         )}>
-        <GlassContainer
-          style={[a.w_full, a.flex_row, a.gap_sm, a.align_end]}
-          spacing={tokens.space.sm}>
-          <GlassView
-            isInteractive
-            glassEffectStyle="regular"
-            style={[
-              a.flex_1,
-              getShapeStyle(enableSquareButtons, a.rounded_sm, a.rounded_xl),
-              {minHeight: MIN_HEIGHT},
-            ]}
-            tintColor={t.palette.contrast_50}
-            fallbackStyle={[t.atoms.bg_contrast_50]}>
-            {children}
-            <View style={[a.flex_1]}>
-              {IS_WEB && !loading ? (
-                <EmojiPicker.Root
-                  onEmojiSelect={emoji =>
-                    composerInternalApiRef.current?.insert(emoji.native)
-                  }
-                  nextFocusRef={() =>
-                    composerInternalApiRef.current?.input?.element
-                  }>
-                  <EmojiPicker.Trigger label={l`Open emoji picker`}>
-                    {({props, state, control}) => (
-                      <Pressable
-                        {...props}
-                        style={[
-                          a.overflow_hidden,
-                          a.absolute,
-                          a.rounded_full,
-                          a.align_center,
-                          a.justify_center,
-                          a.z_30,
-                          {
-                            height: 20,
-                            width: 20,
-                            top: 10,
-                            right: 10,
-                          },
-                        ]}>
-                        <EmojiSmileIcon
-                          size="md"
-                          style={
+        <View style={[a.w_full, a.gap_xs]}>
+          {children}
+          <ChatComposerBox
+            focused={focused}
+            onSend={handleSubmit}
+            sendLabel={l`Send message`}
+            sendDisabled={submitDisabled}
+            pending={loading}
+            sendIcon={
+              <PaperPlaneIcon
+                size="md"
+                fill={t.palette.white}
+                style={[a.relative, a.z_10]}
+              />
+            }
+            leading={
+              <>
+                <ChatComposerIconButton
+                  label={l`Attach post or invite`}
+                  onPress={() => attachControl.open()}>
+                  <PlusIcon width={18} style={t.atoms.text_contrast_medium} />
+                </ChatComposerIconButton>
+                <ChatComposerIconButton
+                  label={l`GIF`}
+                  onPress={() => gifControl.open()}>
+                  <GifIcon width={18} style={t.atoms.text_contrast_medium} />
+                </ChatComposerIconButton>
+                {IS_WEB && !loading ? (
+                  <EmojiPicker.Root
+                    onEmojiSelect={emoji =>
+                      composerInternalApiRef.current?.insert(emoji.native)
+                    }
+                    nextFocusRef={() =>
+                      composerInternalApiRef.current?.input?.element
+                    }>
+                    <EmojiPicker.Trigger label={l`Open emoji picker`}>
+                      {({props, state, control}) => (
+                        <ChatComposerIconButton
+                          {...props}
+                          label={l`Open emoji picker`}
+                          active={
                             state.hovered ||
                             state.focused ||
                             state.pressed ||
                             control.isOpen
-                              ? {color: t.palette.primary_500}
-                              : t.atoms.text_contrast_high
                           }
-                        />
-                      </Pressable>
-                    )}
-                  </EmojiPicker.Trigger>
-                  <EmojiPicker.Picker />
-                </EmojiPicker.Root>
-              ) : null}
-
-              <Composer
-                enableMaskedLinks
-                nativeID={textInputId}
-                label={l`Message input field`}
-                placeholder={
-                  loading
-                    ? l({message: 'Loading chat…', context: 'placeholder'})
-                    : l({message: 'Message', context: 'description'})
+                          style={({hovered, pressed}) => ({
+                            backgroundColor:
+                              state.hovered ||
+                              state.focused ||
+                              state.pressed ||
+                              control.isOpen ||
+                              hovered ||
+                              pressed
+                                ? t.palette.primary_100
+                                : t.palette.primary_25,
+                          })}>
+                          <EmojiSmileIcon
+                            size="md"
+                            style={
+                              state.hovered ||
+                              state.focused ||
+                              state.pressed ||
+                              control.isOpen
+                                ? {color: t.palette.primary_500}
+                                : t.atoms.text_contrast_high
+                            }
+                          />
+                        </ChatComposerIconButton>
+                      )}
+                    </EmojiPicker.Trigger>
+                    <EmojiPicker.Picker />
+                  </EmojiPicker.Root>
+                ) : null}
+              </>
+            }>
+            <Composer
+              enableMaskedLinks
+              nativeID={textInputId}
+              label={l`Message input field`}
+              placeholder={
+                loading
+                  ? l({message: 'Loading chat…', context: 'placeholder'})
+                  : l({message: 'Message', context: 'description'})
+              }
+              autocompletePlacement="top-start"
+              internalApiRef={composerInternalApiRef}
+              defaultValue={text}
+              editable={editable}
+              maxRows={12}
+              outerStyle={[a.flex_1]}
+              contentTextStyle={[a.text_md, a.leading_snug]}
+              contentPaddingStyle={{
+                paddingLeft: 16,
+                paddingTop: 10,
+                paddingBottom: 8,
+                paddingRight: 16,
+              }}
+              onChange={handleChange}
+              onFocus={() => setFocused(true)}
+              onBlur={() => setFocused(false)}
+              onFacetCommitted={facet => {
+                if (
+                  facet.type === 'url' &&
+                  (isBskyPostUrl(facet.value) ||
+                    isBskyChatInviteUrl(facet.value))
+                ) {
+                  setEmbed(facet.value)
                 }
-                autocompletePlacement="top-start"
-                internalApiRef={composerInternalApiRef}
-                defaultValue={text}
-                editable={editable}
-                maxRows={12}
-                outerStyle={[a.flex_1]}
-                contentTextStyle={[a.text_md, a.leading_snug]}
-                contentPaddingStyle={{
-                  paddingLeft: 16,
-                  paddingTop: 10,
-                  paddingBottom: 10,
-                  paddingRight: 16 + platform({web: 20, default: 0}),
-                }}
-                onChange={handleChange}
-                onFacetCommitted={facet => {
-                  if (
-                    facet.type === 'url' &&
-                    (isBskyPostUrl(facet.value) ||
-                      isBskyChatInviteUrl(facet.value))
-                  ) {
-                    setEmbed(facet.value)
-                  }
-                }}
-                onRequestSubmit={req => {
-                  if (req.platform === 'web' && req.shiftKey) return
-                  req.nativeEvent.preventDefault()
-                  handleSubmit()
-                }}
-              />
-            </View>
-          </GlassView>
-          <SubmitButton
-            onPress={handleSubmit}
-            disabled={submitDisabled}
-            loading={loading}
-          />
-        </GlassContainer>
+              }}
+              onRequestSubmit={req => {
+                if (req.platform === 'web' && req.shiftKey) return
+                req.nativeEvent.preventDefault()
+                handleSubmit()
+              }}
+            />
+          </ChatComposerBox>
+        </View>
       </View>
-    </ComposerContainer>
-  )
-}
-
-function SubmitButton({
-  onPress,
-  disabled,
-  loading,
-}: {
-  onPress: () => void
-  disabled: boolean
-  loading: boolean
-}) {
-  const {t: l} = useLingui()
-  const t = useTheme()
-  const enableSquareButtons = useEnableSquareButtons()
-
-  return (
-    <PressableScale
-      accessibilityRole="button"
-      accessibilityLabel={l`Send message`}
-      accessibilityHint=""
-      hitSlop={HITSLOP_10}
-      targetScale={0.95}
-      style={[
-        getShapeStyle(enableSquareButtons, a.rounded_sm, a.rounded_full),
-        a.align_center,
-        a.justify_center,
-        {height: MIN_HEIGHT, width: MIN_HEIGHT},
-      ]}
-      onPress={onPress}
-      disabled={disabled}>
-      <GlassView
-        pointerEvents="none"
-        glassEffectStyle="regular"
-        style={[
-          a.absolute,
-          a.inset_0,
-          getShapeStyle(enableSquareButtons, a.rounded_sm, a.rounded_full),
-        ]}
-        tintColor={disabled ? t.palette.contrast_100 : t.palette.primary_500}
-        fallbackStyle={{
-          backgroundColor: disabled
-            ? t.palette.contrast_100
-            : t.palette.primary_500,
-        }}
+      <GifPickerDialog
+        control={gifControl}
+        onSelectGif={gif => onSubmit(gif.url, undefined, replyTo)}
       />
-      {loading ? (
-        <Loader
-          size="md"
-          fill={
-            disabled
-              ? t.atoms.text_contrast_medium.color
-              : accentForeground(t, t.palette.primary_500)
-          }
-          style={[a.mb_2xs]}
-        />
-      ) : (
-        <PaperPlaneIcon
-          size="md"
-          fill={
-            disabled
-              ? t.atoms.text_contrast_medium.color
-              : accentForeground(t, t.palette.primary_500)
-          }
-          style={[a.relative, a.z_10, a.mb_2xs]}
-        />
-      )}
-    </PressableScale>
+      <Dialog.Outer control={attachControl}>
+        <Dialog.ScrollableInner label={l`Attach post or invite`}>
+          <View style={[a.gap_md]}>
+            <Text style={[a.text_lg, a.font_bold]}>
+              <Trans>Attach post or invite</Trans>
+            </Text>
+            <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
+              <Trans>Paste a Bluesky post or chat invite link.</Trans>
+            </Text>
+            <TextInput
+              accessibilityLabel={l`Link`}
+              accessibilityHint=""
+              value={attachUrl}
+              onChangeText={setAttachUrl}
+              placeholder={l`Bluesky post or chat invite link`}
+              placeholderTextColor={t.atoms.text_contrast_medium.color}
+              style={[
+                a.p_sm,
+                a.rounded_md,
+                t.atoms.bg_contrast_25,
+                t.atoms.text,
+              ]}
+            />
+            <View style={[a.flex_row, a.justify_end, a.gap_sm]}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => {
+                  setEmbed(attachUrl.trim() || undefined)
+                  attachControl.close(() => setAttachUrl(''))
+                }}
+                style={[
+                  a.px_md,
+                  a.py_sm,
+                  a.rounded_md,
+                  {backgroundColor: t.palette.primary_500},
+                ]}>
+                <Text style={[a.font_semi_bold, {color: t.palette.white}]}>
+                  <Trans>Attach</Trans>
+                </Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => attachControl.close(() => setAttachUrl(''))}
+                style={[a.px_md, a.py_sm, a.rounded_md, t.atoms.bg_contrast_25]}>
+                <Text>
+                  <Trans>Cancel</Trans>
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </Dialog.ScrollableInner>
+      </Dialog.Outer>
+    </ComposerContainer>
   )
 }
 

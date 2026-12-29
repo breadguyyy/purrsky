@@ -19,6 +19,7 @@ import * as Dialog from '#/components/Dialog'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
 import {APP_NAME} from '#/env'
+import {isColibriScopeGranted} from '#/features/colibri/oauth'
 
 /**
  * Whether a grant covers an optional permission. Space permissions are parsed
@@ -30,6 +31,7 @@ function isPermissionGranted(
   permission: OAuthPermission,
   did: string | undefined,
 ) {
+  if (permission === 'colibri') return isColibriScopeGranted(scope)
   return permission === 'drive'
     ? !!did && hasOAuthSpaceScope(scope, did)
     : hasOAuthPermission(scope, permission)
@@ -85,9 +87,11 @@ export function OAuthPermissionGate({
     }
   }, [did, isOauth])
 
-  if (
-    !isOauth ||
-    (granted !== undefined && isPermissionGranted(granted, permission, did))
+  if (!isOauth) {
+    if (permission !== 'colibri') return children
+  } else if (
+    granted !== undefined &&
+    isPermissionGranted(granted, permission, did)
   ) {
     return children
   }
@@ -138,10 +142,12 @@ export function OAuthPermissionGate({
           ? l`Allow ${APP_NAME} to change your handle to continue.`
           : permission === 'drive'
             ? l`Allow ${APP_NAME} to store private files in your private Drive space.`
-            : l`Allow ${APP_NAME} to view and verify your email address to continue.`}
+            : permission === 'colibri'
+              ? l`Allow ${APP_NAME} to connect to Colibri Spaces with your account. This grants access to your Colibri profile, Spaces, messages, notifications, custom emoji, and live/voice channels.`
+              : l`Allow ${APP_NAME} to view and verify your email address to continue.`}
       </Text>
       {error ? <Admonition type="error">{error}</Admonition> : null}
-      {!granted && !error ? (
+      {isOauth && !granted && !error ? (
         <Loader size="lg" />
       ) : (
         <Button

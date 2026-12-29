@@ -229,6 +229,7 @@
               "Admonition.Admonition",
               "Toast.Action",
               "AgeAssuranceAdmonition",
+              "DecoratedName",
               "Span",
               "StackedButton",
               "Strong"

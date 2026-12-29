@@ -200,8 +200,12 @@ export const Center = memo(function LayoutCenter({
   children,
   style,
   ignoreTabletLayoutOffset,
+  ignoreMaxWidth,
   ...props
-}: ViewProps & {ignoreTabletLayoutOffset?: boolean}) {
+}: ViewProps & {
+  ignoreTabletLayoutOffset?: boolean
+  ignoreMaxWidth?: boolean
+}) {
   const {isWithinOffsetView} = useContext(ScrollbarOffsetContext)
   const {gtMobile} = useBreakpoints()
   const {centerColumnOffset} = useLayoutBreakpoints()
@@ -213,9 +217,10 @@ export const Center = memo(function LayoutCenter({
       style={[
         a.w_full,
         !isWithinSplitView && a.mx_auto,
-        gtMobile && {
-          maxWidth: CENTER_COLUMN_WIDTH,
-        },
+        gtMobile &&
+          !ignoreMaxWidth && {
+            maxWidth: CENTER_COLUMN_WIDTH,
+          },
         !isWithinOffsetView &&
           !isWithinSplitView && {
             transform: [

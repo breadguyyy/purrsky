@@ -18,6 +18,29 @@ const DRIVE_SPACE_COLLECTIONS = [
 
 export const DEFAULT_APPVIEW_AUDIENCE = 'did:web:api.bsky.app#bsky_appview'
 export const DEFAULT_CHAT_AUDIENCE = 'did:web:api.bsky.chat#bsky_chat'
+export const COLIBRI_APPVIEW_DID = 'did:web:api.colibri.social'
+/**
+ * Exact scope set requested for Colibri Spaces. Mirrors `buildScopes` from
+ * `@colibri-social/lib` minus `atproto`, which the production grant already
+ * carries; this file is loaded by plain Node for metadata generation, so the
+ * list is repeated here rather than imported from the SDK.
+ */
+export const COLIBRI_OAUTH_SCOPE_TOKENS = [
+  'blob:*/*',
+  'repo:blue.moji.collection.item',
+  'repo:blue.moji.packs.pack',
+  'repo:blue.moji.packs.packitem',
+  'rpc:social.colibri.beta.sync.subscribeEvents?aud=*',
+  'rpc:social.colibri.beta.voice.subscribeSignals?aud=*',
+  'rpc:social.colibri.beta.voice.moderate?aud=*',
+  'rpc:social.colibri.labeler.linkExternalAccount?aud=*',
+  'rpc:social.colibri.labeler.unlinkExternalAccount?aud=*',
+  'include:social.colibri.beta.permissionAccount?aud=did:web:api.colibri.social#colibri_appview',
+  'include:social.colibri.beta.permissionCommunity?aud=did:web:api.colibri.social#colibri_appview',
+  'include:social.colibri.beta.permissionMessaging?aud=did:web:api.colibri.social#colibri_appview',
+  'include:social.colibri.beta.permissionNotification?aud=did:web:api.colibri.social#colibri_appview',
+  'include:social.colibri.beta.permissionPush?aud=did:web:api.colibri.social#colibri_notifs',
+] as const
 
 /** Origin hosting the web client metadata (`EXPO_PUBLIC_OAUTH_BASE_URL`). */
 export const DEFAULT_OAUTH_BASE_URL = 'https://witchsky.app'
@@ -89,6 +112,8 @@ export const OPTIONAL_OAUTH_SCOPES = {
   drive: `space:${DRIVE_SPACE_TYPE}?manage=create`,
   /** Public dislike records, read by Constellation and written to the PDS. */
   dislikes: 'repo:net.bisks.dislike?action=create&action=delete',
+  /** Colibri Spaces: Spaces, messaging, emoji, notifications, push, voice. */
+  colibri: COLIBRI_OAUTH_SCOPE_TOKENS.join(' '),
 } as const
 export type OAuthPermission = keyof typeof OPTIONAL_OAUTH_SCOPES
 

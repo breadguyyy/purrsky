@@ -11,7 +11,7 @@ import {userStyle} from '#/lib/userstyles'
 
 import {useNavigationState} from '@react-navigation/native'
 
-import {getCurrentRoute} from '#/lib/routes/helpers'
+import {getCurrentRoute, isChatSectionRoute} from '#/lib/routes/helpers'
 import {useSession} from '#/state/session'
 import {useLogoVariant} from '#/view/icons/useLogoVariant'
 import {DesktopFeeds} from '#/view/shell/desktop/Feeds'
@@ -83,7 +83,7 @@ export function DesktopRightNav({
     routeName === 'Frontpage' &&
     frontpageView !== 'conversation'
   const isSearchScreen = routeName === 'Search'
-  const isMessagesRelatedScreen = routeName.startsWith('Messages')
+  const isMessagesRelatedScreen = isChatSectionRoute(routeName)
   const webqueryParams = useWebQueryParams()
   const searchQuery = webqueryParams?.q
   const showExploreScreenDuplicatedContent =

@@ -135,6 +135,22 @@ const appRouter = new Router<AllNavigatableRoutes>({
   ThemeCollection: '/profile/:name/themes/:rkey',
   PostTopic: '/topics/:topic',
   TopicFeed: ['/topic', '/topics', '/topic/:legacyTopic'],
+  // Colibri Spaces. Literal paths come before dynamic space/channel routes.
+  ColibriHome: '/chat',
+  ColibriDirectMessages: ['/chat/dm', '/chat/dm/:conversation'],
+  ColibriInbox: '/chat/inbox',
+  ColibriCreateSpace: '/chat/new',
+  ColibriLegacySpace: '/chat/legacy',
+  ColibriInvite: ['/chat/invite/:did/:code', '/chat/invite/:code'],
+  ColibriPack: '/chat/pack/:did/:rkey',
+  ColibriSettings: '/chat/settings/:page?',
+  ColibriAdmin: [
+    '/chat/:space/manage/:page',
+    '/chat/:space/manage/:page/:id',
+  ],
+  ColibriSpace: '/chat/:space',
+  ColibriThread: '/chat/:space/:channel/thread/:thread',
+  ColibriChannel: '/chat/:space/:channel',
   // DMs
   Messages: '/messages',
   MessagesSettings: '/messages/settings',

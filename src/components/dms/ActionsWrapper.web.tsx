@@ -30,12 +30,14 @@ export function ActionsWrapper({
   senderProfile,
   moderationOpts,
   children,
+  colibri = false,
 }: {
   message: chat.bsky.convo.defs.MessageView
   isFromSelf: boolean
   senderProfile?: bsky.profile.AnyProfileView
   moderationOpts: ModerationOpts | undefined
   children: React.ReactNode
+  colibri?: boolean
 }) {
   const viewRef = useRef(null)
   const t = useTheme()
@@ -110,23 +112,34 @@ export function ActionsWrapper({
       // @ts-expect-error web only
       onFocus={onFocus}
       onBlur={onMouseLeave}
-      style={[a.flex_1, isFromSelf ? a.flex_row : a.flex_row_reverse]}
+      style={[
+        a.flex_1,
+        a.w_full,
+        colibri
+          ? a.flex_row_reverse
+          : isFromSelf
+            ? a.flex_row
+            : a.flex_row_reverse,
+      ]}
       ref={viewRef}>
       <View
         style={[
           a.justify_center,
           a.flex_row,
           a.align_center,
-          isFromSelf
-            ? [a.mr_xs, {marginLeft: 'auto'}, a.flex_row_reverse]
-            : [a.ml_xs, {marginRight: 'auto'}],
+          colibri
+            ? [a.ml_xs]
+            : isFromSelf
+              ? [a.mr_xs, {marginLeft: 'auto'}, a.flex_row_reverse]
+              : [a.ml_xs, {marginRight: 'auto'}],
         ]}>
         {reactionsAvailable && (
           <EmojiReactionPicker message={message} onEmojiSelect={onEmojiSelect}>
             {({props, state, IS_NATIVE, control}) => {
               // always false, file is platform split
               if (IS_NATIVE) return null
-              const showMenuTrigger = showActions || control.isOpen ? 1 : 0
+              const showMenuTrigger =
+                colibri || showActions || control.isOpen ? 1 : 0
               return (
                 <Pressable
                   {...props}
@@ -156,7 +169,8 @@ export function ActionsWrapper({
           {({props, state, IS_NATIVE, control}) => {
             // always false, file is platform split
             if (IS_NATIVE) return null
-            const showMenuTrigger = showActions || control.isOpen ? 1 : 0
+            const showMenuTrigger =
+              colibri || showActions || control.isOpen ? 1 : 0
             return (
               <Pressable
                 {...props}
@@ -180,10 +194,14 @@ export function ActionsWrapper({
         </MessageContextMenu>
       </View>
       <View
-        style={[
-          {maxWidth: MESSAGE_BUBBLE_MAX_WIDTH},
-          isFromSelf ? a.align_end : a.align_start,
-        ]}>
+        style={
+          colibri
+            ? [a.flex_1, a.w_full]
+            : [
+                {maxWidth: MESSAGE_BUBBLE_MAX_WIDTH},
+                isFromSelf ? a.align_end : a.align_start,
+              ]
+        }>
         {children}
       </View>
     </View>

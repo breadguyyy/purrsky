@@ -11,6 +11,7 @@ import throttle from 'lodash.throttle'
 
 import {useCurrentConvoId} from '#/state/messages/current-convo-id'
 import {useMessagesEventBus} from '#/state/messages/events'
+import {STALE} from '#/state/queries'
 import {
   invalidateAllJoinLinkPreviews,
   invalidateJoinLinkPreviewsForConvo,
@@ -137,6 +138,10 @@ export function useListConvosQuery({
     },
     initialPageParam: undefined as RQPageParam,
     getNextPageParam: lastPage => lastPage.cursor,
+    // Keep recent conversations available in memory when the dialog/list
+    // unmounts, so reopening it shows the previous chats immediately.
+    staleTime: STALE.SECONDS.FIFTEEN,
+    gcTime: STALE.INFINITY,
   })
 }
 

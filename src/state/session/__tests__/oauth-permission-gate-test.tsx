@@ -7,10 +7,16 @@ const mockLogin = jest.fn()
 const mockRestore = jest.fn()
 const mockReauthenticate = jest.fn()
 const did = 'did:plc:alice'
+let mockIsOauthSession = true
+
+jest.mock('@colibri-social/lib', () => ({
+  getMissingScopeSets: (scope: string) =>
+    scope?.includes('permissionCommunity') ? [] : ['permissionCommunity'],
+}))
 
 jest.mock('#/state/session', () => ({
   useSession: () => ({
-    currentAccount: {did: 'did:plc:alice', isOauthSession: true},
+    currentAccount: {did: 'did:plc:alice', isOauthSession: mockIsOauthSession},
   }),
   useSessionApi: () => ({
     resumeSession: mockLogin,
@@ -58,12 +64,13 @@ jest.mock('#/components/Button', () => ({
 }))
 
 import {OAuthPermissionGate} from '#/components/dialogs/OAuthPermissionGate'
+import {type OAuthPermission} from '../oauth-config'
 
-function showGate(standalone = false) {
+function showGate(standalone = false, permission: OAuthPermission = 'handle') {
   const i18n = setupI18n({locale: 'en', messages: {en: {}}})
   return render(
     <I18nProvider i18n={i18n}>
-      <OAuthPermissionGate permission="handle" standalone={standalone}>
+      <OAuthPermissionGate permission={permission} standalone={standalone}>
         <Text>handle editor</Text>
       </OAuthPermissionGate>
     </I18nProvider>,
@@ -73,6 +80,7 @@ function showGate(standalone = false) {
 beforeEach(() => {
   jest.clearAllMocks()
   mockIsWeb = false
+  mockIsOauthSession = true
   mockRestore.mockResolvedValue({
     getTokenInfo: () =>
       Promise.resolve({scope: 'atproto account:email?action=manage'}),
@@ -137,6 +145,25 @@ it('gives standalone permission prompts a proper dialog surface', async () => {
   showGate(true)
   await screen.findByText('Continue to authorization')
   expect(screen.getByTestId('permission-dialog-surface')).toBeTruthy()
+})
+
+it('prompts app-password accounts directly for Colibri without a loader', async () => {
+  mockIsOauthSession = false
+  showGate(false, 'colibri')
+  expect(
+    await screen.findByText('Continue to authorization'),
+  ).toBeTruthy()
+  expect(screen.queryByText('handle editor')).toBeNull()
+  expect(mockRestore).not.toHaveBeenCalled()
+  fireEvent.press(screen.getByText('Continue to authorization'))
+  expect(mockReauthenticate).toHaveBeenCalledWith(
+    {did, isOauthSession: false},
+    {
+      scope:
+        'atproto transition:generic transition:email transition:chat.bsky blob:*/* repo:blue.moji.collection.item repo:blue.moji.packs.pack repo:blue.moji.packs.packitem rpc:social.colibri.beta.sync.subscribeEvents?aud=* rpc:social.colibri.beta.voice.subscribeSignals?aud=* rpc:social.colibri.beta.voice.moderate?aud=* rpc:social.colibri.labeler.linkExternalAccount?aud=* rpc:social.colibri.labeler.unlinkExternalAccount?aud=* include:social.colibri.beta.permissionAccount?aud=did:web:api.colibri.social#colibri_appview include:social.colibri.beta.permissionCommunity?aud=did:web:api.colibri.social#colibri_appview include:social.colibri.beta.permissionMessaging?aud=did:web:api.colibri.social#colibri_appview include:social.colibri.beta.permissionNotification?aud=did:web:api.colibri.social#colibri_appview include:social.colibri.beta.permissionPush?aud=did:web:api.colibri.social#colibri_notifs',
+      directOAuth: true,
+    },
+  )
 })
 
 it('requests explicit handle access for a saved transition grant', async () => {

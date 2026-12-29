@@ -41,11 +41,22 @@ export const LINKING = {
     'https://mu.social',
     'https://blacksky.community',
     'https://northsky.app',
+    'https://colibri.social',
   ],
 
   getPathFromState(state: State) {
     // find the current node in the navigation tree
     const node = getCurrentRoute(state)
+
+    // ColibriInvite has both `/chat/invite/:did/:code` and `/chat/invite/:code`.
+    // The router builds from the first pattern, so choose the shorter path when
+    // a legacy invite link has no Space DID.
+    if (node.name === 'ColibriInvite') {
+      const params = (node.params || {}) as {did?: string; code?: string}
+      return params.did
+        ? `/chat/invite/${params.did}/${params.code ?? ''}`
+        : `/chat/invite/${params.code ?? ''}`
+    }
 
     // build the path
     const route = router.matchName(node.name)
@@ -77,6 +88,25 @@ export const LINKING = {
     // react-navigation strips the `bluesky://` prefix and passes the path
     // without a leading slash, so normalize before matching.
     const normalizedPath = path.startsWith('/') ? path : `/${path}`
+    const invitePath = normalizedPath.split('?')[0]
+    const colibriInviteWithDid = /^\/invite\/(did:[^/]+)\/([^/]+)\/?$/.exec(
+      invitePath,
+    )
+    const colibriInviteCode = colibriInviteWithDid
+      ? undefined
+      : /^\/invite\/([^/]+)\/?$/.exec(invitePath)
+    if (colibriInviteWithDid || colibriInviteCode) {
+      const inviteParams: RouteParams = colibriInviteWithDid
+        ? {
+            did: colibriInviteWithDid[1],
+            code: decodeURIComponent(colibriInviteWithDid[2]),
+          }
+        : {code: decodeURIComponent(colibriInviteCode![1])}
+      if (IS_NATIVE) {
+        return buildStateObject('MessagesTab', 'ColibriInvite', inviteParams)
+      }
+      return buildStateObject('Flat', 'ColibriInvite', inviteParams)
+    }
     if (CHAT_INVITE_CODE_REGEX.test(normalizedPath.split('?')[0])) {
       if (IS_NATIVE) {
         return buildStateObject('HomeTab', 'Home', params)
@@ -85,6 +115,9 @@ export const LINKING = {
     }
 
     if (IS_NATIVE) {
+      if (name.startsWith('Colibri')) {
+        return buildStateObject('MessagesTab', name, params)
+      }
       if (name === 'Search') {
         return buildStateObject('SearchTab', 'Search', params)
       }

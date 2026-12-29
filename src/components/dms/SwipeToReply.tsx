@@ -61,11 +61,13 @@ export function SwipeToReply({
   isFromSelf,
   onReply,
   enabled = true,
+  colibri = false,
   children,
 }: {
   isFromSelf: boolean
   onReply: () => void
   enabled?: boolean
+  colibri?: boolean
   children: (swipeGesture: PanGesture) => React.ReactNode
 }) {
   const enableSquareButtons = useEnableSquareButtons()
@@ -171,8 +173,10 @@ export function SwipeToReply({
           leaving the gutter free for the back/scroll gestures. */}
       <Animated.View
         style={[
-          {maxWidth: MESSAGE_BUBBLE_MAX_WIDTH},
-          isFromSelf ? a.self_end : a.self_start,
+          colibri
+            ? [a.w_full, a.self_start]
+            : {maxWidth: MESSAGE_BUBBLE_MAX_WIDTH},
+          !colibri && (isFromSelf ? a.self_end : a.self_start),
           contentStyle,
         ]}>
         {children(swipeGesture)}

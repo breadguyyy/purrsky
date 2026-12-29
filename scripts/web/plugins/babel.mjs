@@ -4,6 +4,7 @@ import {availableParallelism} from 'node:os'
 
 import {stripSentryDebug, webBabelPluginGroups} from '../../bundler/shared.mjs'
 import {createOxcCompilerPlugin} from './oxc-compiler.mjs'
+import {installTransformCache} from './transform-cache.mjs'
 
 function flowPlugin() {
   const flowMarker = /@(?:flow|noflow|providesModule)\b/
@@ -68,5 +69,9 @@ export async function createBabelPlugins({mode, projectRoot}) {
     plugins: [stripSentryDebug],
   })
 
-  return [prePlugin, oxcPlugin, postPlugin, sentryPlugin, flowPlugin()]
+  const plugins = [prePlugin, oxcPlugin, postPlugin, sentryPlugin, flowPlugin()]
+  if (mode === 'development') {
+    for (const plugin of plugins) installTransformCache(plugin)
+  }
+  return plugins
 }

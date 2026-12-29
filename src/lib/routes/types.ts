@@ -189,6 +189,24 @@ export type CommonNavigatorParams = {
   Hashtag: {tag: string; author?: string}
   TopicFeed: {value?: string}
   PostTopic: {topic: string}
+  /** Colibri Spaces live under Chat; DMs remain at `/messages`. */
+  ColibriHome: undefined
+  ColibriDirectMessages: {conversation?: string}
+  ColibriSpace: {space: string}
+  ColibriChannel: {space: string; channel: string; message?: string}
+  ColibriThread: {
+    space: string
+    channel: string
+    thread: string
+    message?: string
+  }
+  ColibriInvite: {code: string; did?: string}
+  ColibriInbox: undefined
+  ColibriCreateSpace: undefined
+  ColibriLegacySpace: undefined
+  ColibriPack: {did: string; rkey: string}
+  ColibriSettings: {page?: string}
+  ColibriAdmin: {space: string; page: string; id?: string}
   MessagesConversation: {
     conversation: string
     /** A post URI to stage as a quoted-post embed. */
