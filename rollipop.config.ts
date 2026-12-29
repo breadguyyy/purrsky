@@ -86,7 +86,7 @@ export default defineConfig(({defaultConfig}) => {
     },
     experimental: {
       worklets: {
-        bundleMode: true,
+        bundleMode: false,
         strictGlobal: true,
       },
     },

@@ -183,7 +183,7 @@ packageExtensionsChecksum: sha256-KbeCj471Qk3TA758q8nLPkiGCPDA0TX18iO/Coy89lo=
 patchedDependencies:
   '@assembless/react-native-material-you@1.0.0-beta.4': 3fbfde8ec5bbbbc3cd5c61b14f945f7f4fd8b479bf91e4d1be9d019c9b95dc0e
   '@atproto/oauth-client-expo@0.1.12': 75a595e20b2a0749afe47617788bf3128652da2dfceb6e047ecf28e84f703996
-  '@atproto/oauth-client@0.8.4': d3a699412dc6da3071499176ce3689d6ed11277329963670f57a21e4bf948998
+  '@atproto/oauth-client@0.8.4': 59de06c031faa34e0e412a50395ecc182b5b3024465233369d4e7d1aeb809ca6
   '@expo/cli@58.1.19': e1e6ca6311d03c9e5605eb2a37ba850af9cca678b6cd0b504cd4c693375f3ceb
   '@expo/metro-config@58.0.21': 97f8fabd0366739daf617be58a7d256b3914ca75c763d8927546a5d15c338197
   '@expo/ui@58.0.27': 3e6884e1927a7eff54d03896b4b4bc236eae84732f4d45c2f0c8fa6e3907a913
@@ -13319,14 +13319,14 @@ snapshots:
       '@atproto/did': 0.5.7
       '@atproto/jwk': 0.7.4
       '@atproto/jwk-webcrypto': 0.3.5
-      '@atproto/oauth-client': 0.8.4(patch_hash=d3a699412dc6da3071499176ce3689d6ed11277329963670f57a21e4bf948998)
+      '@atproto/oauth-client': 0.8.4(patch_hash=59de06c031faa34e0e412a50395ecc182b5b3024465233369d4e7d1aeb809ca6)
       '@atproto/oauth-types': 0.7.7
       core-js: 3.52.0
 
   '@atproto/oauth-client-expo@0.1.12(patch_hash=75a595e20b2a0749afe47617788bf3128652da2dfceb6e047ecf28e84f703996)(expo@58.0.23)(react-native@0.88.1(patch_hash=96e1905f80ea347f63532216cc4e4e9f6b01a879c3ec35c750d352ccb5d57d75)(@babel/core@7.29.7(supports-color@11.0.0))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@11.0.0))(supports-color@11.0.0))(@types/react@19.3.0)(react@19.3.0)(supports-color@11.0.0))(react@19.3.0)':
     dependencies:
       '@atproto-labs/simple-store': 0.5.2
-      '@atproto/oauth-client': 0.8.4(patch_hash=d3a699412dc6da3071499176ce3689d6ed11277329963670f57a21e4bf948998)
+      '@atproto/oauth-client': 0.8.4(patch_hash=59de06c031faa34e0e412a50395ecc182b5b3024465233369d4e7d1aeb809ca6)
       '@atproto/oauth-client-browser': 0.5.4
       core-js: 3.52.0
       expo: 58.0.23(patch_hash=928cb4167c53b38ce825fa72af267d9faa046b83e189c8cbee672a7d45c2f089)(7f81fb74b2639517100c3188a913cad1)
@@ -13337,7 +13337,7 @@ snapshots:
     transitivePeerDependencies:
       - react
 
-  '@atproto/oauth-client@0.8.4(patch_hash=d3a699412dc6da3071499176ce3689d6ed11277329963670f57a21e4bf948998)':
+  '@atproto/oauth-client@0.8.4(patch_hash=59de06c031faa34e0e412a50395ecc182b5b3024465233369d4e7d1aeb809ca6)':
     dependencies:
       '@atproto-labs/did-resolver': 0.3.15
       '@atproto-labs/fetch': 0.3.6

@@ -16,3 +16,15 @@ index 9e6c02f..23951a4 100644
          if (response.status === 400) {
              try {
                  const json = await peekJson(response, 10 * 1024);
+diff --git a/dist/session-getter.js b/dist/session-getter.js
+--- a/dist/session-getter.js
++++ b/dist/session-getter.js
+@@ -231,7 +231,7 @@ export class SessionGetter extends CachedGetter {
+                 // request will be cancelled after at most 30 seconds.
+                 const signal = timeoutSignal(30e3);
+                 const abortController = __addDisposableResource(env_1, combineSignals([options?.signal, signal]), false);
+-                return await super.get(sub, {
++                return await CachedGetter.prototype.get.call(this, sub, {
+                     ...options,
+                     signal: abortController.signal,
+                 });

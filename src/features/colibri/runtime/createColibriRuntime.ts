@@ -142,16 +142,10 @@ export function createColibriRuntime({
   const store = createColibriKeyValueStore(did)
   const kv = createColibriKvStore(did)
   const transport = createOAuthTransport(oauthSession)
-  const session = {
-    did,
-    accountHost: () =>
-      account.pdsUrl ? new URL(account.pdsUrl).host : undefined,
-    accountIssuer: () => oauthSession.serverMetadata.issuer,
-    fetchHandler: transport.fetchHandler,
-  }
   const agent = {
     did,
-    fetchHandler: session.fetchHandler,
+    fetchHandler: (...args: Parameters<typeof transport.fetchHandler>) =>
+      transport.fetchHandler(...args),
   } as unknown as ColibriClientOptions['agent']
 
   const client = new ColibriClient({

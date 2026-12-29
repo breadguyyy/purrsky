@@ -1,5 +1,6 @@
 import {type ReactNode, useState} from 'react'
 import {ScrollView, StyleSheet, useWindowDimensions, View} from 'react-native'
+import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import {Image} from 'expo-image'
 import {LinearGradient} from 'expo-linear-gradient'
 import {spaceSkey} from '@colibri-social/lib'
@@ -76,6 +77,7 @@ function ColibriLayout({children, route}: LayoutProps) {
   const t = useTheme()
   const navigation = useNavigation<NavigationProp>()
   const bottomBarOffset = useBottomBarOffset()
+  const {top} = useSafeAreaInsets()
   const selectedSpace = useColibriLocal(state => state.selectedSpace)
   const lastChannels = useColibriLocal(state => state.lastChannelBySpace)
   const params = route.params as
@@ -118,7 +120,12 @@ function ColibriLayout({children, route}: LayoutProps) {
   if (!IS_WEB || !gtMobile) {
     return (
       // The navigation bar floats over the screen.
-      <View style={[a.flex_1, t.atoms.bg, {paddingBottom: bottomBarOffset}]}>
+      <View
+        style={[
+          a.flex_1,
+          t.atoms.bg,
+          {paddingTop: IS_WEB ? 0 : top, paddingBottom: bottomBarOffset},
+        ]}>
         {children}
       </View>
     )

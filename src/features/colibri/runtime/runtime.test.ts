@@ -1,12 +1,18 @@
 import {colibri} from '@colibri-social/lib'
 
 const mockFetchHandler = jest.fn()
+const mockTransport = {
+  did: 'did:plc:alice',
+  fetchHandler(...args: unknown[]) {
+    if (this !== mockTransport) {
+      throw new Error('OAuth transport lost its receiver')
+    }
+    return mockFetchHandler(...args)
+  },
+}
 
 jest.mock('#/state/session/oauth-client-adapter', () => ({
-  createOAuthTransport: () => ({
-    did: 'did:plc:alice',
-    fetchHandler: mockFetchHandler,
-  }),
+  createOAuthTransport: () => mockTransport,
 }))
 jest.mock('#/state/events', () => ({
   listenNetworkConfirmed: () => () => {},
