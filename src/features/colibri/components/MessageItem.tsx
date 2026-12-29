@@ -26,7 +26,10 @@ import {useRightClickMenu} from '#/components/Menu/useRightClickMenu'
 import {Text} from '#/components/Typography'
 import {IS_NATIVE, IS_WEB_TOUCH_DEVICE} from '#/env'
 import {DecoratedName} from '#/features/avatarDecorations'
-import {accentForeground} from '#/features/themes/accentForeground'
+import {
+  accentForeground,
+  contrastForeground,
+} from '#/features/themes/accentForeground'
 import {RichTextView} from '../richtext/RichText'
 import {useColibriRuntime} from '../runtime/provider'
 import {emojiNameKey} from '../state/emojiLookup'
@@ -113,6 +116,13 @@ function VisibleMessage({
   const rightClick = useRightClickMenu(canAct)
   const showActions =
     canAct && (hovered || menuOpen || tapped || !!rightClick.anchor)
+  const replyBackground = replyToViewer
+    ? selected || highlight
+      ? t.palette.primary_200
+      : showActions || hovered
+        ? t.palette.primary_100
+        : t.palette.primary_50
+    : undefined
   const embeds = previewsHidden
     ? []
     : message.embeds?.length
@@ -228,15 +238,8 @@ function VisibleMessage({
         a.flex_row,
         a.gap_md,
         web({cursor: selectionMode ? 'pointer' : 'auto'}),
-        replyToViewer
-          ? {
-              backgroundColor:
-                selected || highlight
-                  ? t.palette.primary_200
-                  : showActions || hovered
-                    ? t.palette.primary_100
-                    : t.palette.primary_50,
-            }
+        replyBackground
+          ? {backgroundColor: replyBackground}
           : selected || highlight
             ? t.atoms.bg_contrast_50
             : showActions || hovered
@@ -288,7 +291,11 @@ function VisibleMessage({
             pending && [a.pointer_events_none, {opacity: 0.5}],
           ]}>
           {parent ? (
-            <ParentPreview parent={parent} onJump={surface.onJump} />
+            <ParentPreview
+              parent={parent}
+              background={replyBackground}
+              onJump={surface.onJump}
+            />
           ) : null}
           {grouped ? null : (
             <View style={[a.flex_row, a.align_center, a.gap_xs, a.flex_wrap]}>
@@ -524,9 +531,11 @@ function AuthorTag({label}: {label: string}) {
 
 function ParentPreview({
   parent,
+  background,
   onJump,
 }: {
   parent: NonNullable<MessageView['parent']>
+  background?: string
   onJump: (rkey: string) => void
 }) {
   const {t: l} = useLingui()
@@ -545,7 +554,15 @@ function ParentPreview({
         a.gap_xs,
         a.pl_sm,
         {borderLeftWidth: 2},
-        t.atoms.border_contrast_medium,
+        background
+          ? {
+              borderLeftColor: contrastForeground(
+                background,
+                t.palette.primary_800,
+                3,
+              ),
+            }
+          : t.atoms.border_contrast_medium,
       ]}>
       {'author' in parent ? (
         <DecoratedName

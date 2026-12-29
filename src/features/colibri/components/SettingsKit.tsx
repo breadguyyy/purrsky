@@ -1,6 +1,13 @@
-import {Children, type ComponentType, type ReactNode, useRef} from 'react'
+import {
+  Children,
+  type ComponentType,
+  type ReactNode,
+  useRef,
+  useState,
+} from 'react'
 import {Pressable, ScrollView, useWindowDimensions, View} from 'react-native'
 import {Image} from 'expo-image'
+import {useLingui} from '@lingui/react/macro'
 
 import {atoms as a, useBreakpoints, useTheme, web} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
@@ -14,6 +21,7 @@ import {Loader} from '#/components/Loader'
 import * as Select from '#/components/Select'
 import {Text} from '#/components/Typography'
 import {IS_WEB} from '#/env'
+import {DecorationColorField} from '#/features/avatarDecorations/editor/DecorationColorField'
 import {HoverPressable} from './HoverPressable'
 
 export type SettingsNavGroup<T extends string> = {
@@ -538,14 +546,28 @@ export function SwatchRow({
   label,
   value,
   options,
+  fieldLabels,
+  testID,
   onChange,
 }: {
   label: string
-  value: string | undefined
-  options: readonly {value: string; label: string; colors: string[]}[]
-  onChange: (value: string) => void
+  testID: string
+  value: string[] | undefined
+  options: {label: string; colors: string[]}[]
+  fieldLabels: string[]
+  onChange: (colors: string[] | undefined) => void
 }) {
   const t = useTheme()
+  const {t: l} = useLingui()
+  // Keep the editor open when typing a color that happens to match a preset.
+  const [editing, setEditing] = useState(false)
+  const preset =
+    value &&
+    options.find(option =>
+      option.colors.every((color, i) => color === value[i]?.toLowerCase()),
+    )
+  const custom = !!value && (editing || !preset)
+
   return (
     <View>
       <TextField.LabelText>{label}</TextField.LabelText>
@@ -553,17 +575,33 @@ export function SwatchRow({
         role="radiogroup"
         accessibilityLabel={label}
         accessibilityHint=""
-        style={[a.flex_row, a.flex_wrap, a.gap_sm]}>
+        style={[a.flex_row, a.flex_wrap, a.align_center, a.gap_sm]}>
+        <Button
+          testID={`${testID}-none`}
+          label={l`None`}
+          role="radio"
+          aria-checked={!value}
+          size="tiny"
+          color={value ? 'secondary' : 'primary'}
+          onPress={() => {
+            setEditing(false)
+            onChange(undefined)
+          }}>
+          <ButtonText>{l`None`}</ButtonText>
+        </Button>
         {options.map(option => {
-          const active = option.value === value
+          const active = !custom && option === preset
           return (
             <Pressable
-              key={option.value}
+              key={option.colors.join(':')}
               accessibilityRole="radio"
               accessibilityLabel={option.label}
               accessibilityHint=""
               aria-checked={active}
-              onPress={() => onChange(option.value)}
+              onPress={() => {
+                setEditing(false)
+                onChange(option.colors)
+              }}
               style={[
                 a.rounded_full,
                 {
@@ -601,7 +639,41 @@ export function SwatchRow({
             </Pressable>
           )
         })}
+        <Button
+          testID={`${testID}-custom`}
+          label={l`Custom`}
+          role="radio"
+          aria-checked={custom}
+          size="tiny"
+          color={custom ? 'primary' : 'secondary'}
+          onPress={() => {
+            setEditing(true)
+            if (!value) onChange(options[0].colors)
+          }}>
+          <ButtonText>{l`Custom`}</ButtonText>
+        </Button>
       </View>
+      {custom && value ? (
+        <View style={[a.pt_sm, a.gap_sm]}>
+          {fieldLabels.map((field, i) => (
+            <View key={field}>
+              {fieldLabels.length > 1 ? (
+                <TextField.LabelText>{field}</TextField.LabelText>
+              ) : null}
+              <DecorationColorField
+                testID={`${testID}-${i}`}
+                label={field}
+                value={value[i]}
+                onChange={hex => {
+                  const next = [...value]
+                  next[i] = hex
+                  onChange(next)
+                }}
+              />
+            </View>
+          ))}
+        </View>
+      ) : null}
     </View>
   )
 }

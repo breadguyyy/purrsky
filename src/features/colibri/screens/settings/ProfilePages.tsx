@@ -210,7 +210,9 @@ function EditProfileForm({
         pronouns,
         syncBluesky,
         preferredBadge: preferredBadge || undefined,
-        theme: Object.keys(theme).length ? theme : undefined,
+        theme: Object.keys(theme).some(key => key !== '$type')
+          ? theme
+          : undefined,
         ...(images.avatar ? {avatar: images.avatar.blob} : {}),
         ...(images.banner ? {banner: images.banner.blob} : {}),
       })
@@ -229,10 +231,17 @@ function EditProfileForm({
     }
   }
 
-  const gradient =
-    theme.gradient?.primary && theme.gradient.secondary
-      ? `${theme.gradient.primary}:${theme.gradient.secondary}`
-      : undefined
+  function updateTheme<K extends keyof ProfileTheme>(
+    key: K,
+    value: ProfileTheme[K],
+  ) {
+    setTheme(current => {
+      const next = {...current}
+      if (value === undefined) delete next[key]
+      else next[key] = value
+      return next
+    })
+  }
 
   return (
     <>
@@ -285,45 +294,59 @@ function EditProfileForm({
         title={l`Colors`}
         description={l`These only show in Colibri apps that support profile themes.`}>
         <SwatchRow
+          testID="colibriAccent"
           label={l`Accent`}
-          value={theme.accentColor}
-          options={withCurrent(theme.accentColor, [
-            {value: '#5865f2', label: l`Indigo`},
-            {value: '#ec4899', label: l`Pink`},
-            {value: '#22c55e', label: l`Green`},
-            {value: '#f59e0b', label: l`Amber`},
-            {value: '#06b6d4', label: l`Cyan`},
-          ])}
-          onChange={accentColor =>
-            setTheme(current => ({...current, accentColor}))
-          }
+          fieldLabels={[l`Accent color`]}
+          value={theme.accentColor ? [theme.accentColor] : undefined}
+          options={[
+            {colors: ['#5865f2'], label: l`Indigo`},
+            {colors: ['#ec4899'], label: l`Pink`},
+            {colors: ['#22c55e'], label: l`Green`},
+            {colors: ['#f59e0b'], label: l`Amber`},
+            {colors: ['#06b6d4'], label: l`Cyan`},
+          ]}
+          onChange={colors => updateTheme('accentColor', colors?.[0])}
         />
         <SwatchRow
+          testID="colibriGradient"
           label={l`Gradient`}
-          value={gradient}
-          options={withCurrent(gradient, [
-            {value: '#5865f2:#ec4899', label: l`Indigo and pink`},
-            {value: '#22c55e:#06b6d4', label: l`Green and cyan`},
-            {value: '#f59e0b:#ef4444', label: l`Amber and red`},
-            {value: '#8b5cf6:#22c55e', label: l`Violet and green`},
-          ])}
-          onChange={value => {
-            const [primary, secondary] = value.split(':')
-            setTheme(current => ({...current, gradient: {primary, secondary}}))
-          }}
+          fieldLabels={[l`Gradient start color`, l`Gradient end color`]}
+          value={
+            theme.gradient
+              ? [
+                  theme.gradient.primary ?? '#5865f2',
+                  theme.gradient.secondary ?? '#ec4899',
+                ]
+              : undefined
+          }
+          options={[
+            {colors: ['#5865f2', '#ec4899'], label: l`Indigo and pink`},
+            {colors: ['#22c55e', '#06b6d4'], label: l`Green and cyan`},
+            {colors: ['#f59e0b', '#ef4444'], label: l`Amber and red`},
+            {colors: ['#8b5cf6', '#22c55e'], label: l`Violet and green`},
+          ]}
+          onChange={colors =>
+            updateTheme(
+              'gradient',
+              colors && {
+                primary: colors[0],
+                secondary: colors[1],
+              },
+            )
+          }
         />
         <SwatchRow
+          testID="colibriBanner"
           label={l`Banner color without an image`}
-          value={theme.bannerColor}
-          options={withCurrent(theme.bannerColor, [
-            {value: '#1f2937', label: l`Slate`},
-            {value: '#3b0760', label: l`Purple`},
-            {value: '#064e3b', label: l`Dark green`},
-            {value: '#7f1d1d', label: l`Dark red`},
-          ])}
-          onChange={bannerColor =>
-            setTheme(current => ({...current, bannerColor}))
-          }
+          fieldLabels={[l`Banner color`]}
+          value={theme.bannerColor ? [theme.bannerColor] : undefined}
+          options={[
+            {colors: ['#1f2937'], label: l`Slate`},
+            {colors: ['#3b0760'], label: l`Purple`},
+            {colors: ['#064e3b'], label: l`Dark green`},
+            {colors: ['#7f1d1d'], label: l`Dark red`},
+          ]}
+          onChange={colors => updateTheme('bannerColor', colors?.[0])}
         />
       </Section>
       <SaveButton
@@ -333,16 +356,4 @@ function EditProfileForm({
       />
     </>
   )
-}
-
-/** Keeps a color picked in another Colibri app selectable here. */
-function withCurrent(
-  current: string | undefined,
-  presets: {value: string; label: string}[],
-) {
-  const options =
-    current && !presets.some(preset => preset.value === current)
-      ? [{value: current, label: current}, ...presets]
-      : presets
-  return options.map(option => ({...option, colors: option.value.split(':')}))
 }
