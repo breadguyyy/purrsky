@@ -44,10 +44,11 @@ To confirm a build is good, either run the deploy workflow's
 ```sh
 grep -c '\[3,4,5,6,7,8,9\]' dist/static/_expo/static/js/web/index-*.js   # hex format
 grep -c 'prototype\.luminance' dist/static/_expo/static/js/web/index-*.js # an operator
-grep -c 'default\.lab=' dist/static/_expo/static/js/web/index-*.js              # an interpolator
+grep -cE '.lab.\)\},[A-Za-z0-9_$]+\.lab=' dist/static/_expo/static/js/web/index-*.js # an interpolator
 ```
 
-All three must be non-zero.
+All three must be non-zero. Only match property names and literals in these
+patterns: the minifier renames variables such as `interpolator_default`.
 
 Do not "fix" this by disabling tree shaking in `scripts/web/rolldown.config.mjs`:
 that disables tree shaking for the whole app to work around one library. The

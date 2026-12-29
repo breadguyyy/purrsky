@@ -77,8 +77,10 @@ jobs:
           # luminance operator (chroma.contrast and friends)
           grep -rq 'prototype\.luminance' dist --include='*.js' || \
             missing="$missing\n  - luminance op (.luminance() would not be a function)"
-          # lab interpolator (chroma.mix(..., 'lab'), used by Material You)
-          grep -rq 'default\.lab=' dist --include='*.js' || \
+          # lab interpolator (chroma.mix(..., 'lab'), used by Material You).
+          # The registry variable is renamed by the minifier, so match the end
+          # of the interpolator function plus the assignment, not its name.
+          grep -rqE '.lab.\)\},[A-Za-z0-9_$]+\.lab=' dist --include='*.js' || \
             missing="$missing\n  - lab interpolator (chroma.mix(..., 'lab') would throw 'interpolation mode lab is not defined')"
           if [ -n "$missing" ]; then
             printf 'chroma-js registrations missing from the bundle:%b\n' "$missing"
