@@ -22,6 +22,7 @@ import {parseSearchLink} from '#/lib/routes/searchLink'
 import {type NavigationProp} from '#/lib/routes/types'
 import {atoms as a, useTheme, web} from '#/alf'
 import {Check_Stroke2_Corner0_Rounded as CheckIcon} from '#/components/icons/Check'
+import {useRightClickMenu} from '#/components/Menu/useRightClickMenu'
 import {Text} from '#/components/Typography'
 import {IS_NATIVE, IS_WEB_TOUCH_DEVICE} from '#/env'
 import {DecoratedName} from '#/features/avatarDecorations'
@@ -108,8 +109,10 @@ function VisibleMessage({
   const previewsHidden =
     message.labels.some(label => label.val === 'embeds-suppressed') ||
     (message.suppressedEmbeds?.length ?? 0) > 0
+  const canAct = !pending && !selectionMode
+  const rightClick = useRightClickMenu(canAct)
   const showActions =
-    !pending && !selectionMode && (hovered || menuOpen || tapped)
+    canAct && (hovered || menuOpen || tapped || !!rightClick.anchor)
   const embeds = previewsHidden
     ? []
     : message.embeds?.length
@@ -212,6 +215,7 @@ function VisibleMessage({
     <RNPressable
       accessible={false}
       aria-busy={!!pending && !pending.failed}
+      {...rightClick.props}
       onPress={onPress}
       onPointerEnter={onPointerOver}
       onPointerMove={onPointerOver}
@@ -394,7 +398,7 @@ function VisibleMessage({
               />
             ))}
             <ReactionButton
-              customEmojis={emojis.all}
+              community={community}
               onReact={react}
               style={t.atoms.bg_contrast_25}
             />
@@ -419,6 +423,7 @@ function VisibleMessage({
       {showActions ? (
         <MessageActions
           message={message}
+          anchor={rightClick.anchor}
           surface={surface}
           own={own}
           previewsHidden={previewsHidden}

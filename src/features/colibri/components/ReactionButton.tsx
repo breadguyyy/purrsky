@@ -1,7 +1,6 @@
 import {useEffect, useRef, useState} from 'react'
 import {type StyleProp, type ViewStyle} from 'react-native'
 import {type ReactionEmojiRef} from '@colibri-social/sdk'
-import {type EmojiView} from '@colibri-social/sdk/emoji'
 import {useLingui} from '@lingui/react/macro'
 
 import {atoms as a, useTheme} from '#/alf'
@@ -9,7 +8,7 @@ import * as EmojiPicker from '#/components/EmojiPicker'
 import {EmojiArc_Stroke2_Corner0_Rounded as EmojiIcon} from '#/components/icons/Emoji'
 import * as Menu from '#/components/Menu'
 import {IS_WEB} from '#/env'
-import {EmojiPickerPanel} from './EmojiPickerPanel'
+import {type CustomEmoji, EmojiPickerPanel} from './EmojiPickerPanel'
 import {HoverPressable as Pressable} from './HoverPressable'
 import {
   type ReactionAnchor,
@@ -17,7 +16,7 @@ import {
 } from './ReactionPickerPopover'
 
 type ReactionButtonProps = {
-  customEmojis: readonly EmojiView[]
+  community: string
   onReact: (emoji: string, customEmoji?: ReactionEmojiRef) => void
   onOpenChange?: (open: boolean) => void
   /** Styles the button while it is neither hovered nor open. */
@@ -25,7 +24,7 @@ type ReactionButtonProps = {
 }
 
 const reactWithCustom =
-  (onReact: ReactionButtonProps['onReact']) => (emoji: EmojiView) =>
+  (onReact: ReactionButtonProps['onReact']) => (emoji: CustomEmoji) =>
     onReact(emoji.name, {uri: emoji.id as ReactionEmojiRef['uri']})
 
 /** Opens the emoji picker to react to a message. */
@@ -73,7 +72,7 @@ function SmileyButton({
 
 /** Mounted by the first press, so it opens itself. */
 function WebReactionButton({
-  customEmojis,
+  community,
   onReact,
   onOpenChange,
   style,
@@ -106,12 +105,7 @@ function WebReactionButton({
           label: l`Custom emoji`,
           renderPanel: close => (
             <EmojiPickerPanel
-              showQuick={false}
-              customEmojis={customEmojis}
-              onSelectUnicode={emoji => {
-                onReact(emoji)
-                close()
-              }}
+              community={community}
               onSelectCustom={emoji => {
                 reactWithCustom(onReact)(emoji)
                 close()
@@ -125,7 +119,7 @@ function WebReactionButton({
 }
 
 function NativeReactionButton({
-  customEmojis,
+  community,
   onReact,
   style,
 }: ReactionButtonProps) {
@@ -148,7 +142,7 @@ function NativeReactionButton({
       {anchor ? (
         <ReactionPickerPopover anchor={anchor} onClose={close}>
           <EmojiPickerPanel
-            customEmojis={customEmojis}
+            community={community}
             onSelectUnicode={emoji => {
               onReact(emoji)
               close()

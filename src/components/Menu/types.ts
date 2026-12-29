@@ -9,10 +9,12 @@ import {
 import {type TextStyleProp, type ViewStyleProp} from '#/alf'
 import type * as Dialog from '#/components/Dialog'
 import {type Props as SVGIconProps} from '#/components/icons/common'
+import {type MenuAnchor} from '#/components/Menu/useRightClickMenu'
 import {type BottomSheetPopoverMode} from '../../../modules/bottom-sheet'
 
 export type ContextType = {
   control: Dialog.DialogOuterProps['control']
+  anchor?: MenuAnchor
   nativeSubmenu?: {
     activeId: string | null
     registry: Map<

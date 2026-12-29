@@ -54,7 +54,8 @@ export function EmojiGrid({
   onNewCollection,
   chosen,
   searchable = true,
-  includeFollowed = true,
+  collectionOnly = false,
+  renderExtra,
 }: {
   onSelect: (item: BluemojiItem) => void
   /** Collection to scope "mine" to. Defaults to the signed-in account. */
@@ -64,44 +65,49 @@ export function EmojiGrid({
   /** Item URIs to highlight, e.g. the ones the viewer already reacted with. */
   chosen?: readonly string[]
   searchable?: boolean
-  /** Offers emoji from packs the viewer follows next to their own. */
-  includeFollowed?: boolean
+  /** Pack editing only accepts items from the pack owner's collection. */
+  collectionOnly?: boolean
+  /** Additional sections on Mine, e.g. emoji from the current Space. */
+  renderExtra?: (query: string) => React.ReactNode
 }) {
   const {t: l} = useLingui()
   const {currentAccount} = useSession()
   const [tab, setTab] = useState<'mine' | 'discover'>('mine')
   const [query, setQuery] = useState('')
   const searching = query.trim().length > 0
-  const discover = tab === 'discover'
+  const discover = !collectionOnly && tab === 'discover'
   const scope = repo ?? currentAccount?.did
   const showFollowed =
-    includeFollowed &&
+    !collectionOnly &&
     !discover &&
     Boolean(scope) &&
     scope === currentAccount?.did
   const followed = useFollowedMatches({enabled: showFollowed, query})
+  const extra = discover ? null : renderExtra?.(query)
 
   return (
     <View style={[a.gap_sm]}>
       {searchable ? (
         <>
-          <SegmentedControl.Root
-            label={l`Emoji source`}
-            type="tabs"
-            size="small"
-            value={tab}
-            onChange={setTab}>
-            <SegmentedControl.Item value="mine" label={l`My emoji`}>
-              <SegmentedControl.ItemText>
-                <Trans>Mine</Trans>
-              </SegmentedControl.ItemText>
-            </SegmentedControl.Item>
-            <SegmentedControl.Item value="discover" label={l`Discover emoji`}>
-              <SegmentedControl.ItemText>
-                <Trans>Discover</Trans>
-              </SegmentedControl.ItemText>
-            </SegmentedControl.Item>
-          </SegmentedControl.Root>
+          {!collectionOnly && (
+            <SegmentedControl.Root
+              label={l`Emoji source`}
+              type="tabs"
+              size="small"
+              value={tab}
+              onChange={setTab}>
+              <SegmentedControl.Item value="mine" label={l`My emoji`}>
+                <SegmentedControl.ItemText>
+                  <Trans>Mine</Trans>
+                </SegmentedControl.ItemText>
+              </SegmentedControl.Item>
+              <SegmentedControl.Item value="discover" label={l`Discover emoji`}>
+                <SegmentedControl.ItemText>
+                  <Trans>Discover</Trans>
+                </SegmentedControl.ItemText>
+              </SegmentedControl.Item>
+            </SegmentedControl.Root>
+          )}
           <View style={[a.flex_row, a.gap_xs, a.align_center]}>
             {/*
              * The picker can render inside a post, and a press on the bare
@@ -134,12 +140,12 @@ export function EmojiGrid({
       {searching || !discover ? (
         <>
           <SearchGrid
-            repo={scope}
+            repo={discover ? undefined : scope}
             query={query}
             onSelect={onSelect}
             onNewCollection={onNewCollection}
             chosen={chosen}
-            hasMore={followed.length > 0}
+            hasMore={followed.length > 0 || !!extra}
           />
           {followed.map(entry => (
             <FollowedGrid
@@ -149,6 +155,7 @@ export function EmojiGrid({
               chosen={chosen}
             />
           ))}
+          {extra}
         </>
       ) : (
         <TrendingGrid onSelect={onSelect} />

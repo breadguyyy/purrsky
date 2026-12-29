@@ -6,14 +6,20 @@ import {useQueryClient} from '@tanstack/react-query'
 
 import {type NavigationProp} from '#/lib/routes/types'
 import {ArrowBoxLeft_Stroke2_Corner0_Rounded as LeaveIcon} from '#/components/icons/ArrowBoxLeft'
+import {Check_Stroke2_Corner0_Rounded as CheckIcon} from '#/components/icons/Check'
 import {SettingsGear2_Stroke2_Corner0_Rounded as SettingsIcon} from '#/components/icons/SettingsGear2'
 import * as InlineMenu from '#/components/InlineMenu'
 import {type TriggerProps} from '#/components/InlineMenu/types'
+import {
+  type MenuAnchor,
+  useRightClickMenu,
+} from '#/components/Menu/useRightClickMenu'
 import * as Toast from '#/components/Toast'
 import {useColibriRuntime} from '../runtime/provider'
 import {asColibriDid} from '../state/ids'
 import {colibriKeys} from '../state/keys'
 import {colibriLocalStore} from '../state/localStore'
+import {markAsRead} from '../state/markRead'
 import {useColibriPreferencesActions} from '../state/preferences'
 import {useColibriPreferencesQuery} from '../state/queries'
 import {confirmColibri} from './confirm'
@@ -22,15 +28,18 @@ import {confirmColibri} from './confirm'
 export function SpaceMenu({
   community,
   children,
+  anchor,
 }: {
   community: CommunityView
-  children: TriggerProps['children']
+  children?: TriggerProps['children']
+  anchor?: MenuAnchor
 }) {
   const {t: l} = useLingui()
   const navigation = useNavigation<NavigationProp>()
   const queryClient = useQueryClient()
   const {runtime} = useColibriRuntime()
   const preferences = useColibriPreferencesQuery().data
+  const rightClick = useRightClickMenu()
   const {updateSpaceLevel} = useColibriPreferencesActions()
   const space = community.did
   const level =
@@ -87,9 +96,32 @@ export function SpaceMenu({
   }
 
   return (
-    <InlineMenu.Root>
-      <InlineMenu.Trigger label={l`Space menu`}>{children}</InlineMenu.Trigger>
+    <InlineMenu.Root anchor={anchor ?? rightClick.anchor}>
+      <InlineMenu.Trigger label={l`Space menu`}>
+        {trigger => {
+          if (!children) return null
+          if (trigger.IS_NATIVE) return children(trigger)
+          return children({
+            ...trigger,
+            props: {...trigger.props, ...rightClick.props},
+          })
+        }}
+      </InlineMenu.Trigger>
       <InlineMenu.Outer>
+        <InlineMenu.Item
+          label={l`Mark as read`}
+          onPress={() => {
+            if (!runtime) return
+            void markAsRead(runtime, space).catch(() =>
+              Toast.show(l`Could not mark all channels as read.`, {
+                type: 'error',
+              }),
+            )
+          }}>
+          <InlineMenu.ItemIcon icon={CheckIcon} />
+          <InlineMenu.ItemText>{l`Mark as read`}</InlineMenu.ItemText>
+        </InlineMenu.Item>
+        <InlineMenu.Divider />
         {level ? (
           <>
             <InlineMenu.LabelText>{l`Notify me about`}</InlineMenu.LabelText>

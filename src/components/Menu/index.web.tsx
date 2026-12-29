@@ -11,6 +11,7 @@ import {Pressable, type StyleProp, type TextStyle, View} from 'react-native'
 import {msg} from '@lingui/core/macro'
 import {useLingui} from '@lingui/react'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
+import {createPortal} from 'react-dom'
 
 import {getShapeStyle, SHARP_CORNERS} from '#/lib/shapes'
 import {userStyle} from '#/lib/userstyles'
@@ -68,23 +69,34 @@ export function useMenuControl(): Dialog.DialogControlProps {
 export function Root({
   children,
   control,
-  modal = true,
+  anchor,
+  modal = !anchor,
   disableBackdrop = false,
   dismissGuardRef,
 }: React.PropsWithChildren<{
   control?: Dialog.DialogControlProps
+  anchor?: ContextType['anchor']
   modal?: boolean
   disableBackdrop?: boolean
   dismissGuardRef?: React.MutableRefObject<boolean>
 }>) {
   const {_} = useLingui()
   const defaultControl = useMenuControl()
-  const context = useMemo<ContextType>(
-    () => ({
-      control: control || defaultControl,
-    }),
-    [control, defaultControl],
-  )
+  const context = useMemo<ContextType>(() => {
+    const menu = control ?? defaultControl
+    if (!anchor) return {control: menu}
+    return {
+      anchor,
+      control: {
+        ...menu,
+        isOpen: true,
+        close(callback) {
+          anchor.close()
+          menu.close(callback)
+        },
+      },
+    }
+  }, [control, defaultControl, anchor])
   const onOpenChange = useCallback(
     (open: boolean) => {
       if (!open && dismissGuardRef?.current) {
@@ -137,8 +149,29 @@ const RadixTriggerPassThrough = forwardRef(
     },
     ref,
   ) => {
+    const {anchor} = useMenuContext()
+    // Keep the normal button in place, but let Radix measure the pointer
+    // outside scrolling or transformed ancestors when opened by right-click.
     // @ts-expect-error Radix provides no types of this stuff
-    return props.children({...props, ref})
+    const trigger = props.children({...props, ref: anchor ? null : ref})
+    if (!anchor) return trigger
+    return (
+      <>
+        {trigger}
+        {createPortal(
+          <span
+            ref={ref as React.Ref<HTMLSpanElement>}
+            style={{
+              position: 'fixed',
+              left: anchor.x,
+              top: anchor.y,
+              pointerEvents: 'none',
+            }}
+          />,
+          document.fullscreenElement ?? document.body,
+        )}
+      </>
+    )
   },
 )
 RadixTriggerPassThrough.displayName = 'RadixTriggerPassThrough'
@@ -214,13 +247,15 @@ export function Outer({
   const enableSquareButtons = useEnableSquareButtons()
   const {reduceMotionEnabled} = useA11y()
   const contentRef = useRef<HTMLDivElement>(null)
+  const {anchor} = useMenuContext()
 
   return (
     <DropdownMenu.Portal container={document.fullscreenElement}>
       <DropdownMenu.Content
         ref={contentRef}
+        style={anchor ? a.z_50 : undefined}
         side={side}
-        align={align}
+        align={anchor ? 'start' : align}
         sideOffset={5}
         collisionPadding={{left: 5, right: 5, bottom: 5}}
         loop

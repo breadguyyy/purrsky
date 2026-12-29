@@ -25,6 +25,7 @@ import {Clipboard_Stroke2_Corner2_Rounded as ClipboardIcon} from '#/components/i
 import {Flag_Stroke2_Corner0_Rounded as FlagIcon} from '#/components/icons/Flag'
 import {Language_Stroke2_Corner2_Rounded as LanguageIcon} from '#/components/icons/Language'
 import {Trash_Stroke2_Corner0_Rounded as TrashIcon} from '#/components/icons/Trash'
+import {type MenuAnchor} from '#/components/Menu/useRightClickMenu'
 import * as Toast from '#/components/Toast'
 import {useAnalytics} from '#/analytics'
 import {IS_NATIVE} from '#/env'
@@ -35,12 +36,14 @@ import {canReact, hasReachedReactionLimit} from './util'
 
 export let MessageContextMenu = ({
   message,
+  anchor,
   senderProfile,
   moderationOpts,
   children,
   swipeGesture,
 }: {
   message: chat.bsky.convo.defs.MessageView
+  anchor?: MenuAnchor
   senderProfile?: bsky.profile.AnyProfileView
   moderationOpts: ModerationOpts | undefined
   children: TriggerProps['children']
@@ -148,7 +151,7 @@ export let MessageContextMenu = ({
   const sender = senderProfile
 
   return (
-    <ContextMenu.Root>
+    <ContextMenu.Root anchor={anchor}>
       {IS_NATIVE && reactionsAvailable && (
         <ContextMenu.AuxiliaryView
           align={isFromSelf ? 'right' : 'left'}

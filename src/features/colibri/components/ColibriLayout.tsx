@@ -22,6 +22,7 @@ import {SpeakerVolumeFull_Stroke2_Corner0_Rounded as VoiceIcon} from '#/componen
 import {TimesLarge_Stroke2_Corner0_Rounded as CloseIcon} from '#/components/icons/Times'
 import {TinyChevronBottom_Stroke2_Corner0_Rounded as ChevronIcon} from '#/components/icons/TinyChevronBottom'
 import {Loader} from '#/components/Loader'
+import {useRightClickMenu} from '#/components/Menu/useRightClickMenu'
 import {Text} from '#/components/Typography'
 import {IS_WEB} from '#/env'
 import {DecoratedName} from '#/features/avatarDecorations'
@@ -35,6 +36,7 @@ import {
   useColibriCommunitiesQuery,
   useColibriSpaceLayoutQuery,
 } from '../state/queries'
+import {ChannelButton} from './ChannelButton'
 import {DirectMessagesItem} from './DirectMessagesItem'
 import {DirectMessagesSidebar, DM_SIDEBAR_WIDTH} from './DirectMessagesSidebar'
 import {HoverPressable as Pressable} from './HoverPressable'
@@ -371,6 +373,7 @@ function SpaceRailIcon({
   onPress: () => void
 }) {
   const t = useTheme()
+  const rightClick = useRightClickMenu()
   const layout = useColibriSpaceLayoutQuery(community.did)
   const unread = layout.data?.unread.filter(isChannelUnread) ?? []
   const mentions =
@@ -385,6 +388,7 @@ function SpaceRailIcon({
       accessibilityLabel={community.name}
       accessibilityHint=""
       accessibilityState={{selected}}
+      {...rightClick.props}
       onPress={onPress}
       style={({hovered, pressed}) => [
         a.relative,
@@ -442,6 +446,9 @@ function SpaceRailIcon({
             },
           ]}
         />
+      ) : null}
+      {rightClick.anchor ? (
+        <SpaceMenu community={community} anchor={rightClick.anchor} />
       ) : null}
     </Pressable>
   )
@@ -544,11 +551,9 @@ function SpaceSidebar({
     const active = channel === key
     return (
       <View key={entry.space} style={[a.mb_2xs]}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() =>
-            navigation.navigate('ColibriChannel', {space, channel: key})
-          }
+        <ChannelButton
+          space={space}
+          channelRef={entry.space}
           style={({hovered, pressed}) => [
             a.flex_row,
             a.align_center,
@@ -589,7 +594,7 @@ function SpaceSidebar({
               ]}
             />
           ) : null}
-        </Pressable>
+        </ChannelButton>
         {voice.map(({did, state}) => (
           <DecoratedName
             key={did}

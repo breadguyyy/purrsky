@@ -1,10 +1,7 @@
 import {ScrollView, View} from 'react-native'
-import {spaceSkey} from '@colibri-social/lib'
 import {type ChannelView} from '@colibri-social/sdk'
 import {Trans, useLingui} from '@lingui/react/macro'
-import {useNavigation} from '@react-navigation/native'
 
-import {type NavigationProp} from '#/lib/routes/types'
 import {atoms as a, useTheme} from '#/alf'
 import {Hashtag_Stroke2_Corner0_Rounded as HashIcon} from '#/components/icons/Hashtag'
 import {SpeakerVolumeFull_Stroke2_Corner0_Rounded as VoiceIcon} from '#/components/icons/Speaker'
@@ -14,13 +11,13 @@ import {Text} from '#/components/Typography'
 import {groupChannels} from '../state/channelOrder'
 import {isChannelUnread} from '../state/channelUnread'
 import {useColibriSpaceLayoutQuery} from '../state/queries'
+import {ChannelButton} from './ChannelButton'
 import {HoverPressable as Pressable} from './HoverPressable'
 import {SpaceMenu} from './SpaceMenu'
 
 export function SpaceScreen({space}: {space: string}) {
   const {t: l} = useLingui()
   const t = useTheme()
-  const navigation = useNavigation<NavigationProp>()
   const layout = useColibriSpaceLayoutQuery(space)
 
   if (layout.isLoading) {
@@ -51,16 +48,12 @@ export function SpaceScreen({space}: {space: string}) {
     channels: channels.filter(channel => channel.viewer.canRead),
   })
   const renderChannel = (entry: ChannelView) => {
-    const key = spaceSkey(entry.space)
-    if (!key) return null
     const status = layout.data?.unread.find(s => s.channel === entry.space)
     return (
-      <Pressable
-        accessibilityRole="button"
+      <ChannelButton
         key={entry.space}
-        onPress={() =>
-          navigation.navigate('ColibriChannel', {space, channel: key})
-        }
+        space={space}
+        channelRef={entry.space}
         style={({hovered, pressed}) => [
           a.flex_row,
           a.align_center,
@@ -105,7 +98,7 @@ export function SpaceScreen({space}: {space: string}) {
             ]}
           />
         ) : null}
-      </Pressable>
+      </ChannelButton>
     )
   }
 

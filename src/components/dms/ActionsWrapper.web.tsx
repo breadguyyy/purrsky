@@ -14,6 +14,7 @@ import {atoms as a, useTheme} from '#/alf'
 import {MessageContextMenu} from '#/components/dms/MessageContextMenu'
 import {DotGrid3x1_Stroke2_Corner0_Rounded as DotsHorizontalIcon} from '#/components/icons/DotGrid'
 import {EmojiSmile_Stroke2_Corner0_Rounded as EmojiSmileIcon} from '#/components/icons/Emoji'
+import {useRightClickMenu} from '#/components/Menu/useRightClickMenu'
 import * as Toast from '#/components/Toast'
 import {type chat} from '#/lexicons'
 import type * as bsky from '#/types/bsky'
@@ -52,6 +53,7 @@ export function ActionsWrapper({
   })
 
   const [showActions, setShowActions] = useState(false)
+  const rightClick = useRightClickMenu()
 
   const enableSquareButtons = useEnableSquareButtons()
 
@@ -107,6 +109,7 @@ export function ActionsWrapper({
 
   return (
     <View
+      {...rightClick.props}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
       // @ts-expect-error web only
@@ -164,6 +167,7 @@ export function ActionsWrapper({
         )}
         <MessageContextMenu
           message={message}
+          anchor={rightClick.anchor}
           senderProfile={senderProfile}
           moderationOpts={moderationOpts}>
           {({props, state, IS_NATIVE, control}) => {

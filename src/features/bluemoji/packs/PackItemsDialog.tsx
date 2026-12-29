@@ -76,7 +76,7 @@ export function PackItemsDialog({
           repo={pack.did}
           chosen={selected}
           onSelect={toggle}
-          includeFollowed={false}
+          collectionOnly
         />
 
         <Button

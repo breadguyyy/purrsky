@@ -13,8 +13,10 @@ import {DotGrid3x1_Stroke2_Corner0_Rounded as EllipsisIcon} from '#/components/i
 import {EditBig_Stroke2_Corner0_Rounded as EditIcon} from '#/components/icons/EditBig'
 import {TimesLarge_Stroke2_Corner0_Rounded as CloseIcon} from '#/components/icons/Times'
 import {Trash_Stroke2_Corner0_Rounded as TrashIcon} from '#/components/icons/Trash'
+import {UserCircle_Stroke2_Corner0_Rounded as ProfileIcon} from '#/components/icons/UserCircle'
 import * as InlineMenu from '#/components/InlineMenu'
 import {Loader} from '#/components/Loader'
+import {useRightClickMenu} from '#/components/Menu/useRightClickMenu'
 import {Text} from '#/components/Typography'
 import {DecoratedName} from '#/features/avatarDecorations'
 import {accentForeground} from '#/features/themes/accentForeground'
@@ -508,8 +510,10 @@ const MemberRow = memo(function MemberRow({
   const {t: l} = useLingui()
   const t = useTheme()
   const hasActions = canRole || canKick || canBan
+  const {props: rowProps, anchor} = useRightClickMenu()
   return (
     <View
+      {...rowProps}
       style={[
         a.flex_row,
         a.align_center,
@@ -601,16 +605,36 @@ const MemberRow = memo(function MemberRow({
           </Text>
         </View>
       </Pressable>
-      {hasActions ? (
-        <InlineMenu.Root>
+      {hasActions || anchor ? (
+        <InlineMenu.Root anchor={anchor}>
           <InlineMenu.Trigger label={l`Member actions`}>
-            {({props}) => (
-              <Pressable {...props} style={[a.p_xs]}>
-                <EllipsisIcon width={16} style={t.atoms.text_contrast_medium} />
-              </Pressable>
-            )}
+            {({props}) =>
+              hasActions ? (
+                <Pressable {...props} style={[a.p_xs]}>
+                  <EllipsisIcon
+                    width={16}
+                    style={t.atoms.text_contrast_medium}
+                  />
+                </Pressable>
+              ) : null
+            }
           </InlineMenu.Trigger>
           <InlineMenu.Outer>
+            {anchor ? (
+              <InlineMenu.Item
+                label={l`View profile`}
+                onPress={() =>
+                  onPress(member, {
+                    x: anchor.x,
+                    y: anchor.y,
+                    width: 0,
+                    height: 0,
+                  })
+                }>
+                <InlineMenu.ItemIcon icon={ProfileIcon} />
+                <InlineMenu.ItemText>{l`View profile`}</InlineMenu.ItemText>
+              </InlineMenu.Item>
+            ) : null}
             {canRole ? (
               <InlineMenu.Item
                 label={l`Edit roles`}

@@ -17,6 +17,7 @@ import {EyeSlash_Stroke2_Corner0_Rounded as EyeSlashIcon} from '#/components/ico
 import {Reply_Stroke2_Corner0_Rounded as ReplyIcon} from '#/components/icons/Reply'
 import {Trash_Stroke2_Corner0_Rounded as TrashIcon} from '#/components/icons/Trash'
 import * as InlineMenu from '#/components/InlineMenu'
+import {type MenuAnchor} from '#/components/Menu/useRightClickMenu'
 import {IS_WEB} from '#/env'
 import {HoverPressable as Pressable} from './HoverPressable'
 import {type MessageSurface} from './messageSurface'
@@ -25,6 +26,7 @@ import {ReactionButton} from './ReactionButton'
 /** The buttons that float over a message while it is pointed at. */
 export function MessageActions({
   message,
+  anchor,
   surface,
   own,
   previewsHidden,
@@ -36,6 +38,7 @@ export function MessageActions({
   onOpenChange,
 }: {
   message: MessageView
+  anchor?: MenuAnchor
   surface: MessageSurface
   own: boolean
   previewsHidden: boolean
@@ -53,7 +56,7 @@ export function MessageActions({
   const [pickerOpen, setPickerOpen] = useState(false)
   const {onCreateThread, onStartSelection} = surface
   const hidden = message.labels.some(label => label.val === 'hidden')
-  const open = pickerOpen || !!control.isOpen
+  const open = pickerOpen || !!control.isOpen || !!anchor
 
   useEffect(() => {
     if (!open) return
@@ -82,7 +85,7 @@ export function MessageActions({
         {top: IS_WEB ? -16 : 0, right: 12},
       ]}>
       <ReactionButton
-        customEmojis={surface.emojis.all}
+        community={surface.community}
         onReact={onReact}
         onOpenChange={setPickerOpen}
       />
@@ -94,7 +97,7 @@ export function MessageActions({
         style={state => toolStyle(t, state)}>
         <ReplyIcon width={18} style={t.atoms.text_contrast_medium} />
       </Pressable>
-      <InlineMenu.Root control={control}>
+      <InlineMenu.Root control={control} anchor={anchor}>
         <InlineMenu.Trigger label={l`Message actions`}>
           {({props}) => (
             <Pressable
@@ -105,7 +108,16 @@ export function MessageActions({
             </Pressable>
           )}
         </InlineMenu.Trigger>
-        <InlineMenu.Outer>
+        <InlineMenu.Outer
+          onCloseAutoFocus={event => {
+            // Reply and Edit move focus to the composer.
+            if (
+              document.activeElement &&
+              document.activeElement !== document.body
+            ) {
+              event.preventDefault()
+            }
+          }}>
           <InlineMenu.Item
             label={l`Reply`}
             onPress={() => surface.onReply(message)}>

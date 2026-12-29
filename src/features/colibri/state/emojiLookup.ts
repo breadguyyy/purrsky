@@ -13,7 +13,6 @@ const BLUEMOJI_ITEM_URI = /^at:\/\/did:[^/]+\/blue\.moji\.collection\.item\//
 const BATCH_SIZE = 50
 
 export type ColibriEmojiLookup = {
-  all: EmojiView[]
   byUri: ReadonlyMap<string, EmojiView>
   byName: ReadonlyMap<string, EmojiView>
 }
@@ -99,6 +98,46 @@ class ResolvedEmoji {
 
 const resolvedEmoji = new ResolvedEmoji()
 
+function useResolvedEmoji() {
+  return useSyncExternalStore(
+    resolvedEmoji.subscribe,
+    resolvedEmoji.getSnapshot,
+    resolvedEmoji.getSnapshot,
+  )
+}
+
+/** Emoji that the shared picker doesn't already list as own or followed. */
+export function useColibriPickerExtras(community?: string) {
+  const library = useColibriEmojiLibraryQuery().data
+  const catalog = useColibriEmojiCatalogQuery(community).data
+  const resolved = useResolvedEmoji()
+
+  if (!community) return []
+  const remaining = new Map<string, EmojiView>()
+  for (const emoji of catalog?.emojis ?? []) remaining.set(emoji.id, emoji)
+  for (const emoji of resolved) remaining.set(emoji.id, emoji)
+  if (!remaining.size) return []
+  for (const emoji of library?.own.emojis ?? []) remaining.delete(emoji.id)
+  for (const follow of library?.follows ?? []) {
+    for (const emoji of follow.emojis) remaining.delete(emoji.id)
+  }
+
+  const groups: {id: string; name?: string; emojis: EmojiView[]}[] = []
+  for (const pack of catalog?.packs ?? []) {
+    const emojis: EmojiView[] = []
+    for (const uri of pack.emojis) {
+      const emoji = remaining.get(uri)
+      if (!emoji) continue
+      emojis.push(emoji)
+      remaining.delete(uri)
+    }
+    if (emojis.length) groups.push({id: pack.id, name: pack.name, emojis})
+  }
+  if (remaining.size)
+    groups.push({id: 'other', emojis: [...remaining.values()]})
+  return groups
+}
+
 /**
  * Every custom emoji the given messages need, together with the ones the user
  * can pick from. Made once per list, because building it for each message is
@@ -111,15 +150,10 @@ export function useColibriEmojiLookup(
   const {runtime} = useColibriRuntime()
   const library = useColibriEmojiLibraryQuery().data
   const catalog = useColibriEmojiCatalogQuery(community).data
-  const resolved = useSyncExternalStore(
-    resolvedEmoji.subscribe,
-    resolvedEmoji.getSnapshot,
-    resolvedEmoji.getSnapshot,
-  )
+  const resolved = useResolvedEmoji()
 
   // Message rows are memoized, so this has to stay the same object.
   const lookup = useMemo((): ColibriEmojiLookup => {
-    const byId = new Map<string, EmojiView>()
     const byUri = new Map<string, EmojiView>()
     const byName = new Map<string, EmojiView>()
     for (const emoji of [
@@ -128,12 +162,11 @@ export function useColibriEmojiLookup(
       ...(catalog?.emojis ?? []),
       ...resolved,
     ]) {
-      byId.set(emoji.id, emoji)
       byUri.set(emoji.id, emoji)
       if (emoji.ref?.uri) byUri.set(emoji.ref.uri, emoji)
       byName.set(emojiNameKey(emoji.name), emoji)
     }
-    return {all: [...byId.values()], byUri, byName}
+    return {byUri, byName}
   }, [library, catalog, resolved])
 
   const missing = useMemo(

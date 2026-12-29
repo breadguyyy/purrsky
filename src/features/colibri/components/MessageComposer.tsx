@@ -9,7 +9,6 @@ import {
   typingFrame,
 } from '@colibri-social/lib'
 import {type AttachmentView, type MessageView} from '@colibri-social/sdk'
-import {type EmojiView} from '@colibri-social/sdk/emoji'
 import {MAX_ATTACHMENTS} from '@colibri-social/sdk/uploads'
 import {Trans, useLingui} from '@lingui/react/macro'
 
@@ -43,7 +42,7 @@ import {useVoiceRecorder} from '../voice/useVoiceRecorder'
 import {ChatComposerBox, ChatComposerIconButton} from './ChatComposerBox'
 import {type ComposerFile} from './composerCaptureTypes'
 import {confirmColibri} from './confirm'
-import {EmojiPickerPanel} from './EmojiPickerPanel'
+import {type CustomEmoji, EmojiPickerPanel} from './EmojiPickerPanel'
 import {pickColibriFile} from './filePicker'
 import {GifPicker} from './GifPicker'
 import {HoverPressable as Pressable} from './HoverPressable'
@@ -140,7 +139,7 @@ function suggestionAt(text: string, caret: number): Suggestion | undefined {
 export function MessageComposer({
   feed,
   channel,
-  community: _community,
+  community,
   layout,
   replyTo,
   editing,
@@ -479,7 +478,7 @@ export function MessageComposer({
     onSent?.()
   }
 
-  const insertEmoji = (emoji: EmojiView) => {
+  const insertEmoji = (emoji: CustomEmoji) => {
     const start = selection.start
     const shortcode = `:${emoji.name}:`
     const next = text.slice(0, start) + shortcode + text.slice(selection.end)
@@ -513,10 +512,6 @@ export function MessageComposer({
   const members = layout?.members ?? []
   const roles = layout?.roles ?? []
   const channels = layout?.channels ?? []
-  const libraryEmojis = [
-    ...(emojiLibrary.data?.own.emojis ?? []),
-    ...(emojiLibrary.data?.follows.flatMap(follow => follow.emojis) ?? []),
-  ]
   const suggestions =
     suggestion?.kind === '@'
       ? [
@@ -587,7 +582,11 @@ export function MessageComposer({
               ]
             })
         : suggestion?.kind === ':'
-          ? libraryEmojis
+          ? [
+              ...(emojiLibrary.data?.own.emojis ?? []),
+              ...(emojiLibrary.data?.follows.flatMap(follow => follow.emojis) ??
+                []),
+            ]
               .filter(emoji =>
                 emoji.name
                   .toLowerCase()
@@ -790,7 +789,7 @@ export function MessageComposer({
       {!IS_WEB && showEmoji ? (
         <View style={[a.rounded_md, t.atoms.bg_contrast_25]}>
           <EmojiPickerPanel
-            customEmojis={libraryEmojis}
+            community={community}
             onSelectUnicode={insertUnicode}
             onSelectCustom={insertEmoji}
           />
@@ -879,12 +878,7 @@ export function MessageComposer({
                       label: l`Custom emoji`,
                       renderPanel: close => (
                         <EmojiPickerPanel
-                          showQuick={false}
-                          customEmojis={libraryEmojis}
-                          onSelectUnicode={emoji => {
-                            insertUnicode(emoji)
-                            close()
-                          }}
+                          community={community}
                           onSelectCustom={emoji => {
                             insertEmoji(emoji)
                             close()

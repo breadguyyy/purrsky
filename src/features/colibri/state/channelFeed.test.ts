@@ -2,6 +2,7 @@ import {type MessageView} from '@colibri-social/sdk'
 
 import {ColibriChannelFeed} from './channelFeed'
 import {colibriEventBus} from './liveSync'
+import {markAsRead} from './markRead'
 
 const channel = 'at:space/did:plc:space/social.colibri.beta.channel.text/3chan'
 const community = 'did:plc:space'
@@ -66,4 +67,71 @@ it('inserts a live message into the channel feed', async () => {
   expect(feed.getSnapshot().messages.map(entry => entry.rkey)).toEqual(['3abc'])
   expect(feed.getSnapshot().messages[0]?.text).toBe('hello live')
   feed.dispose()
+})
+
+it('marks only the selected channel through the latest message placement', async () => {
+  const runtime = makeRuntime()
+  const moved = {...message('3old', 'moved'), placement: '3new'}
+  const client = {
+    ...runtime.client,
+    messages: {
+      ...runtime.client.messages,
+      list: () => Promise.resolve({items: [moved]}),
+    },
+  }
+  const read: string[] = []
+  const stop = colibriEventBus.subscribe(event => {
+    if (event.type === 'read') read.push(event.channel)
+  })
+  try {
+    await markAsRead({...runtime, client} as never, community, channel)
+    expect(runtime.readCursors.record).toHaveBeenCalledWith(
+      community,
+      '3chan',
+      '3new',
+    )
+    expect(read).toEqual([channel])
+  } finally {
+    stop()
+  }
+})
+
+it('keeps a failed channel unread without losing successful Space reads', async () => {
+  const runtime = makeRuntime()
+  const failed = `${channel}2`
+  const alreadyRead = `${channel}3`
+  const client = {
+    transport: {
+      query: () =>
+        Promise.resolve({
+          statuses: [
+            {channel, hasUnread: true},
+            {channel: failed, hasUnread: true},
+            {channel: alreadyRead, hasUnread: false},
+          ],
+        }),
+    },
+    messages: {
+      ...runtime.client.messages,
+      list: ({channel: ref}: {channel: string}) =>
+        ref === failed
+          ? Promise.reject(new Error('unavailable'))
+          : Promise.resolve({items: [message('3latest', 'latest')]}),
+    },
+  }
+  const read: string[] = []
+  const stop = colibriEventBus.subscribe(event => {
+    if (event.type === 'read') read.push(event.channel)
+  })
+  try {
+    await expect(
+      markAsRead({...runtime, client} as never, community),
+    ).rejects.toThrow('unavailable')
+    expect(read).toEqual([channel])
+    expect(runtime.readCursors.record.mock.calls).toEqual([
+      [community, '3chan', '3latest'],
+    ])
+  } finally {
+    stop()
+  }
 })

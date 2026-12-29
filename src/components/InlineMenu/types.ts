@@ -6,9 +6,11 @@ import {
   type OuterProps as MenuOuterProps,
   type TriggerProps as MenuTriggerProps,
 } from '#/components/Menu/types'
+import {type MenuAnchor} from '#/components/Menu/useRightClickMenu'
 
 export type RootProps = React.PropsWithChildren<{
   control?: Dialog.DialogControlProps
+  anchor?: MenuAnchor
 }>
 
 export type TriggerProps = MenuTriggerProps

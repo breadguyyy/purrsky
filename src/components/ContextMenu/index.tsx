@@ -116,7 +116,13 @@ export function Provider({children}: {children: React.ReactNode}) {
   )
 }
 
-export function Root({children}: {children: React.ReactNode}) {
+export function Root({
+  children,
+}: {
+  children: React.ReactNode
+  /** Web only. */
+  anchor?: import('#/components/Menu/useRightClickMenu').MenuAnchor
+}) {
   const haptics = useHaptics()
   const [mode, setMode] = useState<'full' | 'auxiliary-only'>('full')
   const [measurement, setMeasurement] = useState<Measurement | null>(null)

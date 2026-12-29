@@ -2,7 +2,6 @@ import {useState} from 'react'
 import {View} from 'react-native'
 import {Image} from 'expo-image'
 import {type ProfileView} from '@colibri-social/sdk'
-import {type EmojiView} from '@colibri-social/sdk/emoji'
 import {Trans, useLingui} from '@lingui/react/macro'
 import {useQuery, useQueryClient} from '@tanstack/react-query'
 
@@ -20,7 +19,7 @@ import {IS_WEB} from '#/env'
 import {useColibriLiveStatus, useColibriRuntime} from '../runtime/provider'
 import {colibriKeys} from '../state/keys'
 import {useColibriEmojiLibraryQuery} from '../state/queries'
-import {EmojiPickerPanel} from './EmojiPickerPanel'
+import {type CustomEmoji, EmojiPickerPanel} from './EmojiPickerPanel'
 import {HoverPressable} from './HoverPressable'
 import {ChoiceRow, SaveButton, ToggleRow} from './SettingsKit'
 
@@ -162,7 +161,7 @@ export function StatusForm({profile}: {profile: ProfileView}) {
   )
 }
 
-/** The emoji a status can use, and the picture of the one it does use. */
+/** Resolves the image of the selected status emoji. */
 export function useStatusEmoji(customEmoji: string | undefined) {
   const {runtime} = useColibriRuntime()
   const library = useColibriEmojiLibraryQuery()
@@ -181,7 +180,7 @@ export function useStatusEmoji(customEmoji: string | undefined) {
     },
     enabled: !!runtime && !!customEmoji && !!library.data && !known,
   })
-  return {emojis, image: (known ?? fetched.data)?.image}
+  return {image: (known ?? fetched.data)?.image}
 }
 
 /** What each presence is called and the color of its dot. */
@@ -313,7 +312,7 @@ function StatusInput({
   const {t: l} = useLingui()
   const t = useTheme()
   const [showPanel, setShowPanel] = useState(false)
-  const {emojis, image} = useStatusEmoji(customEmoji)
+  const {image} = useStatusEmoji(customEmoji)
 
   const face = image ? (
     <Image
@@ -333,7 +332,7 @@ function StatusInput({
     t.atoms.bg_contrast_50,
     {width: 46, height: 46, borderRadius: 10},
   ]
-  const pickCustom = (picked: EmojiView) => onChangeEmoji('', picked.id)
+  const pickCustom = (picked: CustomEmoji) => onChangeEmoji('', picked.id)
 
   return (
     <View style={[a.gap_sm]}>
@@ -355,12 +354,6 @@ function StatusInput({
                 label: l`Custom emoji`,
                 renderPanel: close => (
                   <EmojiPickerPanel
-                    showQuick={false}
-                    customEmojis={emojis}
-                    onSelectUnicode={picked => {
-                      onChangeEmoji(picked, undefined)
-                      close()
-                    }}
                     onSelectCustom={picked => {
                       pickCustom(picked)
                       close()
@@ -407,7 +400,6 @@ function StatusInput({
       </View>
       {showPanel ? (
         <EmojiPickerPanel
-          customEmojis={emojis}
           onSelectUnicode={picked => {
             onChangeEmoji(picked, undefined)
             setShowPanel(false)
