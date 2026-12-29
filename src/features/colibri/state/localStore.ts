@@ -5,6 +5,8 @@ import {type OutboxEntry} from '@colibri-social/sdk/outbox'
 
 const drafts = new MMKV({id: 'colibri-drafts'})
 const TYPING_TTL_MS = 6_000
+/** Busy Spaces send several presence changes a second. */
+const PRESENCE_BATCH_MS = 500
 
 export type ColibriVoiceCall = {community: string; channel: string}
 
@@ -38,6 +40,7 @@ class ColibriLocalStore {
   private state = initialState
   private listeners = new Set<() => void>()
   private typingTimers = new Map<string, ReturnType<typeof setTimeout>>()
+  private pendingPresence: Record<string, Presence> | undefined
 
   getSnapshot = () => this.state
 
@@ -54,7 +57,16 @@ class ColibriLocalStore {
   }
 
   setPresence(did: string, presence: Presence) {
-    this.set({presence: {...this.state.presence, [did]: presence}})
+    if (this.pendingPresence) {
+      this.pendingPresence[did] = presence
+      return
+    }
+    this.pendingPresence = {[did]: presence}
+    setTimeout(() => {
+      const pending = this.pendingPresence
+      this.pendingPresence = undefined
+      this.set({presence: {...this.state.presence, ...pending}})
+    }, PRESENCE_BATCH_MS)
   }
 
   setTyping(did: string, channel: string) {
@@ -118,12 +130,18 @@ class ColibriLocalStore {
 
 export const colibriLocalStore = new ColibriLocalStore()
 
+/**
+ * Reads part of the store, and re-renders only when that part changes. The
+ * selector has to return something that is already in the state: a new object
+ * would count as a change every time.
+ */
 export function useColibriLocal<T>(
   selector: (state: ColibriLocalState) => T,
 ): T {
-  const state = useSyncExternalStore(
+  const getSelected = () => selector(colibriLocalStore.getSnapshot())
+  return useSyncExternalStore(
     colibriLocalStore.subscribe,
-    colibriLocalStore.getSnapshot,
+    getSelected,
+    getSelected,
   )
-  return selector(state)
 }

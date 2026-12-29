@@ -13,7 +13,6 @@ const PAGES_WITHOUT_PANEL = new Set([
   'ColibriCreateSpace',
   'ColibriInvite',
   'ColibriLegacySpace',
-  'ColibriPack',
   'ColibriInbox',
 ])
 

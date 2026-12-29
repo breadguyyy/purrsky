@@ -3,6 +3,7 @@ import {AppState, Platform} from 'react-native'
 import * as Notifications from 'expo-notifications'
 import {type NotificationView} from '@colibri-social/sdk'
 import {type Preferences} from '@colibri-social/sdk/preferences'
+import {useLingui} from '@lingui/react/macro'
 
 import {openColibriNotification} from '../navigation'
 import {useColibriRuntime} from '../runtime/provider'
@@ -13,11 +14,13 @@ import {
   useColibriViewerQuery,
 } from '../state/queries'
 import {isAppInFront} from '../state/useIsViewing'
+import {showDesktopNotification} from './desktop'
 import {pushStatusStore} from './pushStatus'
 
 const MAX_TRACKED = 200
 const TRACKED_TTL_MS = 60_000
-const FRESH_WINDOW_MS = 5_000
+/** Wide enough for a computer clock that is a little off. */
+const FRESH_WINDOW_MS = 30_000
 
 export function shouldAlertColibriNotification(
   notification: NotificationView,
@@ -88,8 +91,7 @@ export function shouldAlertColibriNotification(
 }
 
 function describeNotification(notification: NotificationView) {
-  const name =
-    notification.author.displayName || notification.author.handle
+  const name = notification.author.displayName || notification.author.handle
   const preview = notification.message?.text?.trim()
   const body =
     preview ||
@@ -104,19 +106,13 @@ function describeNotification(notification: NotificationView) {
 }
 
 export function useColibriInAppAlerts() {
+  const {t: l} = useLingui()
   const {runtime} = useColibriRuntime()
   const preferences = useColibriPreferencesQuery()
   const viewer = useColibriViewerQuery()
-  const settings = useColibriDeviceSettings()
+  const {showMessagePreviews, desktopNotifications} = useColibriDeviceSettings()
+  const hiddenText = l`New message`
   const seen = useRef(new Map<string, number>())
-  const active = useRef(AppState.currentState === 'active')
-
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', next => {
-      active.current = next === 'active'
-    })
-    return () => subscription.remove()
-  }, [])
 
   useEffect(() => {
     if (!runtime) return
@@ -136,10 +132,14 @@ export function useColibriInAppAlerts() {
     }
     const stop = runtime.client.live.subscribe(event => {
       if (event.$type !== 'notificationEvent') return
-      if (!active.current) return
-      // The push service worker speaks up whenever the app isn't in front.
-      const pushIsOn = pushStatusStore.getSnapshot().status === 'registered'
-      if (Platform.OS === 'web' && pushIsOn && !isAppInFront()) return
+      if (Platform.OS === 'web') {
+        if (!desktopNotifications) return
+        // The push service worker speaks up whenever the app isn't in front.
+        const pushIsOn = pushStatusStore.getSnapshot().status === 'registered'
+        if (pushIsOn && !isAppInFront()) return
+      } else if (AppState.currentState !== 'active') {
+        return
+      }
       const notification = event.notification
       const key = notification.message?.uri ?? notification.id
       if (!remember(key)) return
@@ -162,27 +162,19 @@ export function useColibriInAppAlerts() {
         type: 'message',
       }
       if (Platform.OS === 'web') {
-        if (
-          typeof Notification !== 'undefined' &&
-          Notification.permission === 'granted'
-        ) {
-          const shown = new Notification(title, {
-            body: settings.showMessagePreviews ? body : 'New message',
-            data,
-            // Every open tab gets here, and the same tag only alerts once.
-            tag: key,
-          })
-          shown.onclick = () => {
-            window.focus()
-            openColibriNotification(data)
-            shown.close()
-          }
-        }
+        showDesktopNotification({
+          title,
+          body: showMessagePreviews ? body : hiddenText,
+          icon: notification.author.avatar,
+          // Every open tab gets here, and the same tag only alerts once.
+          tag: key,
+          onOpen: () => openColibriNotification(data),
+        })
       } else {
         void Notifications.scheduleNotificationAsync({
           content: {
             title,
-            body: settings.showMessagePreviews ? body : 'New message',
+            body: showMessagePreviews ? body : hiddenText,
             data,
           },
           trigger: null,
@@ -190,7 +182,14 @@ export function useColibriInAppAlerts() {
       }
     })
     return stop
-  }, [runtime, preferences.data, viewer.data, settings.showMessagePreviews])
+  }, [
+    runtime,
+    preferences.data,
+    viewer.data,
+    showMessagePreviews,
+    hiddenText,
+    desktopNotifications,
+  ])
 }
 
 export function ColibriAlertsHost() {

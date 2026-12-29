@@ -1,4 +1,4 @@
-import {useEffect, useState} from 'react'
+import {useEffect, useMemo, useState, useSyncExternalStore} from 'react'
 import {TextInput, View} from 'react-native'
 import {spaceSkey, threadSpaceRef} from '@colibri-social/lib'
 import {type MessageView} from '@colibri-social/sdk'
@@ -22,12 +22,16 @@ import {MembersPanel} from '../components/MembersPanel'
 import {MessageComposer} from '../components/MessageComposer'
 import {MessageItem} from '../components/MessageItem'
 import {MessageList} from '../components/MessageList'
+import {
+  type MessageHandlers,
+  useMessageSurface,
+} from '../components/messageSurface'
 import {type ProfileAnchor} from '../components/profileAnchor'
 import {ProfileSheet} from '../components/ProfileSheet'
 import {ColibriAuthGate, useColibriRuntime} from '../runtime/provider'
-import {ColibriChannelFeed} from '../state/channelFeed'
 import {asColibriSpaceRef} from '../state/ids'
 import {
+  type ColibriSpaceLayout,
   useColibriPreferencesQuery,
   useColibriSpaceLayoutQuery,
   useColibriThreadQuery,
@@ -93,7 +97,9 @@ function ThreadView({
   useEffect(() => {
     if (!feed || !initialMessage || aroundLoaded) return
     setAroundLoaded(true)
-    void feed.loadAround(initialMessage).then(() => setJumpToRkey(initialMessage))
+    void feed
+      .loadAround(initialMessage)
+      .then(() => setJumpToRkey(initialMessage))
   }, [feed, initialMessage, aroundLoaded])
 
   useEffect(() => {
@@ -218,207 +224,211 @@ function ThreadView({
     preferences.data?.blocks.map(block => block.subject) ?? [],
   )
   const anchor = view.anchorMessage
-  const anchorChannelKey =
-    anchor && 'text' in anchor
-      ? (spaceSkey(anchor.channel) ?? channelKey)
-      : channelKey
-  const anchorFeed =
-    anchor && 'text' in anchor && runtime
-      ? new ColibriChannelFeed(runtime, space, anchor.channel)
-      : feed
 
   return (
     <View style={[a.flex_1, a.flex_row, t.atoms.bg]}>
       <View style={[a.flex_1]}>
-      <View
-        style={[
-          a.p_md,
-          a.gap_sm,
-          {borderBottomWidth: 1},
-          t.atoms.border_contrast_low,
-        ]}>
-        <View style={[a.flex_row, a.align_center, a.gap_sm]}>
-          <Pressable accessibilityRole="button"
-            onPress={() =>
-              navigation.navigate('ColibriChannel', {
-                space,
-                channel: channelKey,
-              })
-            }>
-            <BackIcon width={20} style={t.atoms.text} />
-          </Pressable>
-          {renaming ? (
-            <View style={[a.flex_1, a.flex_row, a.gap_sm, a.align_center]}>
-              <TextInput accessibilityLabel="Text input field" accessibilityHint=""
-                value={name}
-                onChangeText={setName}
-                style={[a.flex_1, a.p_xs, a.rounded_sm, t.atoms.bg_contrast_25, t.atoms.text]}
-              />
-              <Pressable accessibilityRole="button" onPress={() => void saveName()}>
-                <Text style={[a.text_sm, {color: t.palette.primary_500}]}>
-                  <Trans>Save</Trans>
-                </Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" onPress={() => setRenaming(false)}>
-                <Text style={[a.text_sm]}>
-                  <Trans>Cancel</Trans>
-                </Text>
-              </Pressable>
-            </View>
-          ) : (
-            <View style={[a.flex_1]}>
-              <Text
-                style={[a.font_bold, a.text_lg]}
-                numberOfLines={1}
-                title={view.name || l`Thread`}>
-                {view.name || l`Thread`}
-              </Text>
-              <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
-                {l`${view.messageCount} messages`}
-                {view.closedAt ? l` · closed` : ''}
-                {view.locked ? l` · locked` : ''}
-                {view.private ? l` · private` : ''}
-              </Text>
-            </View>
-          )}
-          <Pressable accessibilityRole="button"
-            onPress={() => void toggleFollow()}
-            style={[a.px_sm, a.py_xs, a.rounded_sm, t.atoms.bg_contrast_25]}>
-            <Text style={[a.text_xs]}>
-              {view.viewer.following ? l`Unfollow` : l`Follow`}
-            </Text>
-          </Pressable>
-        </View>
-        {error ? <Admonition type="error">{error}</Admonition> : null}
-        <View style={[a.flex_row, a.flex_wrap, a.gap_sm]}>
-          {view.viewer.canEdit && !renaming ? (
-            <Pressable accessibilityRole="button" onPress={() => setRenaming(true)}>
-              <Text style={[a.text_xs, {color: t.palette.primary_500}]}>
-                <Trans>Rename</Trans>
-              </Text>
-            </Pressable>
-          ) : null}
-          {view.viewer.canClose ? (
-            <Pressable accessibilityRole="button"
-              onPress={() => void updateState({closed: !view.closedAt})}>
-              <Text style={[a.text_xs, {color: t.palette.primary_500}]}>
-                {view.closedAt ? l`Reopen` : l`Close`}
-              </Text>
-            </Pressable>
-          ) : null}
-          {view.viewer.canLock ? (
-            <Pressable accessibilityRole="button"
-              onPress={() => void updateState({locked: !view.locked})}>
-              <Text style={[a.text_xs, {color: t.palette.primary_500}]}>
-                {view.locked ? l`Unlock` : l`Lock`}
-              </Text>
-            </Pressable>
-          ) : null}
-          {view.viewer.canDelete ? (
-            <Pressable accessibilityRole="button" onPress={() => void remove()}>
-              <Text style={[a.text_xs, {color: t.palette.negative_500}]}>
-                <Trans>Delete</Trans>
-              </Text>
-            </Pressable>
-          ) : null}
-        </View>
-      </View>
-      {anchor && 'text' in anchor ? (
         <View
           style={[
+            a.p_md,
+            a.gap_sm,
             {borderBottomWidth: 1},
             t.atoms.border_contrast_low,
-            t.atoms.bg_contrast_25,
           ]}>
-          <MessageItem
-            message={anchor}
-            feed={anchorFeed}
-            community={space}
-            channel={anchorChannelKey}
-            layout={layout.data}
-            blocked={blockedDids.has(anchor.author.did)}
-            onReply={message => {
-              setEditing(undefined)
-              setReplyTo(message)
-            }}
-            onEdit={message => {
-              setReplyTo(undefined)
-              setEditing(message)
-            }}
-            onJump={rkey =>
-              navigation.navigate('ColibriChannel', {
-                space,
-                channel: anchorChannelKey,
-                message: rkey,
-              })
-            }
-            onOpenProfile={(did, anchor) => setProfileTarget({did, anchor})}
-            onOpenChannel={key =>
-              navigation.navigate('ColibriChannel', {space, channel: key})
-            }
-          />
+          <View style={[a.flex_row, a.align_center, a.gap_sm]}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() =>
+                navigation.navigate('ColibriChannel', {
+                  space,
+                  channel: channelKey,
+                })
+              }>
+              <BackIcon width={20} style={t.atoms.text} />
+            </Pressable>
+            {renaming ? (
+              <View style={[a.flex_1, a.flex_row, a.gap_sm, a.align_center]}>
+                <TextInput
+                  accessibilityLabel="Text input field"
+                  accessibilityHint=""
+                  value={name}
+                  onChangeText={setName}
+                  style={[
+                    a.flex_1,
+                    a.p_xs,
+                    a.rounded_sm,
+                    t.atoms.bg_contrast_25,
+                    t.atoms.text,
+                  ]}
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => void saveName()}>
+                  <Text style={[a.text_sm, {color: t.palette.primary_500}]}>
+                    <Trans>Save</Trans>
+                  </Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={() => setRenaming(false)}>
+                  <Text style={[a.text_sm]}>
+                    <Trans>Cancel</Trans>
+                  </Text>
+                </Pressable>
+              </View>
+            ) : (
+              <View style={[a.flex_1]}>
+                <Text
+                  style={[a.font_bold, a.text_lg]}
+                  numberOfLines={1}
+                  title={view.name || l`Thread`}>
+                  {view.name || l`Thread`}
+                </Text>
+                <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
+                  {l`${view.messageCount} messages`}
+                  {view.closedAt ? l` · closed` : ''}
+                  {view.locked ? l` · locked` : ''}
+                  {view.private ? l` · private` : ''}
+                </Text>
+              </View>
+            )}
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void toggleFollow()}
+              style={[a.px_sm, a.py_xs, a.rounded_sm, t.atoms.bg_contrast_25]}>
+              <Text style={[a.text_xs]}>
+                {view.viewer.following ? l`Unfollow` : l`Follow`}
+              </Text>
+            </Pressable>
+          </View>
+          {error ? <Admonition type="error">{error}</Admonition> : null}
+          <View style={[a.flex_row, a.flex_wrap, a.gap_sm]}>
+            {view.viewer.canEdit && !renaming ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setRenaming(true)}>
+                <Text style={[a.text_xs, {color: t.palette.primary_500}]}>
+                  <Trans>Rename</Trans>
+                </Text>
+              </Pressable>
+            ) : null}
+            {view.viewer.canClose ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void updateState({closed: !view.closedAt})}>
+                <Text style={[a.text_xs, {color: t.palette.primary_500}]}>
+                  {view.closedAt ? l`Reopen` : l`Close`}
+                </Text>
+              </Pressable>
+            ) : null}
+            {view.viewer.canLock ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void updateState({locked: !view.locked})}>
+                <Text style={[a.text_xs, {color: t.palette.primary_500}]}>
+                  {view.locked ? l`Unlock` : l`Lock`}
+                </Text>
+              </Pressable>
+            ) : null}
+            {view.viewer.canDelete ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => void remove()}>
+                <Text style={[a.text_xs, {color: t.palette.negative_500}]}>
+                  <Trans>Delete</Trans>
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
         </View>
-      ) : null}
-      <MessageList
-        key={`messages:${threadRef}`}
-        feed={feed}
-        state={state}
-        layout={layout.data}
-        community={space}
-        channel={threadRef}
-        blockedDids={blockedDids}
-        jumpToRkey={jumpToRkey}
-        onJumpHandled={() => setJumpToRkey(undefined)}
-        readCursor={view.viewer.cursor}
-        onReply={message => {
-          setEditing(undefined)
-          setReplyTo(message)
-        }}
-        onEdit={message => {
-          setReplyTo(undefined)
-          setEditing(message)
-        }}
-        onJump={rkey => {
-          void (async () => {
-            const present = state.messages.some(
-              message => message.rkey === rkey,
-            )
-            if (!present) await feed.loadAround(rkey)
-            setJumpToRkey(rkey)
-          })()
-        }}
-        onOpenProfile={(did, anchor) => setProfileTarget({did, anchor})}
-        onOpenChannel={key =>
-          navigation.navigate('ColibriChannel', {space, channel: key})
-        }
-      />
-      {view.viewer.canPost ? (
-        <MessageComposer
-          key={`composer:${threadRef}`}
+        {anchor && 'text' in anchor ? (
+          <View
+            style={[
+              {borderBottomWidth: 1},
+              t.atoms.border_contrast_low,
+              t.atoms.bg_contrast_25,
+            ]}>
+            <ThreadAnchor
+              message={anchor}
+              space={space}
+              channelKey={channelKey}
+              layout={layout.data}
+              blocked={blockedDids.has(anchor.author.did)}
+              onReply={message => {
+                setEditing(undefined)
+                setReplyTo(message)
+              }}
+              onEdit={message => {
+                setReplyTo(undefined)
+                setEditing(message)
+              }}
+              onOpenProfile={(did, anchor) => setProfileTarget({did, anchor})}
+              onOpenChannel={key =>
+                navigation.navigate('ColibriChannel', {space, channel: key})
+              }
+            />
+          </View>
+        ) : null}
+        <MessageList
+          key={`messages:${threadRef}`}
           feed={feed}
-          channel={threadRef}
-          community={space}
+          state={state}
           layout={layout.data}
-          replyTo={replyTo}
-          editing={editing}
-          onCancelReply={() => setReplyTo(undefined)}
-          onCancelEdit={() => setEditing(undefined)}
-          onSent={() => {
-            setReplyTo(undefined)
+          community={space}
+          channel={threadRef}
+          blockedDids={blockedDids}
+          jumpToRkey={jumpToRkey}
+          onJumpHandled={() => setJumpToRkey(undefined)}
+          readCursor={view.viewer.cursor}
+          onReply={message => {
             setEditing(undefined)
+            setReplyTo(message)
           }}
+          onEdit={message => {
+            setReplyTo(undefined)
+            setEditing(message)
+          }}
+          onJump={rkey => {
+            void (async () => {
+              const present = state.messages.some(
+                message => message.rkey === rkey,
+              )
+              if (!present) await feed.loadAround(rkey)
+              setJumpToRkey(rkey)
+            })()
+          }}
+          onOpenProfile={(did, anchor) => setProfileTarget({did, anchor})}
+          onOpenChannel={key =>
+            navigation.navigate('ColibriChannel', {space, channel: key})
+          }
         />
-      ) : (
-        <View style={[a.p_md, t.atoms.bg_contrast_25]}>
-          <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
-            {view.locked
-              ? l`This thread is locked.`
-              : view.closedAt
-                ? l`This thread is closed.`
-                : l`You cannot post in this thread.`}
-          </Text>
-        </View>
-      )}
+        {view.viewer.canPost ? (
+          <MessageComposer
+            key={`composer:${threadRef}`}
+            feed={feed}
+            channel={threadRef}
+            community={space}
+            layout={layout.data}
+            replyTo={replyTo}
+            editing={editing}
+            onCancelReply={() => setReplyTo(undefined)}
+            onCancelEdit={() => setEditing(undefined)}
+            onSent={() => {
+              setReplyTo(undefined)
+              setEditing(undefined)
+            }}
+          />
+        ) : (
+          <View style={[a.p_md, t.atoms.bg_contrast_25]}>
+            <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
+              {view.locked
+                ? l`This thread is locked.`
+                : view.closedAt
+                  ? l`This thread is closed.`
+                  : l`You cannot post in this thread.`}
+            </Text>
+          </View>
+        )}
       </View>
       {gtTablet ? (
         <MembersPanel
@@ -435,5 +445,69 @@ function ThreadView({
         />
       ) : null}
     </View>
+  )
+}
+
+/** The message a thread was started from, shown above the thread. */
+function ThreadAnchor({
+  message,
+  space,
+  channelKey,
+  layout,
+  blocked,
+  ...handlers
+}: Omit<MessageHandlers, 'onJump'> & {
+  message: MessageView
+  space: string
+  channelKey: string
+  layout: ColibriSpaceLayout | undefined
+  blocked: boolean
+}) {
+  const navigation = useNavigation<NavigationProp>()
+  // It lives in the channel, so that is where reactions to it go.
+  const {feed} = useColibriChannelFeed(message.channel, space)
+  const messages = useMemo(() => [message], [message])
+  if (!feed) return null
+  return (
+    <AnchorMessage
+      {...handlers}
+      message={message}
+      blocked={blocked}
+      feed={feed}
+      community={space}
+      channel={message.channel}
+      layout={layout}
+      messages={messages}
+      onJump={rkey =>
+        navigation.navigate('ColibriChannel', {
+          space,
+          channel: spaceSkey(message.channel) ?? channelKey,
+          message: rkey,
+        })
+      }
+    />
+  )
+}
+
+function AnchorMessage({
+  message,
+  blocked,
+  ...input
+}: Parameters<typeof useMessageSurface>[0] & {
+  message: MessageView
+  blocked: boolean
+}) {
+  const surface = useMessageSurface(input)
+  // The feed has reactions that came in after the thread was loaded.
+  const current = useSyncExternalStore(
+    input.feed.subscribe,
+    input.feed.getSnapshot,
+  ).messages.find(entry => entry.rkey === message.rkey)
+  return (
+    <MessageItem
+      message={current ?? message}
+      surface={surface}
+      blocked={blocked}
+    />
   )
 }

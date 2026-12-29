@@ -111,7 +111,8 @@ export function useColibriSpaceLayoutQuery(space: string | undefined) {
       }
     },
     enabled: !!runtime && !!space,
-    staleTime: STALE.SECONDS.FIFTEEN,
+    // Live events keep it current, and it is a lot to load again.
+    staleTime: STALE.MINUTES.FIVE,
   })
 }
 
@@ -217,9 +218,12 @@ export function useColibriUnreadChannelsQuery() {
       if (!runtime) return []
       const results = await Promise.allSettled(
         spaces.map(community =>
-          runtime.client.transport.query(colibri.channel.listUnreadStatus.main, {
-            params: {community, limit: 100},
-          }),
+          runtime.client.transport.query(
+            colibri.channel.listUnreadStatus.main,
+            {
+              params: {community, limit: 100},
+            },
+          ),
         ),
       )
       // One unavailable Space shouldn't hide what is unread in the others.

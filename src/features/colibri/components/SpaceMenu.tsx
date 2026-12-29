@@ -1,11 +1,11 @@
 import {type CommunityView} from '@colibri-social/sdk'
+import {type NotificationLevel} from '@colibri-social/sdk/preferences'
 import {useLingui} from '@lingui/react/macro'
 import {useNavigation} from '@react-navigation/native'
 import {useQueryClient} from '@tanstack/react-query'
 
 import {type NavigationProp} from '#/lib/routes/types'
 import {ArrowBoxLeft_Stroke2_Corner0_Rounded as LeaveIcon} from '#/components/icons/ArrowBoxLeft'
-import {Mute_Stroke2_Corner0_Rounded as MuteIcon} from '#/components/icons/Mute'
 import {SettingsGear2_Stroke2_Corner0_Rounded as SettingsIcon} from '#/components/icons/SettingsGear2'
 import * as InlineMenu from '#/components/InlineMenu'
 import {type TriggerProps} from '#/components/InlineMenu/types'
@@ -14,6 +14,7 @@ import {useColibriRuntime} from '../runtime/provider'
 import {asColibriDid} from '../state/ids'
 import {colibriKeys} from '../state/keys'
 import {colibriLocalStore} from '../state/localStore'
+import {useColibriPreferencesActions} from '../state/preferences'
 import {useColibriPreferencesQuery} from '../state/queries'
 import {confirmColibri} from './confirm'
 
@@ -29,18 +30,24 @@ export function SpaceMenu({
   const navigation = useNavigation<NavigationProp>()
   const queryClient = useQueryClient()
   const {runtime} = useColibriRuntime()
-  const preferences = useColibriPreferencesQuery()
+  const preferences = useColibriPreferencesQuery().data
+  const {updateSpaceLevel} = useColibriPreferencesActions()
   const space = community.did
-  const muted = preferences.data?.spaceLevels[space] === 'nothing'
+  const level =
+    preferences?.spaceLevels[space] ?? preferences?.notificationLevel
+  const levels: {value: NotificationLevel; label: string}[] = [
+    {value: 'all', label: l`All messages`},
+    {value: 'mentionsAndReplies', label: l`Mentions & replies`},
+    {value: 'nothing', label: l`Nothing`},
+  ]
 
-  const toggleMute = async () => {
-    if (!runtime) return
+  const setLevel = async (next: NotificationLevel) => {
     try {
-      const next = await runtime.preferences.putSpaceLevel(
-        asColibriDid(space),
-        muted ? undefined : 'nothing',
+      // Matching the setting for every Space means following it again.
+      await updateSpaceLevel(
+        space,
+        next === preferences?.notificationLevel ? undefined : next,
       )
-      queryClient.setQueryData(colibriKeys.preferences(), next)
     } catch (err) {
       Toast.show(err instanceof Error ? err.message : String(err), {
         type: 'error',
@@ -83,14 +90,21 @@ export function SpaceMenu({
     <InlineMenu.Root>
       <InlineMenu.Trigger label={l`Space menu`}>{children}</InlineMenu.Trigger>
       <InlineMenu.Outer>
-        <InlineMenu.Item
-          label={muted ? l`Unmute Space` : l`Mute Space`}
-          onPress={() => void toggleMute()}>
-          <InlineMenu.ItemIcon icon={MuteIcon} />
-          <InlineMenu.ItemText>
-            {muted ? l`Unmute Space` : l`Mute Space`}
-          </InlineMenu.ItemText>
-        </InlineMenu.Item>
+        {level ? (
+          <>
+            <InlineMenu.LabelText>{l`Notify me about`}</InlineMenu.LabelText>
+            {levels.map(({value, label}) => (
+              <InlineMenu.Item
+                key={value}
+                label={label}
+                onPress={() => void setLevel(value)}>
+                <InlineMenu.ItemRadio selected={level === value} />
+                <InlineMenu.ItemText>{label}</InlineMenu.ItemText>
+              </InlineMenu.Item>
+            ))}
+            <InlineMenu.Divider />
+          </>
+        ) : null}
         <InlineMenu.Item
           label={l`Manage Space`}
           onPress={() =>

@@ -19,7 +19,14 @@ jest.mock('#/state/queries/resolve-uri', () => ({
 jest.mock('#/state/queries/profile', () => ({
   useProfileQuery: () => ({data: {handle: 'alice.test'}}),
 }))
+jest.mock('#/state/preferences/moderation-opts', () => ({
+  useModerationOpts: () => undefined,
+}))
+jest.mock('#/features/bluemoji/BluemojiImage', () => ({
+  BluemojiImage: () => null,
+}))
 jest.mock('#/features/bluemoji/packs/queries', () => ({
+  usePackPreviewQuery: () => ({data: undefined}),
   usePackQuery: () => ({
     data: {
       uri: 'at://did:plc:alice/blue.moji.packs.pack/3kpack',

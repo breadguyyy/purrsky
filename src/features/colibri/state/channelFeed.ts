@@ -16,10 +16,7 @@ import {
 } from '@colibri-social/sdk/outbox'
 
 import {type ColibriRuntime} from '../runtime/createColibriRuntime'
-import {
-  colibriEventBus,
-  type ColibriFeedEvent,
-} from './liveSync'
+import {colibriEventBus, type ColibriFeedEvent} from './liveSync'
 import {createMarkRead} from './markRead'
 
 export type ColibriChannelFeedState = {
@@ -88,8 +85,7 @@ function patchReaction(
     const index = reactions.findIndex(
       reaction =>
         reaction.emoji === event.emoji &&
-        (reaction.customEmoji?.uri ?? '') ===
-          (event.customEmoji?.uri ?? ''),
+        (reaction.customEmoji?.uri ?? '') === (event.customEmoji?.uri ?? ''),
     )
     if (event.action === 'add') {
       const existing: ReactionView =
@@ -118,9 +114,7 @@ function patchReaction(
       else reactions.push(next)
     } else if (index >= 0) {
       const existing = reactions[index]
-      const reactors = existing.reactors.filter(
-        actor => actor !== event.actor,
-      )
+      const reactors = existing.reactors.filter(actor => actor !== event.actor)
       const bridgedReactors = existing.bridgedReactors
       const next: ReactionView = {
         ...existing,
@@ -250,7 +244,9 @@ export class ColibriChannelFeed {
       case 'message':
       case 'messageUpdate':
         if (event.channel === this.channel) {
-          this.set({messages: upsertMessage(this.state.messages, event.message)})
+          this.set({
+            messages: upsertMessage(this.state.messages, event.message),
+          })
         }
         return
       case 'messageDelete':
@@ -340,7 +336,9 @@ export class ColibriChannelFeed {
 
   async reload() {
     const showLoader = !this.loaded
-    this.set(showLoader ? {loading: true, error: undefined} : {error: undefined})
+    this.set(
+      showLoader ? {loading: true, error: undefined} : {error: undefined},
+    )
     try {
       const page = await this.runtime.client.messages.list({
         channel: this.ref(),
@@ -514,11 +512,7 @@ export class ColibriChannelFeed {
     return ticket
   }
 
-  react(
-    message: MessageView,
-    emoji: string,
-    customEmoji?: ReactionEmojiRef,
-  ) {
+  react(message: MessageView, emoji: string, customEmoji?: ReactionEmojiRef) {
     const existing = message.reactions.find(
       reaction =>
         reaction.emoji === emoji &&
@@ -561,4 +555,3 @@ export class ColibriChannelFeed {
     this.runtime.outbox.discard(seq)
   }
 }
-

@@ -8,7 +8,8 @@ import {atoms as a, useTheme} from '#/alf'
 import {EmojiHeartEyes_Stroke2_Corner0_Rounded as BluemojiIcon} from '#/components/icons/Emoji'
 import {Link} from '#/components/Link'
 import {Text} from '#/components/Typography'
-import {type BluemojiPack, getPackIconUrl, packPath, packRkey} from './util'
+import {packPath} from './url'
+import {type BluemojiPack, getPackIconUrl, packRkey} from './util'
 
 /**
  * A pack as a row. `name` is the profile identifier the link resolves through,

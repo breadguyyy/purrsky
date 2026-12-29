@@ -2,6 +2,7 @@ import {useState} from 'react'
 import {View} from 'react-native'
 import * as Clipboard from 'expo-clipboard'
 import {Image} from 'expo-image'
+import {AtUri} from '@atproto/syntax'
 import {
   type EmojiCatalogView,
   type EmojiPackView,
@@ -23,6 +24,7 @@ import * as InlineMenu from '#/components/InlineMenu'
 import {Loader} from '#/components/Loader'
 import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
+import {colibriPackUrl} from '#/features/bluemoji/packs/url'
 import {confirmColibri} from '../../components/confirm'
 import {colibriBlobFromUri, pickColibriFile} from '../../components/filePicker'
 import {HoverPressable} from '../../components/HoverPressable'
@@ -346,9 +348,8 @@ function OwnPacks({
   }
 
   const copyLink = async (pack: EmojiPackView) => {
-    await Clipboard.setStringAsync(
-      `https://colibri.social/pack/${runtime?.did}/${pack.id.split('/').pop()}`,
-    )
+    const {host, rkey} = new AtUri(pack.id)
+    await Clipboard.setStringAsync(colibriPackUrl(host, rkey))
     Toast.show(l`Link copied`)
   }
 

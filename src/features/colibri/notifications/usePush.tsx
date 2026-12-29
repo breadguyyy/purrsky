@@ -1,51 +1,65 @@
 import {useEffect} from 'react'
+import {useLingui} from '@lingui/react/macro'
 
 import {useColibriRuntime} from '../runtime/provider'
 import {useColibriDeviceSettings} from '../state/deviceSettings'
 import {useColibriServerQuery} from '../state/queries'
-import {activatePush} from './push'
+import {useDesktopPermission} from './desktop'
+import {activatePush, setPushPreviews} from './push'
 import {pushStatusStore} from './pushStatus'
 
+/**
+ * A device has one push subscription, so turning it off has to finish before it
+ * is turned on again. Otherwise the old run ends what the new one just set up.
+ */
+let queue: Promise<unknown> = Promise.resolve()
+
 export function useColibriPushRegistration() {
+  const {t: l} = useLingui()
   const {runtime} = useColibriRuntime()
-  const settings = useColibriDeviceSettings()
+  const {pushEnabled, showMessagePreviews} = useColibriDeviceSettings()
   const server = useColibriServerQuery()
+  const permission = useDesktopPermission()
+  // Worth trying when the server doesn't say. Undefined until it had a chance.
+  const isSupported = server.data
+    ? !!server.data.features?.includes('push')
+    : server.isError || undefined
 
   useEffect(() => {
     if (!runtime) {
       pushStatusStore.update({status: 'idle'})
       return
     }
-    if (!settings.pushEnabled) {
+    if (!pushEnabled) {
       pushStatusStore.update({status: 'disabled'})
       return
     }
-    if (server.data && !server.data.features?.includes('push')) {
+    if (isSupported === undefined) {
+      pushStatusStore.update({status: 'registering'})
+      return
+    }
+    if (!isSupported) {
       pushStatusStore.update({status: 'unsupported'})
       return
     }
     let cancelled = false
-    let cleanup: (() => Promise<void> | void) | undefined
-    void activatePush(runtime, state => {
-      if (!cancelled) pushStatusStore.update(state)
+    let stop: (() => Promise<void> | void) | undefined
+    queue = queue.then(async () => {
+      if (cancelled) return
+      stop = await activatePush(runtime, state => {
+        if (!cancelled) pushStatusStore.update(state)
+      })
     })
-      .then(stop => {
-        if (cancelled) void stop()
-        else cleanup = stop
-      })
-      .catch(error => {
-        if (!cancelled) {
-          pushStatusStore.update({
-            status: 'error',
-            error: error instanceof Error ? error.message : String(error),
-          })
-        }
-      })
     return () => {
       cancelled = true
-      void cleanup?.()
+      queue = queue.then(() => stop?.())
     }
-  }, [runtime, settings.pushEnabled, server.data])
+  }, [runtime, pushEnabled, isSupported, permission])
+
+  const hiddenText = showMessagePreviews ? undefined : l`New message`
+  useEffect(() => {
+    void setPushPreviews(hiddenText)
+  }, [hiddenText])
 }
 
 export function ColibriPushHost() {

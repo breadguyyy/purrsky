@@ -6,6 +6,7 @@ import {BSKY_SERVICE} from '#/lib/constants'
 import {isInvalidHandle} from '#/lib/strings/handles'
 import {startUriToStarterPackUri} from '#/lib/strings/starter-pack'
 import {logger} from '#/logger'
+import {packPath, parsePackUrl} from '#/features/bluemoji/packs/url'
 
 export const BSKY_APP_HOST = 'https://witchsky.app'
 export const BSKY_HOSTING_ENDSWITH = '.host.bsky.network'
@@ -303,6 +304,8 @@ export function isBskyDownloadUrl(url: string): boolean {
 }
 
 export function convertBskyAppUrlIfNeeded(url: string): string {
+  const pack = parsePackUrl(url)
+  if (pack) return packPath(pack.name, pack.rkey)
   if (isBskyAppUrl(url)) {
     try {
       const urlp = new URL(url)

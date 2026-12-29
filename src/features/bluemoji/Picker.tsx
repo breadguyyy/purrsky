@@ -17,6 +17,11 @@ import * as Skeleton from '#/components/Skeleton'
 import {Text} from '#/components/Typography'
 import {BluemojiImage} from '#/features/bluemoji/BluemojiImage'
 import {useOwnCollectionQuery} from '#/features/bluemoji/collection/queries'
+import {
+  type FollowedEmoji,
+  useFollowedEmoji,
+} from '#/features/bluemoji/packs/followed'
+import {matchesAlias} from '#/features/bluemoji/packs/followedCache'
 import {useOwnPacksQuery} from '#/features/bluemoji/packs/queries'
 import {groupItemsByPack} from '#/features/bluemoji/packs/util'
 import {
@@ -49,6 +54,7 @@ export function EmojiGrid({
   onNewCollection,
   chosen,
   searchable = true,
+  includeFollowed = true,
 }: {
   onSelect: (item: BluemojiItem) => void
   /** Collection to scope "mine" to. Defaults to the signed-in account. */
@@ -58,6 +64,8 @@ export function EmojiGrid({
   /** Item URIs to highlight, e.g. the ones the viewer already reacted with. */
   chosen?: readonly string[]
   searchable?: boolean
+  /** Offers emoji from packs the viewer follows next to their own. */
+  includeFollowed?: boolean
 }) {
   const {t: l} = useLingui()
   const {currentAccount} = useSession()
@@ -66,6 +74,12 @@ export function EmojiGrid({
   const searching = query.trim().length > 0
   const discover = tab === 'discover'
   const scope = repo ?? currentAccount?.did
+  const showFollowed =
+    includeFollowed &&
+    !discover &&
+    Boolean(scope) &&
+    scope === currentAccount?.did
+  const followed = useFollowedMatches({enabled: showFollowed, query})
 
   return (
     <View style={[a.gap_sm]}>
@@ -118,16 +132,85 @@ export function EmojiGrid({
       ) : null}
 
       {searching || !discover ? (
-        <SearchGrid
-          repo={scope}
-          query={query}
-          onSelect={onSelect}
-          onNewCollection={onNewCollection}
-          chosen={chosen}
-        />
+        <>
+          <SearchGrid
+            repo={scope}
+            query={query}
+            onSelect={onSelect}
+            onNewCollection={onNewCollection}
+            chosen={chosen}
+            hasMore={followed.length > 0}
+          />
+          {followed.map(entry => (
+            <FollowedGrid
+              key={entry.uri}
+              followed={entry}
+              onSelect={onSelect}
+              chosen={chosen}
+            />
+          ))}
+        </>
       ) : (
         <TrendingGrid onSelect={onSelect} />
       )}
+    </View>
+  )
+}
+
+/** The followed packs, down to what matches the search and may be shown. */
+function useFollowedMatches({
+  enabled,
+  query,
+}: {
+  enabled: boolean
+  query: string
+}): FollowedEmoji[] {
+  const moderationOpts = useModerationOpts()
+  const followed = useFollowedEmoji({enabled})
+  return followed.flatMap(entry => {
+    if (!entry.data) return query.trim() ? [] : entry
+    if (entry.data.adultOnly && !moderationOpts?.prefs.adultContentEnabled) {
+      return []
+    }
+    const items = entry.data.items.filter(
+      item =>
+        matchesAlias(item, query) &&
+        isBluemojiRenderable(item) &&
+        getBluemojiModeration(item, moderationOpts) !== 'hide',
+    )
+    return items.length ? {...entry, data: {...entry.data, items}} : []
+  })
+}
+
+function FollowedGrid({
+  followed,
+  onSelect,
+  chosen,
+}: {
+  followed: FollowedEmoji
+  onSelect: (item: BluemojiItem) => void
+  chosen?: readonly string[]
+}) {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  return (
+    <View style={[a.gap_xs]}>
+      <Text emoji style={[a.text_xs, a.font_semi_bold, a.px_xs, t.atoms.text]}>
+        {followed.packName ?? l`Followed emoji`}
+      </Text>
+      <TileGrid>
+        {followed.data
+          ? followed.data.items.map(item => (
+              <Tile
+                key={item.uri}
+                label={item.record.name}
+                onPress={() => onSelect(item)}
+                item={item}
+                selected={chosen?.includes(item.uri)}
+              />
+            ))
+          : skeletons(8)}
+      </TileGrid>
     </View>
   )
 }
@@ -138,12 +221,15 @@ function SearchGrid({
   onSelect,
   onNewCollection,
   chosen,
+  hasMore,
 }: {
   repo: string | undefined
   query: string
   onSelect: (item: BluemojiItem) => void
   onNewCollection?: () => void
   chosen?: readonly string[]
+  /** Whether other emoji follow, so that finding none here isn't the end. */
+  hasMore: boolean
 }) {
   const {t: l} = useLingui()
   const t = useTheme()
@@ -186,15 +272,18 @@ function SearchGrid({
     if (isFetching) {
       return <TileGrid>{skeletons(8)}</TileGrid>
     }
+    if (hasMore && (query || !onNewCollection)) return null
     return (
       <View style={[a.gap_sm]}>
-        <Text style={[a.text_sm]}>
-          {query ? (
-            <Trans>No emoji match “{query}”.</Trans>
-          ) : (
-            <Trans>No custom emoji yet.</Trans>
-          )}
-        </Text>
+        {hasMore ? null : (
+          <Text style={[a.text_sm]}>
+            {query ? (
+              <Trans>No emoji match “{query}”.</Trans>
+            ) : (
+              <Trans>No custom emoji yet.</Trans>
+            )}
+          </Text>
+        )}
         {onNewCollection && !query ? (
           <TileGrid>
             <NewEmojiTile onPress={onNewCollection} />

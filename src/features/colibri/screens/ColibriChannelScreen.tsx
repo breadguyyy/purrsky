@@ -1,5 +1,5 @@
 import {useEffect, useState} from 'react'
-import {TextInput, View} from 'react-native'
+import {View} from 'react-native'
 import {spaceSkey} from '@colibri-social/lib'
 import {type MessageView} from '@colibri-social/sdk'
 import {Trans, useLingui} from '@lingui/react/macro'
@@ -13,15 +13,18 @@ import {
 } from '#/lib/routes/types'
 import {atoms as a, useBreakpoints, useTheme} from '#/alf'
 import {Admonition} from '#/components/Admonition'
+import {Button, ButtonText} from '#/components/Button'
+import * as TextField from '#/components/forms/TextField'
 import {Check_Stroke2_Corner0_Rounded as CheckIcon} from '#/components/icons/Check'
 import {Group3_Stroke2_Corner0_Rounded as GroupIcon} from '#/components/icons/Group'
 import {Hashtag_Stroke2_Corner0_Rounded as HashIcon} from '#/components/icons/Hashtag'
 import {Inbox_Stroke2_Corner2_Rounded as InboxIcon} from '#/components/icons/Inbox'
 import {Message_Stroke2_Corner0_Rounded as MessageIcon} from '#/components/icons/Message'
-import {SpeakerVolumeFull_Stroke2_Corner0_Rounded as VoiceIcon} from '#/components/icons/Speaker'
 import * as InlineMenu from '#/components/InlineMenu'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
+import {accentForeground} from '#/features/themes/accentForeground'
+import {ChannelBackButton} from '../components/ChannelBackButton'
 import {HoverPressable as Pressable} from '../components/HoverPressable'
 import {MembersPanel} from '../components/MembersPanel'
 import {MessageComposer} from '../components/MessageComposer'
@@ -77,8 +80,7 @@ function ChannelView({
     entry => spaceSkey(entry.space) === channel,
   )
   const channelRef = channelView?.space
-  const isTextChannel =
-    channelView?.type === 'social.colibri.beta.channel.text'
+  const isTextChannel = channelView?.type === 'social.colibri.beta.channel.text'
   const {feed, state} = useColibriChannelFeed(
     isTextChannel ? channelRef : undefined,
     space,
@@ -103,7 +105,13 @@ function ChannelView({
   const [jumpToRkey, setJumpToRkey] = useState<string | undefined>()
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set())
   const [selectionMode, setSelectionMode] = useState(false)
-  const [panel, setPanel] = useState<'threads' | 'members'>('members')
+  const [chosenPanel, setPanel] = useState<
+    'threads' | 'members' | 'none' | undefined
+  >()
+  // Narrow windows have no room beside the messages, so it covers them there.
+  const panel = chosenPanel ?? (gtTablet ? 'members' : 'none')
+  const togglePanel = (next: 'threads' | 'members') =>
+    setPanel(panel === next ? 'none' : next)
   const [threadAnchor, setThreadAnchor] = useState<MessageView | undefined>()
   const [newThreadForSelection, setNewThreadForSelection] = useState(false)
   const [threadName, setThreadName] = useState('')
@@ -354,14 +362,8 @@ function ChannelView({
             {borderBottomWidth: 1},
             t.atoms.border_contrast_low,
           ]}>
-          <View
-            style={[a.align_center, a.justify_center, {width: 28, height: 28}]}>
-            {channelView.type === 'social.colibri.beta.channel.voice' ? (
-              <VoiceIcon width={20} style={t.atoms.text_contrast_medium} />
-            ) : (
-              <HashIcon width={20} style={t.atoms.text_contrast_medium} />
-            )}
-          </View>
+          <ChannelBackButton space={space} />
+          <HashIcon width={20} style={t.atoms.text_contrast_medium} />
           <View style={[a.flex_1]}>
             <Text style={[a.font_bold, a.text_lg]}>{channelView.name}</Text>
             {channelView.description ? (
@@ -374,107 +376,33 @@ function ChannelView({
             ) : null}
           </View>
           {canMoveMessages && !selectionMode ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={l`Select messages`}
-              accessibilityHint=""
+            <HeaderButton
+              label={l`Select messages`}
+              icon={CheckIcon}
               onPress={() => {
                 setSelectionMode(true)
                 setSelectedKeys(new Set())
                 setError('')
               }}
-              style={({hovered, pressed}) => [
-                a.align_center,
-                a.justify_center,
-                a.rounded_full,
-                a.transition_all,
-                {width: 32, height: 32},
-                hovered || pressed
-                  ? t.atoms.bg_contrast_50
-                  : t.atoms.bg_contrast_25,
-                {transform: [{scale: pressed ? 0.92 : hovered ? 1.08 : 1}]},
-              ]}>
-              <CheckIcon width={17} style={t.atoms.text} />
-            </Pressable>
+            />
           ) : null}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={l`Inbox`}
-            accessibilityHint=""
+          <HeaderButton
+            label={l`Inbox`}
+            icon={InboxIcon}
             onPress={() => navigation.navigate('ColibriInbox', undefined)}
-            style={({hovered, pressed}) => [
-              a.align_center,
-              a.justify_center,
-              a.rounded_full,
-              a.transition_all,
-              {width: 32, height: 32},
-              hovered || pressed
-                ? t.atoms.bg_contrast_50
-                : t.atoms.bg_contrast_25,
-              {transform: [{scale: pressed ? 0.92 : hovered ? 1.08 : 1}]},
-            ]}>
-            <InboxIcon width={17} style={t.atoms.text} />
-          </Pressable>
-          {gtTablet ? (
-            <>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={l`Threads`}
-                accessibilityHint=""
-                accessibilityState={{selected: panel === 'threads'}}
-                onPress={() => setPanel('threads')}
-                style={({hovered, pressed}) => [
-                  a.align_center,
-                  a.justify_center,
-                  a.rounded_full,
-                  a.transition_all,
-                  {width: 32, height: 32},
-                  panel === 'threads'
-                    ? {backgroundColor: t.palette.primary_500}
-                    : hovered || pressed
-                      ? t.atoms.bg_contrast_50
-                      : t.atoms.bg_contrast_25,
-                  {transform: [{scale: pressed ? 0.92 : hovered ? 1.08 : 1}]},
-                ]}>
-                <MessageIcon
-                  width={17}
-                  style={
-                    panel === 'threads'
-                      ? {color: t.palette.white}
-                      : t.atoms.text
-                  }
-                />
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={l`Members`}
-                accessibilityHint=""
-                accessibilityState={{selected: panel === 'members'}}
-                onPress={() => setPanel('members')}
-                style={({hovered, pressed}) => [
-                  a.align_center,
-                  a.justify_center,
-                  a.rounded_full,
-                  a.transition_all,
-                  {width: 32, height: 32},
-                  panel === 'members'
-                    ? {backgroundColor: t.palette.primary_500}
-                    : hovered || pressed
-                      ? t.atoms.bg_contrast_50
-                      : t.atoms.bg_contrast_25,
-                  {transform: [{scale: pressed ? 0.92 : hovered ? 1.08 : 1}]},
-                ]}>
-                <GroupIcon
-                  width={17}
-                  style={
-                    panel === 'members'
-                      ? {color: t.palette.white}
-                      : t.atoms.text
-                  }
-                />
-              </Pressable>
-            </>
-          ) : null}
+          />
+          <HeaderButton
+            label={l`Threads`}
+            icon={MessageIcon}
+            active={panel === 'threads'}
+            onPress={() => togglePanel('threads')}
+          />
+          <HeaderButton
+            label={l`Members`}
+            icon={GroupIcon}
+            active={panel === 'members'}
+            onPress={() => togglePanel('members')}
+          />
         </View>
         {error ? (
           <View style={[a.p_md]}>
@@ -586,55 +514,40 @@ function ChannelView({
                 <Trans>New thread from selection</Trans>
               )}
             </Text>
-            <TextInput
-              accessibilityLabel="Text input field"
-              accessibilityHint=""
-              value={threadName}
-              onChangeText={setThreadName}
-              placeholder={l`Thread name`}
-              placeholderTextColor={t.atoms.text_contrast_medium.color}
-              style={[
-                a.p_sm,
-                a.rounded_sm,
-                t.atoms.bg_contrast_50,
-                t.atoms.text,
-              ]}
-            />
+            <TextField.Root>
+              <TextField.Input
+                label={l`Thread name`}
+                value={threadName}
+                onChangeText={setThreadName}
+              />
+            </TextField.Root>
             <View style={[a.flex_row, a.gap_sm]}>
-              <Pressable
-                accessibilityRole="button"
+              <Button
+                label={l`Create thread`}
+                size="small"
+                color="primary"
                 onPress={() =>
                   threadAnchor
                     ? void createThread()
                     : void createThreadForSelection()
-                }
-                style={[
-                  a.px_md,
-                  a.py_sm,
-                  a.rounded_sm,
-                  {backgroundColor: t.palette.primary_500},
-                ]}>
-                <Text style={[a.font_semi_bold, {color: t.palette.white}]}>
+                }>
+                <ButtonText>
                   <Trans>Create thread</Trans>
-                </Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
+                </ButtonText>
+              </Button>
+              <Button
+                label={l`Cancel`}
+                size="small"
+                color="secondary"
                 onPress={() => {
                   if (threadAnchor) setThreadAnchor(undefined)
                   else setNewThreadForSelection(false)
                   setThreadName('')
-                }}
-                style={[
-                  a.px_md,
-                  a.py_sm,
-                  a.rounded_sm,
-                  t.atoms.bg_contrast_50,
-                ]}>
-                <Text>
+                }}>
+                <ButtonText>
                   <Trans>Cancel</Trans>
-                </Text>
-              </Pressable>
+                </ButtonText>
+              </Button>
             </View>
           </View>
         ) : null}
@@ -656,8 +569,7 @@ function ChannelView({
           }
           selectedKeys={selectedKeys}
           selectionMode={selectionMode}
-          canSelect={canMoveMessages}
-          onStartSelection={startSelection}
+          onStartSelection={canMoveMessages ? startSelection : undefined}
           onToggleSelect={toggleSelect}
           onReply={message => {
             setEditing(undefined)
@@ -700,21 +612,30 @@ function ChannelView({
           }}
         />
       </View>
-      {gtTablet ? (
-        panel === 'threads' ? (
-          <ThreadsPanel
-            channel={channelRef}
-            space={space}
-            channelKey={channel}
-          />
-        ) : (
-          <MembersPanel
-            space={space}
-            layout={layout.data}
-            onOpenProfile={(did, anchor) => setProfileTarget({did, anchor})}
-          />
-        )
-      ) : null}
+      {panel === 'none' ? null : (
+        <View
+          style={
+            gtTablet
+              ? a.h_full
+              : [a.absolute, a.shadow_lg, {top: 0, right: 0, bottom: 0}]
+          }>
+          {panel === 'threads' ? (
+            <ThreadsPanel
+              channel={channelRef}
+              space={space}
+              channelKey={channel}
+              onClose={() => setPanel('none')}
+            />
+          ) : (
+            <MembersPanel
+              space={space}
+              layout={layout.data}
+              onClose={gtTablet ? undefined : () => setPanel('none')}
+              onOpenProfile={(did, anchor) => setProfileTarget({did, anchor})}
+            />
+          )}
+        </View>
+      )}
       {profileTarget ? (
         <ProfileSheet
           did={profileTarget.did}
@@ -723,5 +644,46 @@ function ChannelView({
         />
       ) : null}
     </View>
+  )
+}
+
+function HeaderButton({
+  label,
+  icon: Icon,
+  active = false,
+  onPress,
+}: {
+  label: string
+  icon: typeof InboxIcon
+  active?: boolean
+  onPress: () => void
+}) {
+  const t = useTheme()
+  const accent = t.palette.primary_500
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint=""
+      accessibilityState={{selected: active}}
+      onPress={onPress}
+      style={({hovered, pressed}) => [
+        a.align_center,
+        a.justify_center,
+        a.rounded_full,
+        a.transition_all,
+        {width: 32, height: 32},
+        active
+          ? {backgroundColor: accent}
+          : hovered || pressed
+            ? t.atoms.bg_contrast_50
+            : t.atoms.bg_contrast_25,
+        {transform: [{scale: pressed ? 0.92 : hovered ? 1.08 : 1}]},
+      ]}>
+      <Icon
+        width={17}
+        style={active ? {color: accentForeground(t, accent)} : t.atoms.text}
+      />
+    </Pressable>
   )
 }

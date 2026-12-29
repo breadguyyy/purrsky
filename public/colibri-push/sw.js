@@ -39,16 +39,31 @@ const rkeyOf = uri => uri.slice(uri.lastIndexOf('/') + 1)
 const windowClients = () =>
   self.clients.matchAll({type: 'window', includeUncontrolled: true})
 
-const isAppClient = client => {
-  const {pathname} = new URL(client.url)
-  return pathname === '/chat' || pathname.startsWith('/chat/')
-}
+// Pages on this origin that aren't the app, so can't open a channel.
+const OTHER_PAGES = /^\/(__embed|about|iframe|static)(\/|$)/
+
+const isAppClient = client =>
+  client.frameType !== 'nested' &&
+  !OTHER_PAGES.test(new URL(client.url).pathname)
+
+const isChatClient = client =>
+  /^\/chat(\/|$)/.test(new URL(client.url).pathname)
 
 const appClients = async () => (await windowClients()).filter(isAppClient)
 
+// What to show instead of the message, when previews are turned off.
+const readHiddenText = async () => {
+  try {
+    const stored = await self.caches.match('/colibri-push/hidden-text')
+    return stored && (await stored.text())
+  } catch {
+    return undefined
+  }
+}
+
 // Any page of the app raises its own alert while it is focused.
 const hasFocusedClient = async () =>
-  (await windowClients()).some(
+  (await appClients()).some(
     client => client.visibilityState === 'visible' && client.focused,
   )
 
@@ -74,14 +89,14 @@ const notificationOptions = (data, overrides) => ({
   ...overrides,
 })
 
-const titleOf = data =>
-  text(data.authorName) || text(data.title) || 'Colibri'
+const titleOf = data => text(data.authorName) || text(data.title) || 'Colibri'
 
 const showMessage = async data => {
   if (await hasFocusedClient()) return
+  const hidden = await readHiddenText()
   await self.registration.showNotification(
     titleOf(data),
-    notificationOptions(data),
+    notificationOptions(hidden ? {...data, body: hidden} : data),
   )
 }
 
@@ -106,12 +121,11 @@ const matchesMessage = (shown, data) => {
   )
 }
 
-const closeDeleted = data =>
-  closeWhere(shown => matchesMessage(shown, data))
+const closeDeleted = data => closeWhere(shown => matchesMessage(shown, data))
 
 const replaceEdited = async data => {
   const body = text(data.body)
-  if (body === undefined) return
+  if (body === undefined || (await readHiddenText())) return
   const shown = (await openNotifications()).find(notification =>
     matchesMessage(notification.data || {}, data),
   )
@@ -219,9 +233,12 @@ const coldStartUrl = activation => {
   const channel = channelPathFor(activation.channelUri)
   if (channel === '/chat') return '/chat'
   const thread = parseSpace(activation.threadUri)
-  return thread
+  const place = thread
     ? `${channel}/thread/${encodeURIComponent(thread.skey)}`
     : channel
+  return activation.messageUri
+    ? `${place}?message=${encodeURIComponent(rkeyOf(activation.messageUri))}`
+    : place
 }
 
 const markRead = async data => {
@@ -246,6 +263,7 @@ const markRead = async data => {
 const pickClient = clientList =>
   clientList.find(client => client.focused) ||
   clientList.find(client => client.visibilityState === 'visible') ||
+  clientList.find(isChatClient) ||
   clientList[0]
 
 const focusClient = async client => {

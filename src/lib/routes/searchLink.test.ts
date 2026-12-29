@@ -80,6 +80,15 @@ it('opens repository, profile record, encoded DID, and short starter pack links'
   })
 })
 
+it('opens emoji packs shared from other apps', () => {
+  expect(
+    parseSearchLink('https://colibri.social/emoji/did:plc:abc/3kpack'),
+  ).toEqual({
+    screen: 'EmojiPack',
+    params: {name: 'did:plc:abc', rkey: '3kpack'},
+  })
+})
+
 it.each([
   'ordinary search',
   'from:alice.bsky.social cats',

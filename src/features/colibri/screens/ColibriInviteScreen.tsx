@@ -15,6 +15,7 @@ import {atoms as a, useTheme} from '#/alf'
 import {Admonition} from '#/components/Admonition'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
+import {accentForeground} from '#/features/themes/accentForeground'
 import {HoverPressable as Pressable} from '../components/HoverPressable'
 import {ColibriAuthGate, useColibriRuntime} from '../runtime/provider'
 import {colibriKeys} from '../state/keys'
@@ -121,11 +122,17 @@ function InviteForm({
   return (
     <ScrollView
       style={[a.flex_1, t.atoms.bg]}
-      contentContainerStyle={[a.p_lg, a.gap_md, {maxWidth: 560, width: '100%', alignSelf: 'center'}]}>
+      contentContainerStyle={[
+        a.p_lg,
+        a.gap_md,
+        {maxWidth: 560, width: '100%', alignSelf: 'center'},
+      ]}>
       <Text style={[a.text_2xl, a.font_bold]}>
         <Trans>Join a Space</Trans>
       </Text>
-      <TextInput accessibilityLabel="Text input field" accessibilityHint=""
+      <TextInput
+        accessibilityLabel="Text input field"
+        accessibilityHint=""
         value={input}
         onChangeText={value => {
           setInput(value)
@@ -157,11 +164,22 @@ function InviteForm({
             </Admonition>
           ) : null}
           <View style={[a.flex_row, a.gap_md]}>
-            <Pressable accessibilityRole="button"
+            <Pressable
+              accessibilityRole="button"
               disabled={pending}
               onPress={() => void join()}
-              style={[a.flex_1, a.p_md, a.rounded_md, a.align_center, {backgroundColor: t.palette.primary_500}]}>
-              <Text style={[a.font_semi_bold, {color: t.palette.white}]}>
+              style={[
+                a.flex_1,
+                a.p_md,
+                a.rounded_md,
+                a.align_center,
+                {backgroundColor: t.palette.primary_500},
+              ]}>
+              <Text
+                style={[
+                  a.font_semi_bold,
+                  {color: accentForeground(t, t.palette.primary_500)},
+                ]}>
                 {preview.community.requiresApprovalToJoin ? (
                   <Trans>Request to join</Trans>
                 ) : (
@@ -169,9 +187,16 @@ function InviteForm({
                 )}
               </Text>
             </Pressable>
-            <Pressable accessibilityRole="button"
+            <Pressable
+              accessibilityRole="button"
               onPress={() => navigation.goBack()}
-              style={[a.flex_1, a.p_md, a.rounded_md, a.align_center, t.atoms.bg_contrast_25]}>
+              style={[
+                a.flex_1,
+                a.p_md,
+                a.rounded_md,
+                a.align_center,
+                t.atoms.bg_contrast_25,
+              ]}>
               <Text style={[a.font_semi_bold]}>
                 <Trans>Decline</Trans>
               </Text>

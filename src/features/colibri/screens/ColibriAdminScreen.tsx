@@ -2,6 +2,7 @@ import {useState} from 'react'
 import {Linking, TextInput, View} from 'react-native'
 import * as Clipboard from 'expo-clipboard'
 import {Image} from 'expo-image'
+import {AtUri} from '@atproto/syntax'
 import {CHANNEL_PERMISSIONS, PERMISSIONS} from '@colibri-social/lexicons'
 import {colibri} from '@colibri-social/lib'
 import {
@@ -37,6 +38,7 @@ import {Shield_Stroke2_Corner0_Rounded as ShieldIcon} from '#/components/icons/S
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
 import {DecoratedName} from '#/features/avatarDecorations'
+import {colibriPackUrl} from '#/features/bluemoji/packs/url'
 import {accentForeground} from '#/features/themes/accentForeground'
 import {confirmColibri} from '../components/confirm'
 import {colibriBlobFromUri, pickColibriFile} from '../components/filePicker'
@@ -1720,11 +1722,10 @@ function EmojiAdminPage({space}: {space: string}) {
           <View style={[a.flex_row, a.gap_sm]}>
             <Pressable
               accessibilityRole="button"
-              onPress={() =>
-                void Clipboard.setStringAsync(
-                  `https://colibri.social/pack/${space}/${pack.id.split('/').pop()}`,
-                )
-              }>
+              onPress={() => {
+                const {host, rkey} = new AtUri(pack.id)
+                void Clipboard.setStringAsync(colibriPackUrl(host, rkey))
+              }}>
               <Text style={[a.text_xs, {color: t.palette.primary_500}]}>
                 <Trans>Copy link</Trans>
               </Text>

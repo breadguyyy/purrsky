@@ -15,6 +15,9 @@ export type ColibriDeviceSettings = {
   outputDeviceId: string | undefined
   cameraDeviceId: string | undefined
   pushEnabled: boolean
+  /** Alerts on web while a tab is open. Also needs the browser's permission. */
+  desktopNotifications: boolean
+  notificationPromptDismissed: boolean
   showMessagePreviews: boolean
   confirmVoiceJoin: boolean
 }
@@ -28,6 +31,8 @@ export const DEFAULT_DEVICE_SETTINGS: ColibriDeviceSettings = {
   outputDeviceId: undefined,
   cameraDeviceId: undefined,
   pushEnabled: false,
+  desktopNotifications: true,
+  notificationPromptDismissed: false,
   showMessagePreviews: true,
   confirmVoiceJoin: false,
 }

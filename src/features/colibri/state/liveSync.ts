@@ -4,12 +4,21 @@ import {
   type MessageView,
   type ReactionEmojiRef,
 } from '@colibri-social/sdk'
-import {type QueryClient} from '@tanstack/react-query'
+import {type InfiniteData, type QueryClient} from '@tanstack/react-query'
 
 import {type ColibriRuntime} from '../runtime/createColibriRuntime'
 import {setChannelUnread} from './channelUnread'
 import {colibriKeys} from './keys'
 import {colibriLocalStore} from './localStore'
+import {placeOfNotification, UnseenNotifications} from './unseenNotifications'
+
+type NotificationPage = Awaited<
+  ReturnType<ColibriRuntime['notifications']['list']>
+>
+
+const LAYOUT_DELAY_MS = 250
+/** People come and go all the time in a big Space. */
+const MEMBERS_DELAY_MS = 5_000
 
 export type ColibriFeedEvent =
   | {type: 'message'; channel: string; message: MessageView}
@@ -76,6 +85,7 @@ export function mountLiveSync(
 ): () => void {
   const seen = new Map<string, number>()
   const layoutTimers = new Map<string, ReturnType<typeof setTimeout>>()
+  const unseen = new UnseenNotifications()
 
   const remember = (key: string) => {
     const now = Date.now()
@@ -87,8 +97,8 @@ export function mountLiveSync(
     return true
   }
 
-  const invalidateSpace = (space: string) => {
-    clearTimeout(layoutTimers.get(space))
+  const invalidateSpace = (space: string, delay = LAYOUT_DELAY_MS) => {
+    if (layoutTimers.has(space)) return
     layoutTimers.set(
       space,
       setTimeout(() => {
@@ -96,8 +106,64 @@ export function mountLiveSync(
         void queryClient.invalidateQueries({
           queryKey: colibriKeys.spaceLayout(space),
         })
-      }, 250),
+      }, delay),
     )
+  }
+
+  const refreshUnreadCount = () =>
+    void queryClient.invalidateQueries({queryKey: colibriKeys.unreadCount()})
+
+  const changeUnreadCount = (change: (count: number) => number) => {
+    // An answer already on its way would bring the old count back.
+    void queryClient.cancelQueries({queryKey: colibriKeys.unreadCount()})
+    queryClient.setQueryData<number>(colibriKeys.unreadCount(), count =>
+      count === undefined ? undefined : Math.max(0, change(count)),
+    )
+  }
+
+  const loadUnseen = () => {
+    void runtime.notifications
+      .list({limit: 100})
+      .then(page => unseen.replace(page.notifications))
+      .catch(() => {})
+  }
+
+  /** Saves how far the user has read, after which the server's count is right. */
+  const syncReads = () => {
+    // The position is recorded right after the event that leads here.
+    queueMicrotask(() => {
+      void runtime.readCursors
+        .flush()
+        .catch(() => {})
+        .then(refreshUnreadCount)
+    })
+  }
+
+  const onChannelRead = (channel: string) => {
+    setChannelUnread(queryClient, channel, false)
+    const cleared = unseen.read(channel)
+    if (!cleared) return
+    changeUnreadCount(count => count - cleared)
+    const seenAt = new Date().toISOString() as NonNullable<
+      NotificationPage['notifications'][number]['seenAt']
+    >
+    queryClient.setQueryData<InfiniteData<NotificationPage>>(
+      colibriKeys.notifications(),
+      data =>
+        data && {
+          ...data,
+          pages: data.pages.map(page => ({
+            ...page,
+            notifications: page.notifications.map(notification =>
+              notification.seenAt ||
+              placeOfNotification(notification) !== channel
+                ? notification
+                : {...notification, seenAt},
+            ),
+          })),
+        },
+    )
+    syncReads()
   }
 
   const stopLive = runtime.client.live.subscribe(event => {
@@ -108,18 +174,24 @@ export function mountLiveSync(
    * server can take a moment after that to count the account as online.
    */
   let viewerTimer: ReturnType<typeof setTimeout> | undefined
+  let hasConnected = false
   const refreshViewer = () =>
     void queryClient.invalidateQueries({queryKey: colibriKeys.viewer()})
   const stopStatus = runtime.client.live.on('status', status => {
     clearTimeout(viewerTimer)
     if (status !== 'open') return
+    loadUnseen()
+    if (hasConnected) {
+      // Whatever changed while the connection was down went unheard.
+      void queryClient.invalidateQueries({queryKey: ['colibriSpaceLayout']})
+      refreshUnreadCount()
+    }
+    hasConnected = true
     refreshViewer()
     viewerTimer = setTimeout(refreshViewer, 3000)
   })
   const stopRead = colibriEventBus.subscribe(event => {
-    if (event.type === 'read') {
-      setChannelUnread(queryClient, event.channel, false)
-    }
+    if (event.type === 'read') onChannelRead(event.channel)
   })
 
   const stopMessage = runtime.client.on('message', message => {
@@ -163,23 +235,20 @@ export function mountLiveSync(
       bridged: reaction.bridged,
     })
   })
-  const stopReactionRemove = runtime.client.on(
-    'reactionRemove',
-    reaction => {
-      const key = `rr:${reaction.channel.ref}:${reaction.message.authorDid}:${reaction.message.rkey}:${reaction.emoji}:${reaction.actor}`
-      if (!remember(key)) return
-      colibriEventBus.emit({
-        type: 'reaction',
-        action: 'remove',
-        channel: reaction.channel.ref,
-        target: {did: reaction.message.authorDid, rkey: reaction.message.rkey},
-        emoji: reaction.emoji,
-        customEmoji: reaction.customEmoji,
-        actor: reaction.actor,
-        bridged: reaction.bridged,
-      })
-    },
-  )
+  const stopReactionRemove = runtime.client.on('reactionRemove', reaction => {
+    const key = `rr:${reaction.channel.ref}:${reaction.message.authorDid}:${reaction.message.rkey}:${reaction.emoji}:${reaction.actor}`
+    if (!remember(key)) return
+    colibriEventBus.emit({
+      type: 'reaction',
+      action: 'remove',
+      channel: reaction.channel.ref,
+      target: {did: reaction.message.authorDid, rkey: reaction.message.rkey},
+      emoji: reaction.emoji,
+      customEmoji: reaction.customEmoji,
+      actor: reaction.actor,
+      bridged: reaction.bridged,
+    })
+  })
 
   function handleLiveEvent(event: LiveEvent) {
     switch (event.$type) {
@@ -265,7 +334,7 @@ export function mountLiveSync(
       case 'memberJoinEvent':
       case 'memberUpdateEvent':
       case 'memberLeaveEvent':
-        invalidateSpace(event.community)
+        invalidateSpace(event.community, MEMBERS_DELAY_MS)
         void queryClient.invalidateQueries({
           queryKey: ['colibriMembers', {space: event.community}],
         })
@@ -304,18 +373,27 @@ export function mountLiveSync(
           queryKey: ['colibriThread'],
         })
         return
-      case 'notificationEvent':
+      case 'notificationEvent': {
+        const {notification} = event
         void queryClient.invalidateQueries({
           queryKey: colibriKeys.notifications(),
         })
-        void queryClient.invalidateQueries({
-          queryKey: colibriKeys.unreadCount(),
-        })
+        if (notification.seenAt || !remember(`n:${notification.id}`)) return
+        if (
+          placeOfNotification(notification) ===
+          colibriLocalStore.getSnapshot().viewingChannel
+        ) {
+          // It is on screen, so it is read and never needs a badge.
+          syncReads()
+          return
+        }
+        unseen.add(notification)
+        changeUnreadCount(count => count + 1)
         return
+      }
       case 'seenEvent':
-        void queryClient.invalidateQueries({
-          queryKey: colibriKeys.unreadCount(),
-        })
+        changeUnreadCount(() => event.unread)
+        loadUnseen()
         void queryClient.invalidateQueries({
           queryKey: colibriKeys.notifications(),
         })
@@ -344,10 +422,7 @@ export function mountLiveSync(
         })
         return
       case 'emojiLibraryEvent':
-        queryClient.setQueryData(
-          colibriKeys.emojiLibrary(),
-          event.library,
-        )
+        queryClient.setQueryData(colibriKeys.emojiLibrary(), event.library)
         return
       case 'viewerEvent':
         queryClient.setQueryData(colibriKeys.viewer(), event.profile)

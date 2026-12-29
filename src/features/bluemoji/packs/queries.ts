@@ -8,8 +8,12 @@ import {resolvePdsServiceUrl} from '#/state/queries/resolve-identity'
 import {createQueryKey} from '#/state/queries/util'
 import {useSession} from '#/state/session'
 import {fetchBluemojiItem} from '#/features/bluemoji/queries'
-import {type BluemojiItem} from '#/features/bluemoji/util'
+import {
+  type BluemojiItem,
+  parseBluemojiItemRecord,
+} from '#/features/bluemoji/util'
 import {blue, com} from '#/lexicons'
+import {ITEM_COLLECTION} from './collections'
 import {
   type BluemojiPack,
   type BluemojiPackItem,
@@ -22,6 +26,12 @@ import {
 export const PACKS_ROOT = 'useEmojiPacksQuery'
 export const PACK_ROOT = 'useEmojiPackQuery'
 export const PACK_ITEMS_ROOT = 'useEmojiPackItemsQuery'
+export const PACK_PREVIEW_ROOT = 'useEmojiPackPreviewQuery'
+
+/** How many emoji stand for a pack on its card. */
+const PREVIEW_COUNT = 8
+/** From here on, listing a collection beats asking for its emoji one by one. */
+const LIST_FROM = 10
 
 /** Caps a pack so a pathological repo cannot stall the screen. */
 const MAX_RECORDS = 1000
@@ -117,7 +127,32 @@ export async function fetchPackItems(
 export async function fetchPackContents(pack: BluemojiPack) {
   const memberships = await fetchPackItems(pack)
   const subjects = [...new Set(memberships.map(item => item.subject))]
+  return {memberships, items: await fetchItems(pack, subjects)}
+}
+
+async function fetchItems(pack: BluemojiPack, subjects: string[]) {
+  const listed = new Map<string, BluemojiItem>()
+  const prefix = `at://${pack.did}/${ITEM_COLLECTION}/`
+  const own = subjects.filter(subject => subject.startsWith(prefix))
+  if (own.length >= LIST_FROM) {
+    try {
+      const client = new Client(pack.pdsUrl)
+      for (const {uri, cid, value} of await listAll(
+        client,
+        pack.did,
+        ITEM_COLLECTION,
+      )) {
+        const record = parseBluemojiItemRecord(value)
+        if (!record || !cid) continue
+        listed.set(uri, {uri, cid, did: pack.did as DidString, record})
+      }
+    } catch {
+      // They are asked for one at a time below instead.
+    }
+  }
   const items = await mapLimit(subjects, 6, async subject => {
+    const item = listed.get(subject)
+    if (item) return item
     try {
       return await fetchBluemojiItem(subject)
     } catch {
@@ -125,10 +160,26 @@ export async function fetchPackContents(pack: BluemojiPack) {
       return null
     }
   })
-  return {
-    memberships,
-    items: items.filter((item): item is BluemojiItem => Boolean(item)),
+  return items.filter((item): item is BluemojiItem => Boolean(item))
+}
+
+/** The first few emoji of a pack, without reading all of it. */
+async function fetchPackPreview(pack: BluemojiPack) {
+  const page = await new Client(pack.pdsUrl).call(
+    com.atproto.repo.listRecords,
+    {
+      repo: pack.did as DidString,
+      collection: PACK_ITEM_COLLECTION,
+      limit: 100,
+    },
+  )
+  const subjects = new Set<string>()
+  for (const {value} of page.records) {
+    const item = blue.moji.packs.packitem.$ifMatches(value)
+    if (item?.pack === pack.uri) subjects.add(item.subject)
+    if (subjects.size === PREVIEW_COUNT) break
   }
+  return fetchItems(pack, [...subjects])
 }
 
 export async function fetchPacks(did: string) {
@@ -221,6 +272,16 @@ export function useOwnPacksQuery({enabled = true}: {enabled?: boolean} = {}) {
   return usePacksQuery({
     did: currentAccount?.did,
     enabled: enabled && Boolean(currentAccount),
+  })
+}
+
+export function usePackPreviewQuery(pack: BluemojiPack | null | undefined) {
+  return useQuery({
+    queryKey: createQueryKey(PACK_PREVIEW_ROOT, {uri: pack?.uri}),
+    staleTime: STALE.HOURS.ONE,
+    enabled: Boolean(pack),
+    retry: false,
+    queryFn: () => (pack ? fetchPackPreview(pack) : []),
   })
 }
 

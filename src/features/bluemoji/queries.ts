@@ -19,6 +19,7 @@ import {
   useDidDocument,
 } from '#/state/queries/resolve-identity'
 import {createQueryKey} from '#/state/queries/util'
+import {findFollowedEmoji} from '#/features/bluemoji/packs/followedCache'
 import {
   type BluemojiItem,
   type BluemojiRef,
@@ -171,7 +172,7 @@ export async function fetchBluemojiSuggestions(
     retry: false,
     queryFn: () => fetchBluemojiDiscoveryPage({repo, q, limit: 8}),
   })
-  const verified = await Promise.allSettled(
+  const own = await Promise.allSettled(
     result.items.map(item =>
       fetchBluemojiItemQuery(queryClient, {
         did: item.did ?? '',
@@ -181,9 +182,15 @@ export async function fetchBluemojiSuggestions(
       }),
     ),
   )
-  return verified.flatMap(result =>
+  const verified = own.flatMap(result =>
     result.status === 'fulfilled' && result.value ? [result.value] : [],
   )
+  // Your own emoji go first, so they win when a followed one shares the alias.
+  const uris = new Set(verified.map(item => item.uri))
+  return [
+    ...verified,
+    ...findFollowedEmoji(queryClient, q).filter(item => !uris.has(item.uri)),
+  ]
 }
 
 /**

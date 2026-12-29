@@ -12,8 +12,7 @@ import {useQueryClient} from '@tanstack/react-query'
 
 import {logger} from '#/logger'
 import {listenNetworkConfirmed} from '#/state/events'
-import {useOAuthSession,useSession} from '#/state/session'
-import {restoreOAuthSession} from '#/state/session/oauth-client-adapter'
+import {useOAuthSession, useSession} from '#/state/session'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
 import {OAuthPermissionGate} from '#/components/dialogs/OAuthPermissionGate'
@@ -22,7 +21,7 @@ import {Text} from '#/components/Typography'
 import {isColibriScopeGranted} from '../oauth'
 import {feedCacheFor} from '../state/feedCache'
 import {mountLiveSync} from '../state/liveSync'
-import {type ColibriRuntime,createColibriRuntime} from './createColibriRuntime'
+import {type ColibriRuntime, createColibriRuntime} from './createColibriRuntime'
 
 export type ColibriRuntimeStatus =
   | 'idle'
@@ -82,8 +81,6 @@ export function ColibriRuntimeHost({children}: {children: React.ReactNode}) {
   const queryClient = useQueryClient()
   const currentAccountRef = useRef(currentAccount)
   currentAccountRef.current = currentAccount
-  const oauthSessionRef = useRef(oauthSession)
-  oauthSessionRef.current = oauthSession
   const queryClientRef = useRef(queryClient)
   queryClientRef.current = queryClient
   const did = currentAccount?.did
@@ -105,8 +102,7 @@ export function ColibriRuntimeHost({children}: {children: React.ReactNode}) {
     let cancelled = false
     let runtime: ColibriRuntime | null = null
     const account = currentAccountRef.current
-    const sessionSource = oauthSessionRef.current
-    if (!did || !isOauth || !sessionSource || !account) {
+    if (!did || !isOauth || !oauthSession || !account) {
       setState({
         runtime: null,
         status: 'idle',
@@ -124,8 +120,8 @@ export function ColibriRuntimeHost({children}: {children: React.ReactNode}) {
     })
     void (async () => {
       try {
-        const session = await restoreOAuthSession(did)
-        const info = await session.getTokenInfo(false)
+        // Granting Colibri access replaces the session without changing the DID.
+        const info = await oauthSession.getTokenInfo(false)
         if (cancelled) return
         if (!isColibriScopeGranted(info.scope)) {
           setState({
@@ -136,10 +132,7 @@ export function ColibriRuntimeHost({children}: {children: React.ReactNode}) {
           })
           return
         }
-        runtime = createColibriRuntime({
-          account,
-          oauthSession: session,
-        })
+        runtime = createColibriRuntime({account, oauthSession})
         if (cancelled) {
           runtime.close()
           return
@@ -199,7 +192,7 @@ export function ColibriRuntimeHost({children}: {children: React.ReactNode}) {
       cancelled = true
       runtime?.close()
     }
-  }, [did, isOauth, retryNonce])
+  }, [did, isOauth, oauthSession, retryNonce])
 
   return (
     <ColibriRuntimeContext.Provider
@@ -221,13 +214,12 @@ export function ColibriAuthGate({children}: {children: React.ReactNode}) {
   const {t: l} = useLingui()
   const theme = useTheme()
   if (status === 'ready' && runtime) return children
-  if (status === 'loading') {
-    return (
-      <View style={[a.flex_1, a.align_center, a.justify_center, a.p_2xl]}>
-        <Loader size="lg" />
-      </View>
-    )
-  }
+  const loading = (
+    <View style={[a.flex_1, a.align_center, a.justify_center, a.p_2xl]}>
+      <Loader size="lg" />
+    </View>
+  )
+  if (status === 'loading') return loading
   if (status === 'error') {
     return (
       <View style={[a.flex_1, a.align_center, a.justify_center, a.p_2xl, a.gap_md]}>
@@ -261,7 +253,8 @@ export function ColibriAuthGate({children}: {children: React.ReactNode}) {
         {maxWidth: 520, alignSelf: 'center'},
         theme.atoms.bg,
       ]}>
-      {children}
+      {/* Consent can finish before the new session's client is ready. */}
+      {loading}
     </OAuthPermissionGate>
   )
 }

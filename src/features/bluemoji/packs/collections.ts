@@ -6,3 +6,4 @@
  */
 export const PACK_COLLECTION = 'blue.moji.packs.pack'
 export const PACK_ITEM_COLLECTION = 'blue.moji.packs.packitem'
+export const ITEM_COLLECTION = 'blue.moji.collection.item'

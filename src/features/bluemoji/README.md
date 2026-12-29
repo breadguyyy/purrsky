@@ -75,7 +75,19 @@ users while logged-out rendering looked fine.
   tab on and no paginated endpoint to page; `listRecords` is capped at 1000
   records so a pathological repo cannot stall a screen. Membership records carry
   a `pack` AT-URI that is filtered client-side, then each `subject` is resolved
-  through the same verified `fetchBluemojiItem` path as inline emoji.
+  through the same verified `fetchBluemojiItem` path as inline emoji. A pack of
+  ten or more emoji lists the owner's collection instead of asking for each one,
+  and only asks for those the listing lacks.
+- `url.ts`: recognises pack links, ours as well as the pages moji.blue and
+  Colibri (`colibri.social/emoji/<did>/<rkey>`) give the same records. Post
+  embeds, the composer, search and chat all go through it, so any of these links
+  becomes a card and opens our pack screen.
+- `followed.ts`: emoji from the packs the viewer follows in Colibri. Colibri
+  stores the follow, but it points at an ordinary pack, so the emoji are read
+  from the owner's PDS and can be used in posts and reactions without a copy.
+  They appear below the viewer's own in the picker, and `followedCache.ts` adds
+  them to shortcode autocomplete. The Follow button on the pack screen only
+  shows for accounts connected to Colibri.
 - `mutations.ts`: create/edit/delete packs, set their members, and copy a pack
   into the viewer's collection. Blobs cannot be referenced across repos, so a
   copy downloads each rendition from the source PDS and uploads it again, scoped
@@ -87,9 +99,10 @@ users while logged-out rendering looked fine.
   re-adding an existing subject is skipped too.
 - `PackEmbed.tsx`: renders a pack link as a card. The card reads the pack from
   its owner's PDS, so the icon, name and description shown are the record's, not
-  the OG preview's. The route comes from `associatedRefs` when our composer wrote
-  it, and otherwise from the URL, the same fallback themes use because the
-  AppView strips unknown fields off `external`.
+  the OG preview's, and its first few emoji are shown below them. The route
+  comes from `associatedRefs` when our composer wrote it, and otherwise from the
+  URL, the same fallback themes use because the AppView strips unknown fields
+  off `external`.
 - `PacksSection.tsx` on the Custom emoji screen is where packs are created;
   `ProfilePacks.tsx` is the profile tab, with a footer link back to that screen
   for the viewer's own profile. The tab exists for every signed-in viewer

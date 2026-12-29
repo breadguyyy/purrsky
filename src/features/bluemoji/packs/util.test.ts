@@ -1,3 +1,4 @@
+import {parsePackUrl} from '#/features/bluemoji/packs/url'
 import {
   type BluemojiPack,
   getBlobCid,
@@ -10,7 +11,6 @@ import {
   PACK_DESCRIPTION_MAX_GRAPHEMES,
   PACK_NAME_MAX_BYTES,
   type PackMembership,
-  parsePackUrl,
 } from '#/features/bluemoji/packs/util'
 import {type BluemojiItem} from '#/features/bluemoji/util'
 import {type blue} from '#/lexicons'
@@ -32,6 +32,18 @@ describe('pack URLs', () => {
       name: 'alice.test',
       rkey: '3abc',
     })
+  })
+
+  it('parses the pages Colibri shares packs with', () => {
+    expect(
+      parsePackUrl('https://colibri.social/emoji/did:plc:abc123/3abc'),
+    ).toEqual({name: 'did:plc:abc123', rkey: '3abc'})
+    expect(
+      parsePackUrl('https://colibri.social/invite/did:plc:abc123/3abc'),
+    ).toBeUndefined()
+    expect(
+      parsePackUrl('https://example.com/emoji/did:plc:abc123/3abc'),
+    ).toBeUndefined()
   })
 
   it('ignores anything that is not a pack link', () => {

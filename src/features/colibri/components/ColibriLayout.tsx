@@ -3,17 +3,17 @@ import {ScrollView, StyleSheet, useWindowDimensions, View} from 'react-native'
 import {Image} from 'expo-image'
 import {LinearGradient} from 'expo-linear-gradient'
 import {spaceSkey} from '@colibri-social/lib'
-import {
-  type ChannelView,
-  type CommunityView,
-  type ThreadView,
-} from '@colibri-social/sdk'
+import {type ChannelView, type CommunityView} from '@colibri-social/sdk'
+import {plural} from '@lingui/core/macro'
 import {Trans, useLingui} from '@lingui/react/macro'
-import {useNavigation} from '@react-navigation/native'
+import {useNavigation, useNavigationState} from '@react-navigation/native'
 import {useQueryClient} from '@tanstack/react-query'
 
+import {useBottomBarOffset} from '#/lib/hooks/useBottomBarOffset'
+import {isChatSectionRoute} from '#/lib/routes/helpers'
 import {type NavigationProp} from '#/lib/routes/types'
 import {atoms as a, useBreakpoints, useTheme, utils, web} from '#/alf'
+import {Button, ButtonText} from '#/components/Button'
 import {Group3_Stroke2_Corner0_Rounded as GroupIcon} from '#/components/icons/Group'
 import {Hashtag_Stroke2_Corner0_Rounded as HashIcon} from '#/components/icons/Hashtag'
 import {Inbox_Stroke2_Corner2_Rounded as InboxIcon} from '#/components/icons/Inbox'
@@ -25,6 +25,7 @@ import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
 import {IS_WEB} from '#/env'
 import {DecoratedName} from '#/features/avatarDecorations'
+import {accentForeground} from '#/features/themes/accentForeground'
 import {groupChannels, pickTextChannel} from '../state/channelOrder'
 import {isChannelUnread} from '../state/channelUnread'
 import {colibriKeys} from '../state/keys'
@@ -33,22 +34,33 @@ import {
   type ColibriSpaceLayout,
   useColibriCommunitiesQuery,
   useColibriSpaceLayoutQuery,
-  useColibriThreadsQuery,
 } from '../state/queries'
 import {DirectMessagesItem} from './DirectMessagesItem'
 import {DirectMessagesSidebar, DM_SIDEBAR_WIDTH} from './DirectMessagesSidebar'
 import {HoverPressable as Pressable} from './HoverPressable'
+import {NotificationPrompt} from './NotificationPrompt'
 import {SpaceMenu} from './SpaceMenu'
 import {UserPanel} from './UserPanel'
 
 type LayoutProps = {
   children: ReactNode
-  route: {name: string; params?: unknown}
+  route: {key: string; name: string; params?: unknown}
 }
 
 export function renderColibriLayout(props: LayoutProps) {
   return <ColibriLayout {...props} />
 }
+
+/**
+ * Keeps the screen below visible. Wide windows show these screens as a window
+ * on top of it, and narrow ones cover it.
+ */
+export const colibriWindowOptions = IS_WEB
+  ? ({
+      presentation: 'transparentModal',
+      contentStyle: {backgroundColor: 'transparent'},
+    } as const)
+  : {}
 
 const BSKY_RAIL_WIDTH = 80
 const SPACE_RAIL_WIDTH = 56
@@ -59,7 +71,9 @@ function ColibriLayout({children, route}: LayoutProps) {
   const {gtMobile} = useBreakpoints()
   const t = useTheme()
   const navigation = useNavigation<NavigationProp>()
-  const local = useColibriLocal(state => state)
+  const bottomBarOffset = useBottomBarOffset()
+  const selectedSpace = useColibriLocal(state => state.selectedSpace)
+  const lastChannels = useColibriLocal(state => state.lastChannelBySpace)
   const params = route.params as
     | {
         space?: string
@@ -73,25 +87,23 @@ function ColibriLayout({children, route}: LayoutProps) {
     route.name === 'ColibriDirectMessages' ||
     route.name === 'Messages' ||
     route.name === 'MessagesConversation'
-  const conversation =
-    params?.conversation ?? params?.pushToConversation
+  const conversation = params?.conversation ?? params?.pushToConversation
   const hideSpaceSidebar =
     route.name === 'ColibriCreateSpace' ||
     route.name === 'ColibriInvite' ||
     route.name === 'ColibriLegacySpace' ||
-    route.name === 'ColibriPack' ||
     route.name === 'ColibriInbox'
   const isFloatingWindow =
     IS_WEB &&
     gtMobile &&
     (route.name === 'ColibriAdmin' || route.name === 'ColibriSettings')
-  const space = hideSpaceSidebar
-    ? undefined
-    : (params?.space ?? local.selectedSpace)
-  const channel =
-    params?.channel ?? (space ? local.lastChannelBySpace[space] : undefined)
-  const activeThread =
-    route.name === 'ColibriThread' ? params?.thread : undefined
+  // A window opened from its own link has no chat below it.
+  const hasChatBelow = useNavigationState(state => {
+    const index = state.routes.findIndex(entry => entry.key === route.key)
+    return index > 0 && isChatSectionRoute(state.routes[index - 1].name)
+  })
+  const space = hideSpaceSidebar ? undefined : (params?.space ?? selectedSpace)
+  const channel = params?.channel ?? (space ? lastChannels[space] : undefined)
 
   const sidebarWidth = isDirectMessages
     ? DM_SIDEBAR_WIDTH
@@ -101,62 +113,60 @@ function ColibriLayout({children, route}: LayoutProps) {
 
   if (!IS_WEB || !gtMobile) {
     return (
-      <View style={[a.flex_1, t.atoms.bg]}>
+      // The navigation bar floats over the screen.
+      <View style={[a.flex_1, t.atoms.bg, {paddingBottom: bottomBarOffset}]}>
         {children}
       </View>
     )
   }
 
+  const content = isFloatingWindow ? (
+    <ColibriFloatingWindow
+      title={
+        route.name === 'ColibriAdmin' ? l`Manage Space` : l`Colibri settings`
+      }
+      onClose={() => {
+        if (navigation.canGoBack()) {
+          navigation.goBack()
+        } else if (route.name === 'ColibriAdmin' && params?.space) {
+          navigation.navigate('ColibriSpace', {space: params.space})
+        } else {
+          navigation.navigate('ColibriHome', undefined)
+        }
+      }}>
+      {children}
+    </ColibriFloatingWindow>
+  ) : (
+    children
+  )
+
+  if (isFloatingWindow && hasChatBelow) {
+    return (
+      <View style={[a.flex_1, {marginLeft: BSKY_RAIL_WIDTH}]}>{content}</View>
+    )
+  }
+
   return (
     <View
-      style={[
-        a.flex_1,
-        a.flex_row,
-        {marginLeft: BSKY_RAIL_WIDTH},
-        t.atoms.bg,
-      ]}>
+      style={[a.flex_1, a.flex_row, {marginLeft: BSKY_RAIL_WIDTH}, t.atoms.bg]}>
       <View style={[a.h_full, {width: SPACE_RAIL_WIDTH + sidebarWidth}]}>
         <View style={[a.flex_1, a.flex_row]}>
           <SpaceRail directMessagesActive={isDirectMessages} />
           {isDirectMessages ? (
             <DirectMessagesSidebar selectedConversation={conversation} />
           ) : hideSpaceSidebar ? null : (
-            <SpaceSidebar
-              space={space}
-              channel={channel}
-              activeThread={activeThread}
-            />
+            <SpaceSidebar space={space} channel={channel} />
           )}
         </View>
         {sidebarWidth === 0 ? null : (
-          <View style={[a.p_sm, a.border_r, t.atoms.border_contrast_low]}>
+          <View
+            style={[a.p_sm, a.gap_sm, a.border_r, t.atoms.border_contrast_low]}>
+            <NotificationPrompt />
             <UserPanel />
           </View>
         )}
       </View>
-      <View style={[a.flex_1, t.atoms.bg]}>
-        {isFloatingWindow ? (
-          <ColibriFloatingWindow
-            title={
-              route.name === 'ColibriAdmin'
-                ? l`Manage Space`
-                : l`Colibri settings`
-            }
-            onClose={() => {
-              if (navigation.canGoBack()) {
-                navigation.goBack()
-              } else if (route.name === 'ColibriAdmin' && params?.space) {
-                navigation.navigate('ColibriSpace', {space: params.space})
-              } else {
-                navigation.navigate('ColibriHome', undefined)
-              }
-            }}>
-            {children}
-          </ColibriFloatingWindow>
-        ) : (
-          children
-        )}
-      </View>
+      <View style={[a.flex_1, t.atoms.bg]}>{content}</View>
     </View>
   )
 }
@@ -275,7 +285,12 @@ function SpaceRail({
     <ScrollView
       style={[
         a.h_full,
-        {width: SPACE_RAIL_WIDTH, flexGrow: 0, flexShrink: 0, borderRightWidth: 1},
+        {
+          width: SPACE_RAIL_WIDTH,
+          flexGrow: 0,
+          flexShrink: 0,
+          borderRightWidth: 1,
+        },
         t.atoms.border_contrast_low,
       ]}
       contentContainerStyle={[a.align_center, a.gap_sm, a.py_md]}>
@@ -297,12 +312,7 @@ function SpaceRail({
         <InboxIcon width={20} style={t.atoms.text} />
       </Pressable>
       <View
-        style={[
-          a.w_full,
-          {height: 1},
-          t.atoms.border_contrast_low,
-          a.my_xs,
-        ]}
+        style={[a.w_full, {height: 1}, t.atoms.border_contrast_low, a.my_xs]}
       />
       {communities.isLoading ? <Loader size="sm" /> : null}
       {communities.data?.map(community => (
@@ -326,7 +336,10 @@ function SpaceRail({
           {width: 40, height: 40, backgroundColor: t.palette.primary_500},
           {transform: [{scale: pressed ? 0.94 : hovered ? 1.08 : 1}]},
         ]}>
-        <PlusIcon width={22} style={{color: t.palette.white}} />
+        <PlusIcon
+          width={22}
+          style={{color: accentForeground(t, t.palette.primary_500)}}
+        />
       </Pressable>
       <Pressable
         accessibilityRole="button"
@@ -361,8 +374,10 @@ function SpaceRailIcon({
   const layout = useColibriSpaceLayoutQuery(community.did)
   const unread = layout.data?.unread.filter(isChannelUnread) ?? []
   const mentions =
-    layout.data?.unread.reduce((sum, status) => sum + status.unreadMentions, 0) ??
-    0
+    layout.data?.unread.reduce(
+      (sum, status) => sum + status.unreadMentions,
+      0,
+    ) ?? 0
 
   return (
     <Pressable
@@ -418,7 +433,13 @@ function SpaceRailIcon({
           style={[
             a.absolute,
             a.rounded_full,
-            {bottom: -2, right: -2, width: 12, height: 12, backgroundColor: t.palette.primary_500},
+            {
+              bottom: -2,
+              right: -2,
+              width: 12,
+              height: 12,
+              backgroundColor: t.palette.primary_500,
+            },
           ]}
         />
       ) : null}
@@ -429,20 +450,14 @@ function SpaceRailIcon({
 function SpaceSidebar({
   space,
   channel,
-  activeThread,
 }: {
   space: string | undefined
   channel: string | undefined
-  activeThread?: string
 }) {
   const {t: l} = useLingui()
   const t = useTheme()
   const navigation = useNavigation<NavigationProp>()
   const layout = useColibriSpaceLayoutQuery(space)
-  const selectedChannel = layout.data?.channels.find(
-    entry => spaceSkey(entry.space) === channel,
-  )
-  const threads = useColibriThreadsQuery(selectedChannel?.space)
   const voiceStates = useColibriLocal(state => state.voiceStates)
 
   if (!space) {
@@ -461,13 +476,15 @@ function SpaceSidebar({
         <Text>
           <Trans>Pick a Space or create one to get started.</Trans>
         </Text>
-        <Pressable accessibilityRole="button"
-          onPress={() => navigation.navigate('ColibriCreateSpace', undefined)}
-          style={[a.p_md, a.rounded_md, {backgroundColor: t.palette.primary_500}]}>
-          <Text style={[a.font_semi_bold, {color: t.palette.white}]}>
+        <Button
+          label={l`Create a Space`}
+          size="small"
+          color="primary"
+          onPress={() => navigation.navigate('ColibriCreateSpace', undefined)}>
+          <ButtonText>
             <Trans>Create a Space</Trans>
-          </Text>
-        </Pressable>
+          </ButtonText>
+        </Button>
       </View>
     )
   }
@@ -527,7 +544,8 @@ function SpaceSidebar({
     const active = channel === key
     return (
       <View key={entry.space} style={[a.mb_2xs]}>
-        <Pressable accessibilityRole="button"
+        <Pressable
+          accessibilityRole="button"
           onPress={() =>
             navigation.navigate('ColibriChannel', {space, channel: key})
           }
@@ -559,7 +577,8 @@ function SpaceSidebar({
             {entry.name}
           </Text>
           {status?.unreadMentions ? (
-            <Text style={[a.text_xs, a.font_bold, {color: t.palette.primary_500}]}>
+            <Text
+              style={[a.text_xs, a.font_bold, {color: t.palette.primary_500}]}>
               {status.unreadMentions}
             </Text>
           ) : status && isChannelUnread(status) ? (
@@ -683,7 +702,10 @@ function SpaceSidebar({
             ]}>
             <GroupIcon width={13} style={t.atoms.text_contrast_medium} />
             <Text style={[a.text_xs, a.font_semi_bold]}>
-              {l`${members.length} members`}
+              {plural(community.memberCount ?? members.length, {
+                one: '# member',
+                other: '# members',
+              })}
             </Text>
           </View>
           <View
@@ -724,76 +746,6 @@ function SpaceSidebar({
           </View>
         ))}
       </View>
-
-      {selectedChannel && threads.data?.length ? (
-        <View style={[a.mt_md, a.px_sm, a.gap_xs]}>
-          <Text
-            style={[
-              a.px_sm,
-              a.py_xs,
-              a.text_xs,
-              a.font_semi_bold,
-              t.atoms.text_contrast_medium,
-            ]}>
-            <Trans>Threads</Trans>
-          </Text>
-          {threads.data.map(thread => (
-            <ThreadRow
-              key={thread.space}
-              thread={thread}
-              space={space}
-              channel={channel!}
-              active={activeThread === spaceSkey(thread.space)}
-            />
-          ))}
-        </View>
-      ) : null}
-
     </ScrollView>
-  )
-}
-
-function ThreadRow({
-  thread,
-  space,
-  channel,
-  active = false,
-}: {
-  thread: ThreadView
-  space: string
-  channel: string
-  active?: boolean
-}) {
-  const t = useTheme()
-  const navigation = useNavigation<NavigationProp>()
-  const threadKey = spaceSkey(thread.space)
-  if (!threadKey) return null
-  return (
-    <Pressable accessibilityRole="button"
-      onPress={() =>
-        navigation.navigate('ColibriThread', {
-          space,
-          channel,
-          thread: threadKey,
-        })
-      }
-      style={({hovered, pressed}) => [
-        a.px_sm,
-        a.py_xs,
-        a.rounded_sm,
-        a.transition_color,
-        active
-          ? t.atoms.bg_contrast_50
-          : hovered || pressed
-            ? t.atoms.bg_contrast_25
-            : null,
-      ]}>
-      <Text
-        numberOfLines={1}
-        title={thread.name || 'Thread'}
-        style={[a.text_sm, active && a.font_semi_bold]}>
-        {thread.name || 'Thread'}
-      </Text>
-    </Pressable>
   )
 }

@@ -47,9 +47,7 @@ export type CommonNavigatorParams = {
    * The paste editor. `language` preselects the syntax; `private` says which
    * tab it was opened from, which decides where the paste is stored.
    */
-  DriveEditor:
-    | {language?: string; private?: boolean | '1'}
-    | undefined
+  DriveEditor: {language?: string; private?: boolean | '1'} | undefined
   /**
    * One Drive item; `name` is its author's handle or DID. `private` says which
    * of the author's repos holds it: the space's, or the public one.
@@ -120,10 +118,10 @@ export type CommonNavigatorParams = {
   }
   PostEditHistory: {name: string; rkey: string}
   CustomFeed: {
-  name: string
-  rkey: string
-  feedCacheKey?: 'discover' | 'explore' | undefined
-}
+    name: string
+    rkey: string
+    feedCacheKey?: 'discover' | 'explore' | undefined
+  }
   CustomFeedLikedBy: {name: string; rkey: string}
   ProfileLabelerLikedBy: {name: string}
   Debug: {story?: string} | undefined
@@ -204,7 +202,6 @@ export type CommonNavigatorParams = {
   ColibriInbox: undefined
   ColibriCreateSpace: undefined
   ColibriLegacySpace: undefined
-  ColibriPack: {did: string; rkey: string}
   ColibriSettings: {page?: string}
   ColibriAdmin: {space: string; page: string; id?: string}
   MessagesConversation: {

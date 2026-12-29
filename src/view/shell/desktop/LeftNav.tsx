@@ -580,7 +580,6 @@ const COLIBRI_ROUTES = [
   'ColibriInvite',
   'ColibriCreateSpace',
   'ColibriLegacySpace',
-  'ColibriPack',
   'ColibriSettings',
   'ColibriAdmin',
 ]
@@ -854,7 +853,7 @@ function ComposeBtn({minimal}: {minimal: boolean}) {
       restoreComposer()
       return
     }
-    
+
     openComposer({
       mention: await getProfileHandle(),
       ...getComposeStart(),

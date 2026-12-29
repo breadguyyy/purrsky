@@ -1891,11 +1891,6 @@
       "count": 1
     }
   },
-  "src/lib/api/resolve.ts": {
-    "simple-import-sort/imports": {
-      "count": 1
-    }
-  },
   "src/lib/api/upload-blob.ts": {
     "no-unused-vars": {
       "count": 1
@@ -2508,11 +2503,6 @@
       "count": 8
     },
     "typescript/no-unsafe-member-access": {
-      "count": 1
-    }
-  },
-  "src/view/com/composer/Composer.tsx": {
-    "simple-import-sort/imports": {
       "count": 1
     }
   },

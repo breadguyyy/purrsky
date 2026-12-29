@@ -93,7 +93,9 @@ export function useColibriPreferencesActions() {
           await runtime.preferences.putMutes(
             current.mutes.filter(
               mute =>
-                !(mute.subject.kind === 'actor' && mute.subject.did === subject),
+                !(
+                  mute.subject.kind === 'actor' && mute.subject.did === subject
+                ),
             ),
           ),
         )

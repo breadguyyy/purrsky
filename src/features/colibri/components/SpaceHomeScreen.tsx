@@ -7,6 +7,7 @@ import {type NavigationProp} from '#/lib/routes/types'
 import {atoms as a, useTheme} from '#/alf'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
+import {accentForeground} from '#/features/themes/accentForeground'
 import {useColibriCommunitiesQuery} from '../state/queries'
 import {useColibriUnreadCount} from '../state/unread'
 import {HoverPressable as Pressable} from './HoverPressable'
@@ -30,14 +31,25 @@ export function SpaceHomeScreen() {
           <Trans>Spaces</Trans>
         </Text>
         <View style={[a.flex_row, a.gap_sm]}>
-          <Pressable accessibilityRole="button"
+          <Pressable
+            accessibilityRole="button"
             onPress={() => navigation.navigate('ColibriCreateSpace', undefined)}
-            style={[a.px_md, a.py_sm, a.rounded_md, {backgroundColor: t.palette.primary_500}]}>
-            <Text style={[a.font_semi_bold, {color: t.palette.white}]}>
+            style={[
+              a.px_md,
+              a.py_sm,
+              a.rounded_md,
+              {backgroundColor: t.palette.primary_500},
+            ]}>
+            <Text
+              style={[
+                a.font_semi_bold,
+                {color: accentForeground(t, t.palette.primary_500)},
+              ]}>
               <Trans>Create</Trans>
             </Text>
           </Pressable>
-          <Pressable accessibilityRole="button"
+          <Pressable
+            accessibilityRole="button"
             onPress={() => navigation.navigate('ColibriInvite', {code: ''})}
             style={[a.px_md, a.py_sm, a.rounded_md, t.atoms.bg_contrast_25]}>
             <Text style={[a.font_semi_bold]}>
@@ -47,7 +59,8 @@ export function SpaceHomeScreen() {
         </View>
       </View>
 
-      <Pressable accessibilityRole="button"
+      <Pressable
+        accessibilityRole="button"
         onPress={() => navigation.navigate('ColibriInbox', undefined)}
         style={[
           a.flex_row,
@@ -61,7 +74,8 @@ export function SpaceHomeScreen() {
           <Trans>Inbox</Trans>
         </Text>
         {unread > 0 ? (
-          <Text style={[a.text_sm, a.font_bold, {color: t.palette.primary_500}]}>
+          <Text
+            style={[a.text_sm, a.font_bold, {color: t.palette.primary_500}]}>
             {unread}
           </Text>
         ) : null}
@@ -84,7 +98,8 @@ export function SpaceHomeScreen() {
         </View>
       ) : communities.data?.length ? (
         communities.data.map(community => (
-          <Pressable accessibilityRole="button"
+          <Pressable
+            accessibilityRole="button"
             key={community.did}
             onPress={() =>
               navigation.navigate('ColibriSpace', {space: community.did})
@@ -96,7 +111,9 @@ export function SpaceHomeScreen() {
               a.p_md,
               a.rounded_md,
               a.transition_all,
-              hovered || pressed ? t.atoms.bg_contrast_50 : t.atoms.bg_contrast_25,
+              hovered || pressed
+                ? t.atoms.bg_contrast_50
+                : t.atoms.bg_contrast_25,
               {transform: [{scale: pressed ? 0.99 : hovered ? 1.01 : 1}]},
             ]}>
             <View
@@ -146,7 +163,8 @@ export function SpaceHomeScreen() {
         </View>
       )}
 
-      <Pressable accessibilityRole="button"
+      <Pressable
+        accessibilityRole="button"
         onPress={() => navigation.navigate('ColibriLegacySpace', undefined)}
         style={[a.mt_md, a.p_sm, a.align_center]}>
         <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>

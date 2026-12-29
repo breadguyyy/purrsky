@@ -17,6 +17,7 @@ import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import * as Dialog from '#/components/Dialog'
 import {ArrowShareRight_Stroke2_Corner2_Rounded as ShareIcon} from '#/components/icons/Arrow'
+import {Check_Stroke2_Corner0_Rounded as CheckIcon} from '#/components/icons/Check'
 import {DotGrid3x1_Stroke2_Corner0_Rounded as EllipsisIcon} from '#/components/icons/DotGrid'
 import {EmojiHeartEyes_Stroke2_Corner0_Rounded as BluemojiIcon} from '#/components/icons/Emoji'
 import {Pencil_Stroke2_Corner0_Rounded as PencilIcon} from '#/components/icons/Pencil'
@@ -49,6 +50,7 @@ import {
   type BluemojiItem,
   getBluemojiModeration,
 } from '#/features/bluemoji/util'
+import {usePackFollow} from '#/features/colibri/state/packFollow'
 
 type Props = NativeStackScreenProps<CommonNavigatorParams, 'EmojiPack'>
 
@@ -74,6 +76,7 @@ export function EmojiPackScreen({route, navigation}: Props) {
   const [editing, setEditing] = useState(false)
   const [details, setDetails] = useState<BluemojiItem | null>(null)
   const copy = useCopyPackToCollectionMutation()
+  const follow = usePackFollow(pack?.uri)
   const [progress, setProgress] = useState(0)
 
   const items = contents.data?.items ?? []
@@ -263,26 +266,50 @@ export function EmojiPackScreen({route, navigation}: Props) {
                   </Button>
                 </>
               ) : (
-                <Button
-                  color="primary"
-                  size="small"
-                  disabled={!copyable || copy.isPending}
-                  label={l`Add these emoji to my collection`}
-                  onPress={() => {
-                    setProgress(0)
-                    copy.mutate({
-                      items,
-                      onProgress: setProgress,
-                    })
-                  }}>
-                  <ButtonText>
-                    {copy.isPending
-                      ? l`Adding ${progress}/${items.length}…`
-                      : copyable
-                        ? l`Add all to my emoji`
-                        : l`No emoji in this pack can be copied`}
-                  </ButtonText>
-                </Button>
+                <>
+                  {follow.canFollow ? (
+                    <Button
+                      color={follow.isFollowing ? 'secondary' : 'primary'}
+                      size="small"
+                      disabled={follow.isPending}
+                      label={
+                        follow.isFollowing
+                          ? l`Unfollow this pack`
+                          : l`Follow this pack to use its emoji`
+                      }
+                      onPress={follow.toggle}>
+                      <ButtonIcon
+                        icon={follow.isFollowing ? CheckIcon : PlusIcon}
+                      />
+                      <ButtonText>
+                        {follow.isFollowing ? l`Following` : l`Follow`}
+                      </ButtonText>
+                    </Button>
+                  ) : null}
+                  {/* Following does the same job when copying isn't allowed. */}
+                  {copyable || !follow.canFollow ? (
+                    <Button
+                      color={follow.canFollow ? 'secondary' : 'primary'}
+                      size="small"
+                      disabled={!copyable || copy.isPending}
+                      label={l`Add these emoji to my collection`}
+                      onPress={() => {
+                        setProgress(0)
+                        copy.mutate({
+                          items,
+                          onProgress: setProgress,
+                        })
+                      }}>
+                      <ButtonText>
+                        {copy.isPending
+                          ? l`Adding ${progress}/${items.length}…`
+                          : copyable
+                            ? l`Add all to my emoji`
+                            : l`No emoji in this pack can be copied`}
+                      </ButtonText>
+                    </Button>
+                  ) : null}
+                </>
               )}
               {hasSession ? (
                 <Button

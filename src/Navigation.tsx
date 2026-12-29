@@ -150,7 +150,10 @@ import {setNavigationMetadata} from '#/analytics/metadata'
 import {IS_ANDROID, IS_LIQUID_GLASS, IS_NATIVE, IS_WEB} from '#/env'
 import {useLogAppQrOpen} from '#/features/appQrCard/useLogAppQrOpen'
 import {ColibriCallHost} from '#/features/colibri/components/ColibriCallHost'
-import {renderColibriLayout} from '#/features/colibri/components/ColibriLayout'
+import {
+  colibriWindowOptions,
+  renderColibriLayout,
+} from '#/features/colibri/components/ColibriLayout'
 import {openColibriNotification} from '#/features/colibri/navigation'
 import {isColibriPushPayload} from '#/features/colibri/notificationPath'
 import {ColibriAlertsHost} from '#/features/colibri/notifications/useAlerts'
@@ -164,7 +167,6 @@ import {ColibriHomeScreen} from '#/features/colibri/screens/ColibriHomeScreen'
 import {ColibriInboxScreen} from '#/features/colibri/screens/ColibriInboxScreen'
 import {ColibriInviteScreen} from '#/features/colibri/screens/ColibriInviteScreen'
 import {ColibriLegacySpaceScreen} from '#/features/colibri/screens/ColibriLegacySpaceScreen'
-import {ColibriPackScreen} from '#/features/colibri/screens/ColibriPackScreen'
 import {ColibriSettingsScreen} from '#/features/colibri/screens/ColibriSettingsScreen'
 import {ColibriSpaceScreen} from '#/features/colibri/screens/ColibriSpaceScreen'
 import {ColibriThreadScreen} from '#/features/colibri/screens/ColibriThreadScreen'
@@ -1188,19 +1190,22 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
           options={{title: title(msg`Migrate community`), requireAuth: true}}
         />
         <Stack.Screen
-          name="ColibriPack"
-          getComponent={() => ColibriPackScreen}
-          options={{title: title(msg`Emoji pack`), requireAuth: true}}
-        />
-        <Stack.Screen
           name="ColibriSettings"
           getComponent={() => ColibriSettingsScreen}
-          options={{title: title(msg`Colibri settings`), requireAuth: true}}
+          options={{
+            title: title(msg`Colibri settings`),
+            requireAuth: true,
+            ...colibriWindowOptions,
+          }}
         />
         <Stack.Screen
           name="ColibriAdmin"
           getComponent={() => ColibriAdminScreen}
-          options={{title: title(msg`Manage Space`), requireAuth: true}}
+          options={{
+            title: title(msg`Manage Space`),
+            requireAuth: true,
+            ...colibriWindowOptions,
+          }}
         />
       </Stack.Group>
       <Stack.Group screenLayout={renderMessagesSplitViewLayout}>
@@ -1674,11 +1679,11 @@ function RoutesContainer({
   useLogAppQrOpen(linkingUrl)
 
   /**
- * Handle navigation to the messages tab, or prepares for account switch.
- *
- * Non-reactive because we need the latest data from some hooks
- * after an async call - sfn
- */
+   * Handle navigation to the messages tab, or prepares for account switch.
+   *
+   * Non-reactive because we need the latest data from some hooks
+   * after an async call - sfn
+   */
   const handleChatNotification = useNonReactiveCallback(
     (payload: ChatNotificationPayload) => {
       notyLogger.debug(`handleChatNotification`, {payload})

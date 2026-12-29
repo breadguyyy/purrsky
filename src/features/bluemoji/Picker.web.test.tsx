@@ -127,6 +127,27 @@ jest.mock('#/features/bluemoji/packs/queries', () => ({
   }),
 }))
 
+jest.mock('#/features/bluemoji/packs/followed', () => ({
+  useFollowedEmoji: ({enabled}: {enabled: boolean}) =>
+    enabled
+      ? [
+          {
+            uri: 'at://did:plc:friend/blue.moji.packs.pack/birds',
+            packName: 'birds',
+            data: {
+              items: [
+                {
+                  uri: 'at://did:plc:friend/blue.moji.collection.item/c',
+                  record: {name: ':c:', formats: {lottie: {ref: 'bafyc'}}},
+                },
+              ],
+              adultOnly: false,
+            },
+          },
+        ]
+      : [],
+}))
+
 jest.mock('#/components/Dialog', () => {
   const react: typeof import('react') = jest.requireActual('react')
   const {View} =
@@ -236,6 +257,8 @@ it('groups own emoji by pack and keeps search taps off the post link', () => {
   const text = screen.container.textContent ?? ''
   expect(text.indexOf('cats')).toBeGreaterThanOrEqual(0)
   expect(text.indexOf('cats')).toBeLessThan(text.indexOf('dogs'))
+  // Followed packs come after your own.
+  expect(text.indexOf('dogs')).toBeLessThan(text.indexOf('birds'))
 
   const tabs = screen.container.querySelector('[data-testid="emojiTabs"]')
   const search = screen.container.querySelector(

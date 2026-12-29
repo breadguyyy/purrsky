@@ -142,12 +142,8 @@ const appRouter = new Router<AllNavigatableRoutes>({
   ColibriCreateSpace: '/chat/new',
   ColibriLegacySpace: '/chat/legacy',
   ColibriInvite: ['/chat/invite/:did/:code', '/chat/invite/:code'],
-  ColibriPack: '/chat/pack/:did/:rkey',
   ColibriSettings: '/chat/settings/:page?',
-  ColibriAdmin: [
-    '/chat/:space/manage/:page',
-    '/chat/:space/manage/:page/:id',
-  ],
+  ColibriAdmin: ['/chat/:space/manage/:page', '/chat/:space/manage/:page/:id'],
   ColibriSpace: '/chat/:space',
   ColibriThread: '/chat/:space/:channel/thread/:thread',
   ColibriChannel: '/chat/:space/:channel',

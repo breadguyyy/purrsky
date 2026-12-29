@@ -8,11 +8,7 @@ import {type NativeStackScreenProps} from '@react-navigation/native-stack'
 
 import {type CommonNavigatorParams} from '#/lib/routes/types'
 import {useMaybeProfileShadow} from '#/state/cache/profile-shadow'
-import {
-  ConvoProvider,
-  isConvoActive,
-  useConvo,
-} from '#/state/messages/convo'
+import {ConvoProvider, isConvoActive, useConvo} from '#/state/messages/convo'
 import {ConvoStatus} from '#/state/messages/convo/types'
 import {useCurrentConvoId} from '#/state/messages/current-convo-id'
 import {useModerationOpts} from '#/state/preferences/moderation-opts'
@@ -33,6 +29,7 @@ import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
 import {IS_WEB} from '#/env'
 import {DecoratedName} from '#/features/avatarDecorations'
+import {accentForeground} from '#/features/themes/accentForeground'
 import {DirectMessagesSidebar} from '../components/DirectMessagesSidebar'
 import {HoverPressable as Pressable} from '../components/HoverPressable'
 
@@ -60,10 +57,7 @@ export function ColibriDirectMessagesView({
     }
     return (
       <View style={[a.flex_1, t.atoms.bg]}>
-        <ColibriDmConversationPane
-          conversationId={conversation}
-          showBack
-        />
+        <ColibriDmConversationPane conversationId={conversation} showBack />
       </View>
     )
   }
@@ -83,22 +77,11 @@ function DmEmptyState() {
   const t = useTheme()
   return (
     <View
-      style={[
-        a.flex_1,
-        a.align_center,
-        a.justify_center,
-        a.p_2xl,
-        t.atoms.bg,
-      ]}>
+      style={[a.flex_1, a.align_center, a.justify_center, a.p_2xl, t.atoms.bg]}>
       <Text style={[a.text_lg, a.font_semi_bold]}>
         <Trans>Your messages</Trans>
       </Text>
-      <Text
-        style={[
-          a.mt_sm,
-          a.text_center,
-          t.atoms.text_contrast_medium,
-        ]}>
+      <Text style={[a.mt_sm, a.text_center, t.atoms.text_contrast_medium]}>
         <Trans>Pick a conversation from the sidebar or start a new one.</Trans>
       </Text>
     </View>
@@ -163,13 +146,7 @@ function ColibriDmConversationInner({
   if (convoState.status === ConvoStatus.Error) {
     return (
       <View
-        style={[
-          a.flex_1,
-          a.align_center,
-          a.justify_center,
-          a.p_2xl,
-          a.gap_md,
-        ]}>
+        style={[a.flex_1, a.align_center, a.justify_center, a.p_2xl, a.gap_md]}>
         <Text style={[a.font_semi_bold]}>
           <Trans>Something went wrong</Trans>
         </Text>
@@ -185,7 +162,11 @@ function ColibriDmConversationInner({
             a.rounded_md,
             {backgroundColor: t.palette.primary_500},
           ]}>
-          <Text style={[a.font_semi_bold, {color: t.palette.white}]}>
+          <Text
+            style={[
+              a.font_semi_bold,
+              {color: accentForeground(t, t.palette.primary_500)},
+            ]}>
             <Trans>Try again</Trans>
           </Text>
         </Pressable>

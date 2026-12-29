@@ -1,6 +1,7 @@
 import {Text} from 'react-native'
 import {setupI18n} from '@lingui/core'
 import {I18nProvider} from '@lingui/react'
+import {QueryClient, QueryClientProvider} from '@tanstack/react-query'
 import {fireEvent, render, screen, waitFor} from '@testing-library/react-native'
 
 const mockLogin = jest.fn()
@@ -8,6 +9,7 @@ const mockRestore = jest.fn()
 const mockReauthenticate = jest.fn()
 const did = 'did:plc:alice'
 let mockIsOauthSession = true
+let mockOAuthSession: {getTokenInfo: () => Promise<{scope: string}>}
 
 jest.mock('@colibri-social/lib', () => ({
   getMissingScopeSets: (scope: string) =>
@@ -15,6 +17,7 @@ jest.mock('@colibri-social/lib', () => ({
 }))
 
 jest.mock('#/state/session', () => ({
+  useOAuthSession: () => mockOAuthSession,
   useSession: () => ({
     currentAccount: {did: 'did:plc:alice', isOauthSession: mockIsOauthSession},
   }),
@@ -38,7 +41,25 @@ jest.mock('#/env', () => ({
     return mockIsWeb
   },
 }))
-jest.mock('#/alf', () => ({atoms: {}, web: (style: unknown) => style}))
+jest.mock('#/alf', () => ({
+  atoms: {},
+  web: (style: unknown) => style,
+  useTheme: () => ({atoms: {}}),
+}))
+jest.mock('#/state/events', () => ({listenNetworkConfirmed: () => () => {}}))
+jest.mock('#/features/colibri/state/feedCache', () => ({
+  feedCacheFor: () => ({preload: jest.fn(), dispose: jest.fn()}),
+}))
+jest.mock('#/features/colibri/state/liveSync', () => ({
+  mountLiveSync: () => () => {},
+}))
+jest.mock('#/features/colibri/runtime/createColibriRuntime', () => ({
+  createColibriRuntime: ({account}: {account: {did: string}}) => ({
+    did: account.did,
+    client: {live: {on: () => () => {}, status: () => 'open'}},
+    close: jest.fn(),
+  }),
+}))
 jest.mock('#/components/Dialog', () => ({
   Handle: () => null,
   Close: () => null,
@@ -64,6 +85,11 @@ jest.mock('#/components/Button', () => ({
 }))
 
 import {OAuthPermissionGate} from '#/components/dialogs/OAuthPermissionGate'
+import {
+  ColibriAuthGate,
+  ColibriRuntimeHost,
+  useColibriRuntime,
+} from '#/features/colibri/runtime/provider'
 import {type OAuthPermission} from '../oauth-config'
 
 function showGate(standalone = false, permission: OAuthPermission = 'handle') {
@@ -164,6 +190,49 @@ it('prompts app-password accounts directly for Colibri without a loader', async 
       directOAuth: true,
     },
   )
+})
+
+it('opens Spaces after granting Colibri on the same OAuth account without remounting', async () => {
+  const i18n = setupI18n({locale: 'en', messages: {en: {}}})
+  const client = new QueryClient()
+  mockOAuthSession = {
+    getTokenInfo: async () => ({scope: 'atproto transition:generic'}),
+  }
+  mockRestore.mockResolvedValue(mockOAuthSession)
+  mockReauthenticate.mockResolvedValue({did, isOauthSession: true})
+
+  function Spaces() {
+    const {runtime} = useColibriRuntime()
+    return <Text>{runtime ? `Spaces for ${runtime.did}` : 'No Spaces yet'}</Text>
+  }
+
+  function chat() {
+    return (
+      <I18nProvider i18n={i18n}>
+        <QueryClientProvider client={client}>
+          <ColibriRuntimeHost>
+            <ColibriAuthGate>
+              <Spaces />
+            </ColibriAuthGate>
+          </ColibriRuntimeHost>
+        </QueryClientProvider>
+      </I18nProvider>
+    )
+  }
+
+  const {rerender} = render(chat())
+  const authorize = await screen.findByText('Continue to authorization')
+  const granted = {
+    getTokenInfo: async () => ({scope: 'atproto permissionCommunity blob:*/*'}),
+  }
+  mockRestore.mockResolvedValue(granted)
+  fireEvent.press(authorize)
+  await waitFor(() => expect(mockLogin).toHaveBeenCalled())
+  expect(screen.queryByText('No Spaces yet')).toBeNull()
+
+  mockOAuthSession = granted
+  rerender(chat())
+  await screen.findByText(`Spaces for ${did}`)
 })
 
 it('requests explicit handle access for a saved transition grant', async () => {

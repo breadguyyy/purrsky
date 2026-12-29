@@ -55,13 +55,6 @@ import {BottomSheetPortalProvider} from '@bsky.app/bottom-sheet'
 import {type RichText} from '@bsky/sdk/richtext'
 import {plural} from '@lingui/core/macro'
 import {Trans, useLingui} from '@lingui/react/macro'
-import {parseTags} from '#/features/decoration/model'
-import {
-  DecorateButton,
-  DraftCanvas,
-  Tools,
-  Workbench,
-} from '#/features/decoration/ui'
 import {useNavigation} from '@react-navigation/native'
 import {useQueries, useQuery, useQueryClient} from '@tanstack/react-query'
 
@@ -228,8 +221,16 @@ import {
   IS_WEB_TOUCH_DEVICE,
 } from '#/env'
 import {useAvatarDecoration, useAvatarShape} from '#/features/avatarDecorations'
+import {useFollowedEmoji} from '#/features/bluemoji/packs/followed'
 import {BluemojiPickerButton, EmojiGrid} from '#/features/bluemoji/Picker'
 import {getBluemojiInsertionName} from '#/features/bluemoji/util'
+import {parseTags} from '#/features/decoration/model'
+import {
+  DecorateButton,
+  DraftCanvas,
+  Tools,
+  Workbench,
+} from '#/features/decoration/ui'
 import {type Gif} from '#/features/gifPicker/types'
 import {PollButton as BskyPollButton} from '#/features/polls/PollButton'
 import {PollEditor as BskyPollEditor} from '#/features/polls/PollEditor'
@@ -406,6 +407,8 @@ export const ComposePost = ({
   const sessionApi = useSessionApi()
   const queryClient = useQueryClient()
   const currentDid = currentAccount!.did
+  // Loaded up front, so that typing an alias finds emoji from followed packs.
+  useFollowedEmoji()
   const [activeAccountDid, setActiveAccountDid] = useState<string>(
     initialActiveAccountDid ?? currentDid,
   )

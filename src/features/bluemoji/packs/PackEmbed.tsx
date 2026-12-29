@@ -5,15 +5,22 @@ import {useLingui} from '@lingui/react/macro'
 import {SHARP_CORNERS} from '#/lib/shapes'
 import {sanitizeHandle} from '#/lib/strings/handles'
 import {useEnableSquareButtons} from '#/state/preferences/enable-square-buttons'
+import {useModerationOpts} from '#/state/preferences/moderation-opts'
 import {useProfileQuery} from '#/state/queries/profile'
 import {useResolveDidQuery} from '#/state/queries/resolve-uri'
 import {atoms as a, useTheme} from '#/alf'
 import {EmojiHeartEyes_Stroke2_Corner0_Rounded as BluemojiIcon} from '#/components/icons/Emoji'
 import {Link} from '#/components/Link'
 import {Text} from '#/components/Typography'
+import {BluemojiImage} from '#/features/bluemoji/BluemojiImage'
+import {
+  getBluemojiModeration,
+  isBluemojiRenderable,
+} from '#/features/bluemoji/util'
 import {type app} from '#/lexicons'
-import {usePackQuery} from './queries'
-import {getPackEmbedRoute, getPackIconUrl, packPath} from './util'
+import {usePackPreviewQuery, usePackQuery} from './queries'
+import {packPath} from './url'
+import {getPackEmbedRoute, getPackIconUrl} from './util'
 
 /**
  * A pack link rendered as a card. The pack record is read from its owner's PDS,
@@ -40,12 +47,23 @@ export function PackEmbed({
     enabled: Boolean(route),
   })
   const creator = useProfileQuery({did: pack?.did})
+  const moderationOpts = useModerationOpts()
+  const {data: preview = []} = usePackPreviewQuery(pack)
+  const shown = pack?.record.adultOnly
+    ? []
+    : preview.filter(
+        item =>
+          isBluemojiRenderable(item) &&
+          getBluemojiModeration(item, moderationOpts) === 'ignore',
+      )
 
   if (!route) return null
 
   const iconUri = pack ? getPackIconUrl(pack) : view.thumb
   const title = pack?.record.name ?? view.title
-  const description = pack?.record.description ?? view.description
+  const description = pack ? pack.record.description : view.description
+  // Without an icon, the first emoji has taken its place.
+  const strip = iconUri ? shown : shown.slice(1)
   const handle = creator.data?.handle
   const author = handle
     ? l`Emoji pack by ${sanitizeHandle(handle, '@')}`
@@ -87,6 +105,8 @@ export function PackEmbed({
                 style={{width: 48, height: 48}}
                 accessibilityIgnoresInvertColors
               />
+            ) : shown.length ? (
+              <BluemojiImage item={shown[0]} size={36} />
             ) : (
               <BluemojiIcon size="lg" fill={t.palette.primary_500} />
             )}
@@ -106,18 +126,23 @@ export function PackEmbed({
           </View>
         </View>
         {description ? (
-          <Text
-            emoji
-            numberOfLines={2}
-            style={[
-              a.px_md,
-              a.pb_md,
-              a.text_sm,
-              a.leading_snug,
-              t.atoms.text_contrast_medium,
-            ]}>
-            {description}
-          </Text>
+          // Padding on the text itself would show the top of a cut-off line.
+          <View style={[a.px_md, a.pb_md]}>
+            <Text
+              emoji
+              numberOfLines={2}
+              style={[a.text_sm, a.leading_snug, t.atoms.text_contrast_medium]}>
+              {description}
+            </Text>
+          </View>
+        ) : null}
+        {strip.length ? (
+          <View
+            style={[a.flex_row, a.gap_sm, a.px_md, a.pb_md, a.overflow_hidden]}>
+            {strip.map(item => (
+              <BluemojiImage key={item.uri} item={item} size={28} />
+            ))}
+          </View>
         ) : null}
       </Link>
     </View>

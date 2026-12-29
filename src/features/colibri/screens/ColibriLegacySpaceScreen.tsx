@@ -11,6 +11,7 @@ import {atoms as a, useTheme} from '#/alf'
 import {Admonition} from '#/components/Admonition'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
+import {accentForeground} from '#/features/themes/accentForeground'
 import {HoverPressable as Pressable} from '../components/HoverPressable'
 import {ColibriAuthGate, useColibriRuntime} from '../runtime/provider'
 import {asColibriDid} from '../state/ids'
@@ -48,8 +49,7 @@ function LegacySpaces() {
     return colibriEventBus.subscribe(event => {
       if (event.type !== 'communityProgress') return
       setProgress(
-        event.message ??
-          `${event.step} (${event.completed}/${event.total})`,
+        event.message ?? `${event.step} (${event.completed}/${event.total})`,
       )
     })
   }, [])
@@ -76,7 +76,11 @@ function LegacySpaces() {
   return (
     <ScrollView
       style={[a.flex_1, t.atoms.bg]}
-      contentContainerStyle={[a.p_lg, a.gap_md, {maxWidth: 640, width: '100%', alignSelf: 'center'}]}>
+      contentContainerStyle={[
+        a.p_lg,
+        a.gap_md,
+        {maxWidth: 640, width: '100%', alignSelf: 'center'},
+      ]}>
       <Text style={[a.text_2xl, a.font_bold]}>
         <Trans>Migrate a community</Trans>
       </Text>
@@ -118,7 +122,8 @@ function LegacySpaces() {
               {l`${community.memberCount ?? 0} members · ${community.channelCount ?? 0} channels`}
             </Text>
             {community.viewerIsAdmin ? (
-              <Pressable accessibilityRole="button"
+              <Pressable
+                accessibilityRole="button"
                 disabled={!!migrating}
                 onPress={() => void migrate(community)}
                 style={[
@@ -127,7 +132,11 @@ function LegacySpaces() {
                   a.align_center,
                   {backgroundColor: t.palette.primary_500},
                 ]}>
-                <Text style={[a.font_semi_bold, {color: t.palette.white}]}>
+                <Text
+                  style={[
+                    a.font_semi_bold,
+                    {color: accentForeground(t, t.palette.primary_500)},
+                  ]}>
                   {migrating === community.did ? (
                     <Trans>Migrating…</Trans>
                   ) : (

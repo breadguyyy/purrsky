@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from 'react'
-import {Pressable, View} from 'react-native'
+import {View} from 'react-native'
 import EmojiPicker from '@emoji-mart/react'
 import {useLingui} from '@lingui/react/macro'
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
@@ -14,9 +14,9 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu'
 import {chroma} from '#/platform/chroma-formats'
 import {useA11y} from '#/state/a11y'
 import {textInputWebEmitter} from '#/view/com/composer/text-input/textInputWebEmitter'
-import {atoms as a, flattenToCSS, useTheme} from '#/alf'
+import {atoms as a, flattenToCSS, useTheme, web} from '#/alf'
+import * as SegmentedControl from '../forms/SegmentedControl'
 import * as Menu from '../Menu'
-import {Text} from '../Typography'
 import {useWebPreloadEmoji} from './preload'
 import {
   type Emoji,
@@ -44,6 +44,9 @@ const CUSTOM_PANEL_COLUMNS = 10
  * picker fill this width exactly.
  */
 const CUSTOM_PANEL_WIDTH = CUSTOM_PANEL_COLUMNS * 36 + 12 + 16
+
+/** emoji-mart's own height, so the popup stays put when switching tabs. */
+const PANEL_HEIGHT = 435
 
 const EmojiPickerContext = createContext<{
   onEmojiSelect: (emoji: Emoji) => void
@@ -170,30 +173,44 @@ export function Picker({keepOpenWhenShiftHeld = true, customTab}: PickerProps) {
               // emoji-mart paints its own surface from --rgb-background; the
               // tab row and custom panel sit on the same surface.
               hasCustom && t.atoms.bg,
-              hasCustom && {width: CUSTOM_PANEL_WIDTH},
+              hasCustom && [
+                a.border,
+                a.rounded_md,
+                a.overflow_hidden,
+                a.shadow_md,
+                t.atoms.border_contrast_low,
+                {width: CUSTOM_PANEL_WIDTH + 2},
+              ],
             ]),
+            // Plain elements have no border without a style.
+            borderStyle: hasCustom ? 'solid' : undefined,
             ...cssVars,
           }}>
           {hasCustom && customTab ? (
             <View
               style={[
                 a.flex_row,
-                a.gap_xs,
-                a.px_sm,
-                a.pt_sm,
+                a.p_sm,
                 a.border_b,
                 t.atoms.border_contrast_low,
               ]}>
-              <TabButton
-                active={tab === 'unicode'}
-                label={l`Unicode emoji`}
-                onPress={() => setTab('unicode')}
-              />
-              <TabButton
-                active={tab === 'custom'}
-                label={customTab.label}
-                onPress={() => setTab('custom')}
-              />
+              <SegmentedControl.Root
+                type="tabs"
+                size="small"
+                label={l`Kind of emoji`}
+                value={tab}
+                onChange={setTab}>
+                <SegmentedControl.Item value="unicode" label={l`Unicode emoji`}>
+                  <SegmentedControl.ItemText>
+                    {l`Unicode emoji`}
+                  </SegmentedControl.ItemText>
+                </SegmentedControl.Item>
+                <SegmentedControl.Item value="custom" label={customTab.label}>
+                  <SegmentedControl.ItemText>
+                    {customTab.label}
+                  </SegmentedControl.ItemText>
+                </SegmentedControl.Item>
+              </SegmentedControl.Root>
             </View>
           ) : null}
           {!hasCustom || tab === 'unicode' ? (
@@ -214,7 +231,9 @@ export function Picker({keepOpenWhenShiftHeld = true, customTab}: PickerProps) {
             <View
               style={[
                 a.p_sm,
-                {width: '100%', maxHeight: 435, overflow: 'scroll'},
+                a.w_full,
+                web({overflow: 'auto'}),
+                {height: PANEL_HEIGHT},
               ]}>
               {customTab.renderPanel(() => control.close())}
             </View>
@@ -222,51 +241,6 @@ export function Picker({keepOpenWhenShiftHeld = true, customTab}: PickerProps) {
         </div>
       </DropdownMenu.Content>
     </DropdownMenu.Portal>
-  )
-}
-
-function TabButton({
-  active,
-  label,
-  onPress,
-  children,
-}: {
-  active: boolean
-  label: string
-  onPress: () => void
-  children?: React.ReactNode
-}) {
-  const t = useTheme()
-  return (
-    <Pressable
-      role="tab"
-      aria-selected={active}
-      accessibilityLabel={label}
-      accessibilityHint=""
-      onPress={onPress}
-      style={[
-        a.flex_row,
-        a.align_center,
-        a.gap_xs,
-        a.px_sm,
-        a.py_xs,
-        a.rounded_xs,
-        {borderBottomWidth: 2},
-        active
-          ? [t.atoms.bg_contrast_25, {borderBottomColor: t.palette.primary_500}]
-          : [{borderBottomColor: 'transparent'}],
-      ]}>
-      {children ?? (
-        <Text
-          style={[
-            a.text_sm,
-            active ? a.font_semi_bold : a.font_medium,
-            t.atoms.text,
-          ]}>
-          {label}
-        </Text>
-      )}
-    </Pressable>
   )
 }
 

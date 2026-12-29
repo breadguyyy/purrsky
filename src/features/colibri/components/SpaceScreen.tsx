@@ -12,6 +12,7 @@ import {TinyChevronBottom_Stroke2_Corner0_Rounded as ChevronIcon} from '#/compon
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
 import {groupChannels} from '../state/channelOrder'
+import {isChannelUnread} from '../state/channelUnread'
 import {useColibriSpaceLayoutQuery} from '../state/queries'
 import {HoverPressable as Pressable} from './HoverPressable'
 import {SpaceMenu} from './SpaceMenu'
@@ -54,7 +55,8 @@ export function SpaceScreen({space}: {space: string}) {
     if (!key) return null
     const status = layout.data?.unread.find(s => s.channel === entry.space)
     return (
-      <Pressable accessibilityRole="button"
+      <Pressable
+        accessibilityRole="button"
         key={entry.space}
         onPress={() =>
           navigation.navigate('ColibriChannel', {space, channel: key})
@@ -78,10 +80,7 @@ export function SpaceScreen({space}: {space: string}) {
           )}
         </View>
         <View style={[a.flex_1]}>
-          <Text
-            style={[a.font_semi_bold]}
-            numberOfLines={1}
-            title={entry.name}>
+          <Text style={[a.font_semi_bold]} numberOfLines={1} title={entry.name}>
             {entry.name}
           </Text>
           {entry.description ? (
@@ -94,10 +93,11 @@ export function SpaceScreen({space}: {space: string}) {
           ) : null}
         </View>
         {status?.unreadMentions ? (
-          <Text style={[a.text_xs, a.font_bold, {color: t.palette.primary_500}]}>
+          <Text
+            style={[a.text_xs, a.font_bold, {color: t.palette.primary_500}]}>
             {status.unreadMentions}
           </Text>
-        ) : status?.hasUnread ? (
+        ) : status && isChannelUnread(status) ? (
           <View
             style={[
               a.rounded_full,
@@ -141,7 +141,12 @@ export function SpaceScreen({space}: {space: string}) {
         if (!list.length) return null
         return (
           <View key={category.rkey} style={[a.gap_xs]}>
-            <Text style={[a.text_xs, a.font_semi_bold, t.atoms.text_contrast_medium]}>
+            <Text
+              style={[
+                a.text_xs,
+                a.font_semi_bold,
+                t.atoms.text_contrast_medium,
+              ]}>
               {category.name}
             </Text>
             {list.map(renderChannel)}

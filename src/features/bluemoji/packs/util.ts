@@ -6,6 +6,7 @@ import {IS_WEB} from '#/env'
 import {type BluemojiItem} from '#/features/bluemoji/util'
 import {type blue} from '#/lexicons'
 import {PACK_COLLECTION, PACK_ITEM_COLLECTION} from './collections'
+import {packPath, type PackRef, parsePackUrl} from './url'
 export {PACK_COLLECTION, PACK_ITEM_COLLECTION}
 
 /** The lexicon caps a pack name at 64 bytes. */
@@ -66,54 +67,9 @@ export function getPackDescriptionError(description: string) {
   return undefined
 }
 
-export function packPath(name: string, rkey: string) {
-  return `/profile/${name}/emoji-pack/${rkey}`
-}
-
 export function packShareUrl(name: string, rkey: string) {
   const origin = IS_WEB ? window.location.origin : BSKY_APP_HOST
   return new URL(packPath(name, rkey), origin).toString()
-}
-
-export type PackRef = {name: string; rkey: string}
-
-const RKEY_RE = /^[a-zA-Z0-9._:~-]{1,512}$/
-
-/**
- * Pack links we can render: our own `/profile/<name>/emoji-pack/<rkey>` route,
- * and moji.blue's `/packs/<name>/<rkey>` pages for links written elsewhere.
- */
-export function parsePackUrl(url: string): PackRef | undefined {
-  let urlp: URL
-  try {
-    urlp = new URL(url)
-  } catch {
-    return
-  }
-  if (urlp.protocol !== 'https:' && urlp.protocol !== 'http:') return
-  let parts: string[]
-  try {
-    parts = urlp.pathname.split('/').filter(Boolean).map(decodeURIComponent)
-  } catch {
-    return
-  }
-  let ref: PackRef | undefined
-  if (
-    parts.length === 4 &&
-    parts[0] === 'profile' &&
-    parts[2] === 'emoji-pack'
-  ) {
-    ref = {name: parts[1], rkey: parts[3]}
-  } else if (
-    urlp.hostname === 'moji.blue' &&
-    parts.length === 3 &&
-    parts[0] === 'packs'
-  ) {
-    ref = {name: parts[1], rkey: parts[2]}
-  }
-  if (!ref || !RKEY_RE.test(ref.rkey)) return
-  if (!ref.name.startsWith('did:') && !ref.name.includes('.')) return
-  return ref
 }
 
 export function getPackEmbedRoute(view: {

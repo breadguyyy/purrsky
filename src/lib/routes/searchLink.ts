@@ -2,10 +2,8 @@ import {isValidAtIdentifier, isValidRecordKey} from '@atproto/syntax'
 
 import {type CommonNavigatorParams} from '#/lib/routes/types'
 import {PACK_COLLECTION} from '#/features/bluemoji/packs/collections'
-import {
-  THEME_COLLECTION,
-  THEME_GROUP_COLLECTION,
-} from '#/features/themes/types'
+import {parsePackUrl} from '#/features/bluemoji/packs/url'
+import {THEME_COLLECTION, THEME_GROUP_COLLECTION} from '#/features/themes/types'
 
 type SearchLinkScreen =
   | 'Profile'
@@ -37,6 +35,11 @@ export function parseSearchLink(input: string): SearchLink | undefined {
     if (url.protocol !== 'https:' && url.protocol !== 'http:') return
     if (url.username || url.password) return
 
+    const pack = parsePackUrl(text)
+    if (pack && isValidAtIdentifier(pack.name)) {
+      return {screen: 'EmojiPack', params: pack}
+    }
+
     const path = decodeURIComponent(url.pathname).replace(/\/$/, '')
     if (path.startsWith('/at://')) return parseAtUri(path.slice(1))
     // PDSls also exposes repositories and records under /at/<identifier>.
@@ -63,8 +66,6 @@ export function parseSearchLink(input: string): SearchLink | undefined {
           return {screen: 'ThemeCollection', params: {name, rkey}}
         case 'theme':
           return {screen: 'Theme', params: {name, rkey}}
-        case 'emoji-pack':
-          return {screen: 'EmojiPack', params: {name, rkey}}
         case 'post':
           return {screen: 'PostThread', params: {name, rkey}}
         case 'feed':

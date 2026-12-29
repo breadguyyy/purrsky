@@ -9,10 +9,8 @@ import {atoms as a, useTheme} from '#/alf'
 import {Admonition} from '#/components/Admonition'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
-import {
-  colibriBlobFromUri,
-  pickColibriFile,
-} from '../components/filePicker'
+import {accentForeground} from '#/features/themes/accentForeground'
+import {colibriBlobFromUri, pickColibriFile} from '../components/filePicker'
 import {HoverPressable as Pressable} from '../components/HoverPressable'
 import {ColibriAuthGate, useColibriRuntime} from '../runtime/provider'
 import {asColibriDid} from '../state/ids'
@@ -35,8 +33,12 @@ function CreateSpaceForm() {
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [requiresApproval, setRequiresApproval] = useState(false)
-  const [picture, setPicture] = useState<{uri: string; name: string} | undefined>()
-  const [banner, setBanner] = useState<{uri: string; name: string} | undefined>()
+  const [picture, setPicture] = useState<
+    {uri: string; name: string} | undefined
+  >()
+  const [banner, setBanner] = useState<
+    {uri: string; name: string} | undefined
+  >()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -91,7 +93,9 @@ function CreateSpaceForm() {
       navigation.navigate('ColibriSpace', {space: community.did})
     } catch (createError) {
       setError(
-        createError instanceof Error ? createError.message : String(createError),
+        createError instanceof Error
+          ? createError.message
+          : String(createError),
       )
     } finally {
       setPending(false)
@@ -101,7 +105,11 @@ function CreateSpaceForm() {
   return (
     <ScrollView
       style={[a.flex_1, t.atoms.bg]}
-      contentContainerStyle={[a.p_lg, a.gap_md, {maxWidth: 640, width: '100%', alignSelf: 'center'}]}>
+      contentContainerStyle={[
+        a.p_lg,
+        a.gap_md,
+        {maxWidth: 640, width: '100%', alignSelf: 'center'},
+      ]}>
       <Text style={[a.text_2xl, a.font_bold]}>
         <Trans>Create a Space</Trans>
       </Text>
@@ -110,7 +118,9 @@ function CreateSpaceForm() {
       <Text style={[a.font_semi_bold]}>
         <Trans>Name</Trans>
       </Text>
-      <TextInput accessibilityLabel="Text input field" accessibilityHint=""
+      <TextInput
+        accessibilityLabel="Text input field"
+        accessibilityHint=""
         value={name}
         onChangeText={setName}
         placeholder={l`Space name`}
@@ -120,21 +130,35 @@ function CreateSpaceForm() {
       <Text style={[a.font_semi_bold]}>
         <Trans>Description</Trans>
       </Text>
-      <TextInput accessibilityLabel="Text input field" accessibilityHint=""
+      <TextInput
+        accessibilityLabel="Text input field"
+        accessibilityHint=""
         value={description}
         onChangeText={setDescription}
         multiline
         placeholder={l`What is this Space about?`}
         placeholderTextColor={t.atoms.text_contrast_medium.color}
-        style={[a.p_md, a.rounded_md, t.atoms.bg_contrast_25, t.atoms.text, {minHeight: 96}]}
+        style={[
+          a.p_md,
+          a.rounded_md,
+          t.atoms.bg_contrast_25,
+          t.atoms.text,
+          {minHeight: 96},
+        ]}
       />
-      <Pressable accessibilityRole="button"
+      <Pressable
+        accessibilityRole="button"
         onPress={() => setRequiresApproval(value => !value)}
         style={[a.flex_row, a.align_center, a.gap_sm]}>
         <View
           style={[
             a.rounded_sm,
-            {width: 22, height: 22, borderWidth: 2, borderColor: t.atoms.text.color},
+            {
+              width: 22,
+              height: 22,
+              borderWidth: 2,
+              borderColor: t.atoms.text.color,
+            },
             requiresApproval && {backgroundColor: t.palette.primary_500},
           ]}
         />
@@ -143,7 +167,8 @@ function CreateSpaceForm() {
         </Text>
       </Pressable>
       <View style={[a.flex_row, a.gap_md]}>
-        <Pressable accessibilityRole="button"
+        <Pressable
+          accessibilityRole="button"
           onPress={() => void pick('picture')}
           style={[a.flex_1, a.p_md, a.rounded_md, t.atoms.bg_contrast_25]}>
           <Text
@@ -152,7 +177,8 @@ function CreateSpaceForm() {
             {picture ? picture.name : l`Choose picture`}
           </Text>
         </Pressable>
-        <Pressable accessibilityRole="button"
+        <Pressable
+          accessibilityRole="button"
           onPress={() => void pick('banner')}
           style={[a.flex_1, a.p_md, a.rounded_md, t.atoms.bg_contrast_25]}>
           <Text
@@ -162,7 +188,8 @@ function CreateSpaceForm() {
           </Text>
         </Pressable>
       </View>
-      <Pressable accessibilityRole="button"
+      <Pressable
+        accessibilityRole="button"
         disabled={pending}
         onPress={() => void create()}
         style={[
@@ -174,7 +201,11 @@ function CreateSpaceForm() {
         {pending ? (
           <Loader size="sm" />
         ) : (
-          <Text style={[a.font_semi_bold, {color: t.palette.white}]}>
+          <Text
+            style={[
+              a.font_semi_bold,
+              {color: accentForeground(t, t.palette.primary_500)},
+            ]}>
             <Trans>Create Space</Trans>
           </Text>
         )}

@@ -23,6 +23,11 @@ import {
   SettingsRow,
   ToggleRow,
 } from '../../components/SettingsKit'
+import {
+  requestDesktopPermission,
+  showDesktopNotification,
+  useDesktopPermission,
+} from '../../notifications/desktop'
 import {useColibriPushStatus} from '../../notifications/pushStatus'
 import {useColibriLiveStatus, useColibriRuntime} from '../../runtime/provider'
 import {
@@ -34,10 +39,7 @@ import {
   useColibriCommunitiesQuery,
   useColibriPreferencesQuery,
 } from '../../state/queries'
-import {
-  deviceProblemOf,
-  useDeviceProblemText,
-} from '../../voice/deviceProblem'
+import {deviceProblemOf, useDeviceProblemText} from '../../voice/deviceProblem'
 import {voiceMediaSupport} from '../../voice/media'
 
 const setDevice = deviceSettingsStore.update.bind(deviceSettingsStore)
@@ -240,6 +242,8 @@ export function NotificationsPage() {
   const actions = useColibriPreferencesActions()
   const settings = useColibriDeviceSettings()
   const push = useColibriPushStatus()
+  const permission = useDesktopPermission()
+  const desktopOn = settings.desktopNotifications && permission === 'granted'
   const [error, setError] = useState('')
   const prefs = preferences.data
 
@@ -248,9 +252,14 @@ export function NotificationsPage() {
     void action.catch(err => setError(messageOf(err)))
   }
 
+  const whileClosed = IS_WEB
+    ? l`Works as long as your browser is running.`
+    : l`Get notified when the app is closed.`
   const pushDescription =
     push.status === 'registered'
-      ? l`Push notifications are on.`
+      ? IS_WEB
+        ? whileClosed
+        : l`Push notifications are on.`
       : push.status === 'registering'
         ? l`Turning on push notifications…`
         : push.status === 'denied'
@@ -259,18 +268,64 @@ export function NotificationsPage() {
             ? l`This device or server doesn’t support Colibri push.`
             : push.status === 'error'
               ? push.error || l`Could not turn on push notifications.`
-              : l`Get notified when the app is closed.`
+              : whileClosed
+
+  // Whoever has been here doesn't need to be offered notifications anymore.
+  const setDesktop = async (desktopNotifications: boolean) => {
+    setDevice({desktopNotifications, notificationPromptDismissed: true})
+    if (desktopNotifications) await requestDesktopPermission()
+  }
+
+  const setPush = async (pushEnabled: boolean) => {
+    if (pushEnabled) await requestDesktopPermission()
+    setDevice({pushEnabled, notificationPromptDismissed: true})
+  }
+
+  const sendTest = () => {
+    const shown = showDesktopNotification({
+      title: APP_NAME,
+      body: l`Notifications are working.`,
+      tag: 'colibri-test',
+    })
+    if (!shown) setError(l`Your browser did not show the notification.`)
+  }
 
   return (
     <>
       <PageHeader title={l`Notifications`} />
       {error ? <Admonition type="error">{error}</Admonition> : null}
       <Section title={l`On this device`}>
+        {permission === 'unsupported' ? null : (
+          <>
+            <ToggleRow
+              label={l`Desktop notifications`}
+              description={
+                permission === 'denied'
+                  ? l`Notifications are blocked. Allow them for this site in your browser settings.`
+                  : l`Get notified while this is open in a tab.`
+              }
+              value={desktopOn}
+              onValueChange={value => void setDesktop(value)}
+            />
+            {desktopOn ? (
+              <Button
+                label={l`Send a test notification`}
+                size="small"
+                color="secondary"
+                onPress={sendTest}
+                style={[a.self_start]}>
+                <ButtonText>
+                  <Trans>Send a test notification</Trans>
+                </ButtonText>
+              </Button>
+            ) : null}
+          </>
+        )}
         <ToggleRow
-          label={l`Push notifications`}
+          label={IS_WEB ? l`When ${APP_NAME} is closed` : l`Push notifications`}
           description={pushDescription}
-          value={settings.pushEnabled}
-          onValueChange={pushEnabled => setDevice({pushEnabled})}
+          value={settings.pushEnabled && push.status !== 'denied'}
+          onValueChange={value => void setPush(value)}
         />
         <ToggleRow
           label={l`Show message previews`}

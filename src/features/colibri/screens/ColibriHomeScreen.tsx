@@ -17,7 +17,8 @@ import {useOpenTextChannel} from '../state/useOpenTextChannel'
 
 export function ColibriHomeScreen() {
   const {gtMobile} = useBreakpoints()
-  const local = useColibriLocal(state => state)
+  const selectedSpace = useColibriLocal(state => state.selectedSpace)
+  const lastChannels = useColibriLocal(state => state.lastChannelBySpace)
 
   if (!IS_WEB || !gtMobile) {
     return (
@@ -37,8 +38,8 @@ export function ColibriHomeScreen() {
   return (
     <ColibriAuthGate>
       <ColibriHomeRedirect
-        preferredSpace={local.selectedSpace}
-        lastChannels={local.lastChannelBySpace}
+        preferredSpace={selectedSpace}
+        lastChannels={lastChannels}
       />
     </ColibriAuthGate>
   )
@@ -77,7 +78,8 @@ function ColibriHomeRedirect({
 
   if (!communities.data?.length) {
     return (
-      <View style={[a.flex_1, a.align_center, a.justify_center, a.p_2xl, a.gap_md]}>
+      <View
+        style={[a.flex_1, a.align_center, a.justify_center, a.p_2xl, a.gap_md]}>
         <Text style={[a.text_xl, a.font_semi_bold]}>
           <Trans>No Spaces yet</Trans>
         </Text>

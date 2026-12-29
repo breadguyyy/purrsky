@@ -1,4 +1,4 @@
-import {useState} from 'react'
+import {memo, useDeferredValue, useState} from 'react'
 import {SectionList, TextInput, View} from 'react-native'
 import {Image} from 'expo-image'
 import {type MemberView} from '@colibri-social/sdk'
@@ -6,6 +6,7 @@ import {type HideMessagesWindow} from '@colibri-social/sdk/spaces'
 import {Trans, useLingui} from '@lingui/react/macro'
 import {useQueryClient} from '@tanstack/react-query'
 
+import {useNonReactiveCallback} from '#/lib/hooks/useNonReactiveCallback'
 import {atoms as a, useTheme} from '#/alf'
 import {Check_Stroke2_Corner0_Rounded as CheckIcon} from '#/components/icons/Check'
 import {DotGrid3x1_Stroke2_Corner0_Rounded as EllipsisIcon} from '#/components/icons/DotGrid'
@@ -21,6 +22,7 @@ import {useColibriRuntime} from '../runtime/provider'
 import {asColibriDid} from '../state/ids'
 import {colibriKeys} from '../state/keys'
 import {useColibriLocal} from '../state/localStore'
+import {groupMembers} from '../state/memberGroups'
 import {type ColibriSpaceLayout, useColibriBansQuery} from '../state/queries'
 import {confirmColibri} from './confirm'
 import {HoverPressable as Pressable} from './HoverPressable'
@@ -36,7 +38,7 @@ const HIDE_WINDOWS: {value: HideMessagesWindow; label: string}[] = [
 type MemberSection = {
   key: string
   title: string
-  badge?: {name: string; color?: string}
+  color?: string
   data: MemberView[]
 }
 
@@ -58,7 +60,8 @@ export function MembersPanel({
   const t = useTheme()
   const queryClient = useQueryClient()
   const {runtime} = useColibriRuntime()
-  const presence = useColibriLocal(state => state.presence)
+  // Someone going offline is never more urgent than what the user is doing.
+  const presence = useDeferredValue(useColibriLocal(state => state.presence))
   const bans = useColibriBansQuery(space)
   const [query, setQuery] = useState('')
   const [error, setError] = useState('')
@@ -111,23 +114,22 @@ export function MembersPanel({
       member.actor.handle.toLowerCase().includes(q)
     )
   })
-  const hoisted = roles.filter(role => role.hoisted)
-  const rest = members.filter(
-    member => !hoisted.some(role => member.roles.includes(role.rkey)),
-  )
-  const isOnline = (member: MemberView) =>
-    presence[member.actor.did]?.onlineState !== 'offline'
-  const onlineMembers = rest.filter(isOnline)
-  const offlineMembers = rest.filter(member => !isOnline(member))
+  // Live changes come on top of what the member list was loaded with.
+  const isOnline = (member: MemberView) => {
+    const {onlineState} =
+      presence[member.actor.did] ?? member.actor.presence ?? {}
+    return !!onlineState && onlineState !== 'offline'
+  }
+  const groups = groupMembers(members, roles, isOnline)
   const sections: MemberSection[] = [
-    ...hoisted.map(role => ({
-      key: role.rkey,
-      title: role.name,
-      badge: {name: role.name, color: role.color},
-      data: members.filter(member => member.roles.includes(role.rkey)),
+    ...groups.hoisted.map(group => ({
+      key: group.role.rkey,
+      title: group.role.name,
+      color: group.role.color,
+      data: group.members,
     })),
-    {key: 'online', title: l`Online`, data: onlineMembers},
-    {key: 'offline', title: l`Offline`, data: offlineMembers},
+    {key: 'online', title: l`Online`, data: groups.online},
+    {key: 'offline', title: l`Offline`, data: groups.offline},
   ].filter(section => section.data.length > 0)
 
   const refresh = async () => {
@@ -139,11 +141,15 @@ export function MembersPanel({
     })
   }
 
-  const startRoles = (member: MemberView) => {
+  const startRoles = useNonReactiveCallback((member: MemberView) => {
     setEditingRoles(member.actor.did)
     setSelectedRoles(new Set(member.roles))
     setError('')
-  }
+  })
+  const openMember = useNonReactiveCallback(
+    (member: MemberView, anchor?: ProfileAnchor) =>
+      onOpenProfile(member.actor.did, anchor),
+  )
 
   const saveRoles = async (member: MemberView) => {
     if (!runtime) return
@@ -178,6 +184,9 @@ export function MembersPanel({
       setError(err instanceof Error ? err.message : String(err))
     }
   }
+  const startKick = useNonReactiveCallback(
+    (member: MemberView) => void kick(member),
+  )
 
   const ban = async () => {
     if (!runtime || !banTarget) return
@@ -248,7 +257,7 @@ export function MembersPanel({
           </Text>
         ) : null}
         <TextInput
-          accessibilityLabel="Text input field"
+          accessibilityLabel={l`Search members`}
           accessibilityHint=""
           value={query}
           onChangeText={setQuery}
@@ -401,25 +410,23 @@ export function MembersPanel({
               a.font_semi_bold,
               t.atoms.text_contrast_medium,
             ]}>
-            {section.title} · {section.data.length}
+            {section.title} – {section.data.length}
           </Text>
         )}
         renderSectionFooter={() => <View style={[a.pb_sm]} />}
         renderItem={({item: member, section}) => (
-          <View style={[a.pb_xs]}>
-            <MemberRow
-              member={member}
-              badge={section.badge}
-              online={isOnline(member)}
-              onPress={anchor => onOpenProfile(member.actor.did, anchor)}
-              onEditRoles={() => startRoles(member)}
-              onKick={() => void kick(member)}
-              onBan={() => setBanTarget(member)}
-              canRole={canRole(member)}
-              canKick={canKick(member)}
-              canBan={canBan(member)}
-            />
-          </View>
+          <MemberRow
+            member={member}
+            color={section.color}
+            online={section.key !== 'offline'}
+            onPress={openMember}
+            onEditRoles={startRoles}
+            onKick={startKick}
+            onBan={setBanTarget}
+            canRole={canRole(member)}
+            canKick={canKick(member)}
+            canBan={canBan(member)}
+          />
         )}
         ListFooterComponent={
           <>
@@ -474,9 +481,9 @@ export function MembersPanel({
   )
 }
 
-function MemberRow({
+const MemberRow = memo(function MemberRow({
   member,
-  badge,
+  color,
   online,
   onPress,
   onEditRoles,
@@ -487,12 +494,13 @@ function MemberRow({
   canBan,
 }: {
   member: MemberView
-  badge?: {name: string; color?: string}
-  online?: boolean
-  onPress: (anchor?: ProfileAnchor) => void
-  onEditRoles: () => void
-  onKick: () => void
-  onBan: () => void
+  /** Of the role the member is listed under. */
+  color?: string
+  online: boolean
+  onPress: (member: MemberView, anchor?: ProfileAnchor) => void
+  onEditRoles: (member: MemberView) => void
+  onKick: (member: MemberView) => void
+  onBan: (member: MemberView) => void
   canRole: boolean
   canKick: boolean
   canBan: boolean
@@ -501,11 +509,18 @@ function MemberRow({
   const t = useTheme()
   const hasActions = canRole || canKick || canBan
   return (
-    <View style={[a.flex_row, a.align_center, a.gap_xs]}>
+    <View
+      style={[
+        a.flex_row,
+        a.align_center,
+        a.gap_xs,
+        a.pb_xs,
+        !online && {opacity: 0.5},
+      ]}>
       <Pressable
         accessibilityRole="button"
         accessibilityHint=""
-        onPress={event => onPress(profileAnchorFromEvent(event))}
+        onPress={event => onPress(member, profileAnchorFromEvent(event))}
         style={({hovered, pressed}) => [
           a.flex_1,
           a.flex_row,
@@ -567,37 +582,16 @@ function MemberRow({
                 member.actor.displayName ||
                 member.actor.handle
               }
-              style={[a.flex_shrink, a.text_sm, a.font_semi_bold]}>
+              style={[
+                a.flex_shrink,
+                a.text_sm,
+                a.font_semi_bold,
+                color ? {color} : null,
+              ]}>
               {member.nickname ||
                 member.actor.displayName ||
                 member.actor.handle}
             </DecoratedName>
-            {badge ? (
-              <View
-                style={[
-                  a.px_xs,
-                  a.rounded_sm,
-                  {
-                    backgroundColor: badge.color || t.palette.primary_500,
-                    maxWidth: 80,
-                  },
-                ]}>
-                <Text
-                  numberOfLines={1}
-                  title={badge.name}
-                  style={[
-                    a.text_xs,
-                    {
-                      color: accentForeground(
-                        t,
-                        badge.color || t.palette.primary_500,
-                      ),
-                    },
-                  ]}>
-                  {badge.name}
-                </Text>
-              </View>
-            ) : null}
           </View>
           <Text
             numberOfLines={1}
@@ -618,19 +612,24 @@ function MemberRow({
           </InlineMenu.Trigger>
           <InlineMenu.Outer>
             {canRole ? (
-              <InlineMenu.Item label={l`Edit roles`} onPress={onEditRoles}>
+              <InlineMenu.Item
+                label={l`Edit roles`}
+                onPress={() => onEditRoles(member)}>
                 <InlineMenu.ItemIcon icon={EditIcon} />
                 <InlineMenu.ItemText>{l`Edit roles`}</InlineMenu.ItemText>
               </InlineMenu.Item>
             ) : null}
             {canKick ? (
-              <InlineMenu.Item label={l`Kick`} onPress={onKick}>
+              <InlineMenu.Item label={l`Kick`} onPress={() => onKick(member)}>
                 <InlineMenu.ItemIcon icon={TrashIcon} />
                 <InlineMenu.ItemText>{l`Kick`}</InlineMenu.ItemText>
               </InlineMenu.Item>
             ) : null}
             {canBan ? (
-              <InlineMenu.Item label={l`Ban`} destructive onPress={onBan}>
+              <InlineMenu.Item
+                label={l`Ban`}
+                destructive
+                onPress={() => onBan(member)}>
                 <InlineMenu.ItemIcon icon={TrashIcon} />
                 <InlineMenu.ItemText>{l`Ban`}</InlineMenu.ItemText>
               </InlineMenu.Item>
@@ -640,4 +639,4 @@ function MemberRow({
       ) : null}
     </View>
   )
-}
+})

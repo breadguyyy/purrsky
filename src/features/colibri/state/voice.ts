@@ -50,7 +50,7 @@ export function useColibriVoice() {
     engine?.getSnapshot ?? emptySnapshot,
   )
 
-  const withEngine = async <T,>(
+  const withEngine = async <T>(
     run: (instance: VoiceEngine) => Promise<T> | T,
   ) => {
     if (!engine) return undefined

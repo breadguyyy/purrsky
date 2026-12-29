@@ -5,14 +5,17 @@ import {Trans, useLingui} from '@lingui/react/macro'
 
 import {atoms as a, useTheme} from '#/alf'
 import {Admonition} from '#/components/Admonition'
+import {SpeakerVolumeFull_Stroke2_Corner0_Rounded as VoiceIcon} from '#/components/icons/Speaker'
 import {Text} from '#/components/Typography'
 import {DecoratedName} from '#/features/avatarDecorations'
+import {accentForeground} from '#/features/themes/accentForeground'
 import {useColibriDeviceSettings} from '../state/deviceSettings'
 import {useColibriLocal} from '../state/localStore'
 import {type ColibriSpaceLayout} from '../state/queries'
 import {useColibriVoice} from '../state/voice'
 import {useDeviceProblemText} from '../voice/deviceProblem'
 import {MediaView} from '../voice/MediaView'
+import {ChannelBackButton} from './ChannelBackButton'
 import {confirmColibri} from './confirm'
 import {HoverPressable as Pressable} from './HoverPressable'
 
@@ -79,8 +82,14 @@ export function VoiceChannelView({
     <ScrollView
       style={[a.flex_1, t.atoms.bg]}
       contentContainerStyle={[a.p_lg, a.gap_md]}>
-      <View>
-        <Text style={[a.text_2xl, a.font_bold]}>♪ {channelView.name}</Text>
+      <View style={[a.gap_xs]}>
+        <View style={[a.flex_row, a.align_center, a.gap_sm]}>
+          <ChannelBackButton space={space} />
+          <VoiceIcon width={22} style={t.atoms.text_contrast_medium} />
+          <Text style={[a.flex_1, a.text_2xl, a.font_bold]}>
+            {channelView.name}
+          </Text>
+        </View>
         {channelView.description ? (
           <Text style={[t.atoms.text_contrast_medium]}>
             {channelView.description}
@@ -126,7 +135,11 @@ export function VoiceChannelView({
                     : 1,
               },
             ]}>
-            <Text style={[a.font_semi_bold, {color: t.palette.white}]}>
+            <Text
+              style={[
+                a.font_semi_bold,
+                {color: accentForeground(t, t.palette.primary_500)},
+              ]}>
               <Trans>Join voice</Trans>
             </Text>
           </Pressable>

@@ -72,7 +72,12 @@ export function PackItemsDialog({
           </Trans>
         </Text>
 
-        <EmojiGrid repo={pack.did} chosen={selected} onSelect={toggle} />
+        <EmojiGrid
+          repo={pack.did}
+          chosen={selected}
+          onSelect={toggle}
+          includeFollowed={false}
+        />
 
         <Button
           color="primary"

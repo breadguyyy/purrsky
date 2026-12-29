@@ -23,6 +23,15 @@ async function registerToken(
   return input
 }
 
+export function isPushAvailable() {
+  return true
+}
+
+/** Only the web's service worker writes its own notifications. */
+export function setPushPreviews(_hiddenText: string | undefined) {
+  return Promise.resolve()
+}
+
 export const activatePush: ActivatePush = async (runtime, report) => {
   if (Platform.OS !== 'ios' && Platform.OS !== 'android') {
     report({status: 'unsupported'})
@@ -37,11 +46,7 @@ export const activatePush: ActivatePush = async (runtime, report) => {
       })
     }
     const deviceToken = await Notifications.getDevicePushTokenAsync()
-    let current = await registerToken(
-      runtime,
-      report,
-      String(deviceToken.data),
-    )
+    let current = await registerToken(runtime, report, String(deviceToken.data))
 
     const subscription = Notifications.addPushTokenListener(next => {
       void (async () => {

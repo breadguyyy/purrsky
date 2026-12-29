@@ -1,12 +1,15 @@
 import {useEffect, useRef, useState} from 'react'
-import {FlatList, View} from 'react-native'
+import {View} from 'react-native'
 import {toDatetimeString} from '@atproto/syntax'
 import {type MessageView, type ProfileView} from '@colibri-social/sdk'
 import {placementOf} from '@colibri-social/sdk'
 import {type OutboxEntry, type OutboxOp} from '@colibri-social/sdk/outbox'
 import {Trans, useLingui} from '@lingui/react/macro'
 
+import {useNonReactiveCallback} from '#/lib/hooks/useNonReactiveCallback'
 import {atoms as a, useTheme} from '#/alf'
+import {Button, ButtonIcon, ButtonText} from '#/components/Button'
+import {ArrowBottom_Stroke2_Corner0_Rounded as ArrowDownIcon} from '#/components/icons/Arrow'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
 import {useColibriRuntime} from '../runtime/provider'
@@ -14,14 +17,23 @@ import {
   type ColibriChannelFeed,
   type ColibriChannelFeedState,
 } from '../state/channelFeed'
+import {continuesGroup} from '../state/messageGroups'
 import {type ColibriSpaceLayout, useColibriViewerQuery} from '../state/queries'
-import {HoverPressable as Pressable} from './HoverPressable'
 import {MessageItem} from './MessageItem'
-import {type ProfileAnchor} from './profileAnchor'
+import {MessageScroller, type MessageScrollerRef} from './MessageScroller'
+import {type MessageHandlers, useMessageSurface} from './messageSurface'
 
 type Row =
-  | {type: 'message'; message: MessageView; pending?: OutboxEntry}
-  | {type: 'divider'}
+  | {
+      type: 'message'
+      key: string
+      message: MessageView
+      grouped: boolean
+      pending?: OutboxEntry
+    }
+  | {type: 'divider'; key: string}
+
+const HIGHLIGHT_MS = 2000
 
 /** What a queued message will look like once the server has it. */
 function pendingMessage(
@@ -62,17 +74,9 @@ export function MessageList({
   onJumpHandled,
   readCursor,
   selectedKeys,
-  selectionMode,
-  canSelect,
-  onStartSelection,
-  onToggleSelect,
-  onReply,
-  onEdit,
-  onJump,
-  onCreateThread,
-  onOpenProfile,
-  onOpenChannel,
-}: {
+  selectionMode = false,
+  ...handlers
+}: MessageHandlers & {
   feed: ColibriChannelFeed
   state: ColibriChannelFeedState
   layout: ColibriSpaceLayout | undefined
@@ -85,40 +89,45 @@ export function MessageList({
   readCursor?: string
   selectedKeys?: ReadonlySet<string>
   selectionMode?: boolean
-  canSelect?: boolean
-  onStartSelection?: (message: MessageView) => void
-  onToggleSelect?: (rkey: string) => void
-  onReply: (message: MessageView) => void
-  onEdit: (message: MessageView) => void
-  onJump: (rkey: string) => void
-  onCreateThread?: (message: MessageView) => void
-  onOpenProfile: (did: string, anchor?: ProfileAnchor) => void
-  onOpenChannel: (channel: string) => void
 }) {
+  const {t: l} = useLingui()
   const t = useTheme()
-  const listRef = useRef<FlatList<Row>>(null)
+  const scroller = useRef<MessageScrollerRef>(null)
   const [highlightRkey, setHighlightRkey] = useState<string | undefined>()
-  const onJumpHandledRef = useRef(onJumpHandled)
-  onJumpHandledRef.current = onJumpHandled
+  const [tappedRkey, setTappedRkey] = useState<string | undefined>()
+  const [away, setAway] = useState(false)
+  const jumpHandled = useNonReactiveCallback(onJumpHandled)
+  const toggleTapped = useNonReactiveCallback((rkey: string) =>
+    setTappedRkey(current => (current === rkey ? undefined : rkey)),
+  )
+  const surface = useMessageSurface({
+    feed,
+    community,
+    channel,
+    layout,
+    messages: state.messages,
+    ...handlers,
+  })
 
   const {runtime} = useColibriRuntime()
   const viewer = useColibriViewerQuery().data
   const author =
     viewer ??
     layout?.members.find(member => member.actor.did === runtime?.did)?.actor
-  const rows: Row[] = []
+  const shown: {message: MessageView; pending?: OutboxEntry}[] = []
   if (author) {
     // The live connection can deliver a message before its send returns.
     const delivered = new Set(state.messages.map(message => message.rkey))
     for (const entry of [...state.outbox].reverse()) {
       if (entry.op.t !== 'send' || delivered.has(entry.op.rkey)) continue
-      rows.push({
-        type: 'message',
+      shown.push({
         message: pendingMessage(entry, entry.op, author, state.messages),
         pending: entry,
       })
     }
   }
+  for (const message of state.messages) shown.push({message})
+
   /*
    * Showing messages marks them read, so the divider is placed once, when the
    * channel opens. It then stays put, and later messages don't bring one up.
@@ -144,34 +153,36 @@ export function MessageList({
         )
       })
     : undefined
-  for (const message of state.messages) {
-    rows.push({type: 'message', message})
-    // Rows are newest-first and the list is inverted, so this is above it.
-    if (message === oldestUnread) rows.push({type: 'divider'})
-  }
+
+  const rows: Row[] = []
+  shown.forEach(({message, pending}, index) => {
+    const isOldestUnread = message === oldestUnread
+    rows.push({
+      type: 'message',
+      key: message.rkey,
+      message,
+      pending,
+      grouped:
+        !isOldestUnread && continuesGroup(message, shown[index + 1]?.message),
+    })
+    // Rows are newest first, so this ends up above the message.
+    if (isOldestUnread) rows.push({type: 'divider', key: 'unread-divider'})
+  })
+
+  const canJump =
+    !!jumpToRkey && state.messages.some(message => message.rkey === jumpToRkey)
+  useEffect(() => {
+    if (!jumpToRkey || !canJump) return
+    scroller.current?.scrollToKey(jumpToRkey)
+    setHighlightRkey(jumpToRkey)
+    jumpHandled()
+  }, [jumpToRkey, canJump, jumpHandled])
 
   useEffect(() => {
-    if (!jumpToRkey || highlightRkey === jumpToRkey) return
-    const index = rows.findIndex(
-      row => row.type === 'message' && row.message.rkey === jumpToRkey,
-    )
-    if (index < 0) return
-    setHighlightRkey(jumpToRkey)
-    requestAnimationFrame(() => {
-      try {
-        listRef.current?.scrollToIndex({
-          index,
-          animated: true,
-          viewPosition: 0.5,
-        })
-      } catch {
-        listRef.current?.scrollToOffset({offset: 0, animated: true})
-      }
-      onJumpHandledRef.current?.()
-    })
-    const timer = setTimeout(() => setHighlightRkey(undefined), 2000)
+    if (!highlightRkey) return
+    const timer = setTimeout(() => setHighlightRkey(undefined), HIGHLIGHT_MS)
     return () => clearTimeout(timer)
-  }, [jumpToRkey, highlightRkey, rows])
+  }, [highlightRkey])
 
   if (state.loading && state.messages.length === 0) {
     return (
@@ -189,196 +200,126 @@ export function MessageList({
           <Trans>Could not load messages</Trans>
         </Text>
         <Text style={[a.text_center]}>{state.error}</Text>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => void feed.reload()}
-          style={[
-            a.p_md,
-            a.rounded_md,
-            {backgroundColor: t.palette.primary_500},
-          ]}>
-          <Text style={[a.font_semi_bold, {color: t.palette.white}]}>
+        <Button
+          label={l`Try again`}
+          size="small"
+          color="primary"
+          onPress={() => void feed.reload()}>
+          <ButtonText>
             <Trans>Try again</Trans>
-          </Text>
-        </Pressable>
+          </ButtonText>
+        </Button>
       </View>
     )
   }
 
+  const inHistory = state.hasNewer || !!state.forwardCursor
+
   return (
     <View style={[a.flex_1]}>
-      <FlatList
-        ref={listRef}
-        inverted
-        data={rows}
-        keyExtractor={row =>
-          row.type === 'message' ? `m:${row.message.rkey}` : 'unread-divider'
-        }
-        renderItem={({item}) => {
-          if (item.type === 'divider') {
-            return (
-              <View
-                style={[
-                  a.flex_row,
-                  a.align_center,
-                  a.gap_sm,
-                  a.px_md,
-                  a.py_sm,
-                ]}>
-                <View
-                  style={[
-                    a.flex_1,
-                    {height: 1, backgroundColor: t.palette.primary_500},
-                  ]}
-                />
-                <Text style={[a.text_xs, a.font_semi_bold]}>
-                  <Trans>New messages</Trans>
-                </Text>
-                <View
-                  style={[
-                    a.flex_1,
-                    {height: 1, backgroundColor: t.palette.primary_500},
-                  ]}
-                />
-              </View>
-            )
-          }
-          const {message, pending} = item
-          const row = (
+      <MessageScroller
+        ref={scroller}
+        rows={rows}
+        onNearStart={() => void feed.loadOlder()}
+        onAwayFromEnd={setAway}
+        renderRow={row =>
+          row.type === 'divider' ? (
+            <UnreadDivider />
+          ) : (
             <MessageItem
-              pending={!!pending}
-              message={message}
-              feed={feed}
-              community={community}
-              channel={channel}
-              layout={layout}
-              blocked={blockedDids?.has(message.author.did)}
-              selected={selectedKeys?.has(message.rkey) ?? false}
+              message={row.message}
+              surface={surface}
+              grouped={row.grouped}
+              pending={row.pending}
+              blocked={blockedDids?.has(row.message.author.did)}
+              selected={selectedKeys?.has(row.key)}
               selectionMode={selectionMode}
-              canSelect={canSelect}
-              onStartSelection={
-                onStartSelection ? () => onStartSelection(message) : undefined
-              }
-              onToggleSelect={
-                selectionMode && onToggleSelect
-                  ? () => onToggleSelect(message.rkey)
-                  : undefined
-              }
-              highlight={highlightRkey === message.rkey}
-              onReply={onReply}
-              onEdit={onEdit}
-              onJump={onJump}
-              onCreateThread={onCreateThread}
-              onOpenProfile={onOpenProfile}
-              onOpenChannel={onOpenChannel}
+              highlight={highlightRkey === row.key}
+              tapped={tappedRkey === row.key}
+              onTap={toggleTapped}
             />
           )
-          // One tree for both states keeps the row mounted once it is sent.
-          return (
-            <View aria-busy={!!pending && !pending.failed}>
-              <View
-                style={
-                  pending ? {opacity: 0.5, pointerEvents: 'none'} : undefined
-                }>
-                {row}
-              </View>
-              {pending?.failed ? (
-                <SendFailure
-                  reason={pending.failure}
-                  onRetry={() => feed.retry(pending.seq)}
-                  onDiscard={() => feed.discard(pending.seq)}
-                />
-              ) : null}
-            </View>
-          )
-        }}
-        onEndReached={() => void feed.loadOlder()}
-        onEndReachedThreshold={0.3}
-        maintainVisibleContentPosition={{minIndexForVisible: 0}}
-        ListEmptyComponent={
+        }
+        empty={
           <View style={[a.p_2xl, a.align_center]}>
             <Text style={[t.atoms.text_contrast_medium]}>
               <Trans>No messages yet. Say hello!</Trans>
             </Text>
           </View>
         }
-        ListFooterComponent={
+        header={
           state.loadingOlder ? (
             <View style={[a.p_md, a.align_center]}>
               <Loader size="sm" />
             </View>
-          ) : undefined
+          ) : (
+            // Room for the buttons that hang over the top message.
+            <View style={{height: 20}} />
+          )
         }
-        style={[a.flex_1]}
+        footer={
+          state.forwardCursor ? (
+            <View style={[a.p_md, a.align_center]}>
+              <Button
+                label={l`Load newer messages`}
+                size="small"
+                color="secondary"
+                disabled={state.loadingNewer}
+                onPress={() => {
+                  scroller.current?.holdPosition()
+                  void feed.loadNewer()
+                }}>
+                <ButtonText>
+                  <Trans>Load newer messages</Trans>
+                </ButtonText>
+                {state.loadingNewer ? <ButtonIcon icon={Loader} /> : null}
+              </Button>
+            </View>
+          ) : (
+            <View style={{height: 12}} />
+          )
+        }
       />
-      {state.forwardCursor || state.hasNewer ? (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => {
-            if (state.forwardCursor) void feed.loadNewer()
-            else feed.jumpToLatest()
-          }}
+      {away || inHistory ? (
+        <View
           style={[
             a.absolute,
-            a.rounded_full,
-            a.px_md,
-            a.py_sm,
-            {
-              bottom: 12,
-              alignSelf: 'center',
-              backgroundColor: t.palette.primary_500,
-            },
+            a.align_center,
+            a.pointer_events_box_none,
+            {left: 0, right: 0, bottom: 12},
           ]}>
-          <Text style={[a.font_semi_bold, {color: t.palette.white}]}>
-            {state.forwardCursor ? (
-              <Trans>Load newer messages</Trans>
-            ) : (
+          <Button
+            label={l`Jump to present`}
+            size="small"
+            color="primary"
+            style={[a.shadow_md]}
+            onPress={() => {
+              if (inHistory) feed.jumpToLatest()
+              // Other messages are about to replace the ones on screen.
+              scroller.current?.scrollToEnd(!inHistory)
+            }}>
+            <ButtonText>
               <Trans>Jump to present</Trans>
-            )}
-          </Text>
-        </Pressable>
+            </ButtonText>
+            <ButtonIcon icon={ArrowDownIcon} />
+          </Button>
+        </View>
       ) : null}
     </View>
   )
 }
 
-function SendFailure({
-  reason,
-  onRetry,
-  onDiscard,
-}: {
-  reason: string | undefined
-  onRetry: () => void
-  onDiscard: () => void
-}) {
+function UnreadDivider() {
   const t = useTheme()
-  const {t: l} = useLingui()
+  const line = [a.flex_1, {height: 1, backgroundColor: t.palette.negative_500}]
   return (
-    <View
-      style={[
-        a.flex_row,
-        a.flex_wrap,
-        a.align_center,
-        a.gap_sm,
-        a.pb_sm,
-        a.pr_md,
-        // Lines up with the message text, past the avatar.
-        {paddingLeft: 56},
-      ]}>
-      <Text style={[a.text_xs, {color: t.palette.negative_500}]}>
-        {reason || l`Could not send`}
+    <View style={[a.flex_row, a.align_center, a.gap_sm, a.px_md, a.pt_sm]}>
+      <View style={line} />
+      <Text
+        style={[a.text_xs, a.font_semi_bold, {color: t.palette.negative_500}]}>
+        <Trans>New messages</Trans>
       </Text>
-      <Pressable accessibilityRole="button" onPress={onRetry}>
-        <Text
-          style={[a.text_xs, a.font_semi_bold, {color: t.palette.primary_500}]}>
-          <Trans>Retry</Trans>
-        </Text>
-      </Pressable>
-      <Pressable accessibilityRole="button" onPress={onDiscard}>
-        <Text style={[a.text_xs, a.font_semi_bold]}>
-          <Trans>Discard</Trans>
-        </Text>
-      </Pressable>
+      <View style={line} />
     </View>
   )
 }

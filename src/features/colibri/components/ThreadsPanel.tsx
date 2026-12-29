@@ -1,5 +1,6 @@
 import {ScrollView, View} from 'react-native'
 import {spaceSkey} from '@colibri-social/lib'
+import {plural} from '@lingui/core/macro'
 import {Trans, useLingui} from '@lingui/react/macro'
 import {useNavigation} from '@react-navigation/native'
 
@@ -60,7 +61,8 @@ export function ThreadsPanel({
             const key = spaceSkey(thread.space)
             if (!key) return null
             return (
-              <Pressable accessibilityRole="button"
+              <Pressable
+                accessibilityRole="button"
                 key={thread.space}
                 onPress={() =>
                   navigation.navigate('ColibriThread', {
@@ -86,7 +88,10 @@ export function ThreadsPanel({
                   {thread.name || l`Thread`}
                 </Text>
                 <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
-                  {l`${thread.messageCount} messages`}
+                  {plural(thread.messageCount, {
+                    one: '# message',
+                    other: '# messages',
+                  })}
                   {thread.locked ? l` · locked` : ''}
                   {thread.private ? l` · private` : ''}
                 </Text>

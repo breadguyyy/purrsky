@@ -219,14 +219,13 @@ export function BottomBarWeb() {
                     aa.flags.chatDisabled || chatsTabBadgeDisplay === 'hidden'
                       ? false
                       : chatsTabBadgeDisplay === 'visible'
-                        ? combinedUnreadCount > 0 ||
-                          unreadMessageCount.hasNew
+                        ? combinedUnreadCount > 0 || unreadMessageCount.hasNew
                         : unreadMessageCount.hasNew
                   }>
                   {({isActive}) => {
                     const Icon = isActive ? MessageFilled : Message
                     return (
-                      <View style={[a.relative]}>
+                      <View style={[a.relative, a.self_center]}>
                         <Icon
                           aria-hidden={true}
                           width={iconWidth - 1}
