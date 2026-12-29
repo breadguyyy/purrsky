@@ -3,6 +3,7 @@ import {type ChannelView} from '@colibri-social/sdk'
 import {Trans, useLingui} from '@lingui/react/macro'
 
 import {atoms as a, useTheme} from '#/alf'
+import {Bell2Off_Stroke2_Corner0_Rounded as BellOffIcon} from '#/components/icons/Bell'
 import {Hashtag_Stroke2_Corner0_Rounded as HashIcon} from '#/components/icons/Hashtag'
 import {SpeakerVolumeFull_Stroke2_Corner0_Rounded as VoiceIcon} from '#/components/icons/Speaker'
 import {TinyChevronBottom_Stroke2_Corner0_Rounded as ChevronIcon} from '#/components/icons/TinyChevronBottom'
@@ -11,6 +12,7 @@ import {Text} from '#/components/Typography'
 import {groupChannels} from '../state/channelOrder'
 import {isChannelUnread} from '../state/channelUnread'
 import {useColibriSpaceLayoutQuery} from '../state/queries'
+import {useColibriMutedPlaces} from '../state/unread'
 import {ChannelButton} from './ChannelButton'
 import {HoverPressable as Pressable} from './HoverPressable'
 import {SpaceMenu} from './SpaceMenu'
@@ -19,6 +21,7 @@ export function SpaceScreen({space}: {space: string}) {
   const {t: l} = useLingui()
   const t = useTheme()
   const layout = useColibriSpaceLayoutQuery(space)
+  const muted = useColibriMutedPlaces()
 
   if (layout.isLoading) {
     return (
@@ -52,8 +55,8 @@ export function SpaceScreen({space}: {space: string}) {
     return (
       <ChannelButton
         key={entry.space}
-        space={space}
-        channelRef={entry.space}
+        community={community}
+        channelView={entry}
         style={({hovered, pressed}) => [
           a.flex_row,
           a.align_center,
@@ -90,7 +93,9 @@ export function SpaceScreen({space}: {space: string}) {
             style={[a.text_xs, a.font_bold, {color: t.palette.primary_500}]}>
             {status.unreadMentions}
           </Text>
-        ) : status && isChannelUnread(status) ? (
+        ) : muted.has(entry.space) ? (
+          <BellOffIcon width={16} style={t.atoms.text_contrast_medium} />
+        ) : !muted.has(space) && status && isChannelUnread(status) ? (
           <View
             style={[
               a.rounded_full,

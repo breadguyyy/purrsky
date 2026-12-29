@@ -6,6 +6,10 @@ import {useQueryClient} from '@tanstack/react-query'
 
 import {type NavigationProp} from '#/lib/routes/types'
 import {ArrowBoxLeft_Stroke2_Corner0_Rounded as LeaveIcon} from '#/components/icons/ArrowBoxLeft'
+import {
+  Bell_Stroke2_Corner0_Rounded as BellIcon,
+  Bell2Off_Stroke2_Corner0_Rounded as BellOffIcon,
+} from '#/components/icons/Bell'
 import {Check_Stroke2_Corner0_Rounded as CheckIcon} from '#/components/icons/Check'
 import {SettingsGear2_Stroke2_Corner0_Rounded as SettingsIcon} from '#/components/icons/SettingsGear2'
 import * as InlineMenu from '#/components/InlineMenu'
@@ -42,6 +46,8 @@ export function SpaceMenu({
   const rightClick = useRightClickMenu()
   const {updateSpaceLevel} = useColibriPreferencesActions()
   const space = community.did
+  const muted = preferences?.spaceLevels[space] === 'nothing'
+  const muteLabel = muted ? l`Unmute Space` : l`Mute Space`
   const level =
     preferences?.spaceLevels[space] ?? preferences?.notificationLevel
   const levels: {value: NotificationLevel; label: string}[] = [
@@ -50,13 +56,9 @@ export function SpaceMenu({
     {value: 'nothing', label: l`Nothing`},
   ]
 
-  const setLevel = async (next: NotificationLevel) => {
+  const setLevel = async (next: NotificationLevel | 'unmute' | undefined) => {
     try {
-      // Matching the setting for every Space means following it again.
-      await updateSpaceLevel(
-        space,
-        next === preferences?.notificationLevel ? undefined : next,
-      )
+      await updateSpaceLevel(space, next)
     } catch (err) {
       Toast.show(err instanceof Error ? err.message : String(err), {
         type: 'error',
@@ -121,6 +123,13 @@ export function SpaceMenu({
           <InlineMenu.ItemIcon icon={CheckIcon} />
           <InlineMenu.ItemText>{l`Mark as read`}</InlineMenu.ItemText>
         </InlineMenu.Item>
+        <InlineMenu.Item
+          label={muteLabel}
+          disabled={!preferences}
+          onPress={() => void setLevel(muted ? 'unmute' : 'nothing')}>
+          <InlineMenu.ItemIcon icon={muted ? BellIcon : BellOffIcon} />
+          <InlineMenu.ItemText>{muteLabel}</InlineMenu.ItemText>
+        </InlineMenu.Item>
         <InlineMenu.Divider />
         {level ? (
           <>
@@ -129,7 +138,13 @@ export function SpaceMenu({
               <InlineMenu.Item
                 key={value}
                 label={label}
-                onPress={() => void setLevel(value)}>
+                onPress={() =>
+                  void setLevel(
+                    value === preferences?.notificationLevel
+                      ? undefined
+                      : value,
+                  )
+                }>
                 <InlineMenu.ItemRadio selected={level === value} />
                 <InlineMenu.ItemText>{label}</InlineMenu.ItemText>
               </InlineMenu.Item>

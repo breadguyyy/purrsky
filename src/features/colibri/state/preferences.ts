@@ -4,6 +4,7 @@ import {
   type Block,
   type LeftThread,
   type Mute,
+  type MuteSubject,
   type NotificationLevel,
   type Preferences,
   type SettingsChange,
@@ -35,12 +36,27 @@ export function useColibriPreferencesActions() {
     },
     updateSpaceLevel: async (
       community: string,
-      level: NotificationLevel | undefined,
+      level: NotificationLevel | 'unmute' | undefined,
     ) => {
       if (!runtime) return undefined
-      return setPreferences(
-        await runtime.preferences.putSpaceLevel(asColibriDid(community), level),
+      // Colibri stores only the current level. Remember explicit overrides on
+      // this device and otherwise resume following the account default.
+      const key = `beforeMute:${community}`
+      if (level === 'unmute') {
+        const saved = runtime.store.get(key)
+        level =
+          saved === 'all' || saved === 'mentionsAndReplies' ? saved : undefined
+      }
+      const previous = queryClient.getQueryData<Preferences>(
+        colibriKeys.preferences(),
+      )?.spaceLevels[community]
+      const updated = await runtime.preferences.putSpaceLevel(
+        asColibriDid(community),
+        level,
       )
+      if (level !== 'nothing' || !previous) runtime.store.delete(key)
+      else if (previous !== 'nothing') runtime.store.set(key, previous)
+      return setPreferences(updated)
     },
     updateSpaceModeration: async (
       community: string,
@@ -76,32 +92,10 @@ export function useColibriPreferencesActions() {
         await runtime.preferences.putBlocks([...current.blocks, block]),
       )
     },
-    toggleMute: async (current: Preferences, subject: string) => {
+    addMute: async (current: Preferences, subject: MuteSubject) => {
       if (!runtime) return undefined
-      const existing = current.mutes.find(
-        mute => mute.subject.kind === 'actor' && mute.subject.did === subject,
-      )
-      if (existing) {
-        const records = await runtime.preferences.listMutes()
-        const record = records.find(
-          entry =>
-            entry.mute.subject.kind === 'actor' &&
-            entry.mute.subject.did === subject,
-        )
-        if (record) await runtime.preferences.deleteMute(record.rkey)
-        return setPreferences(
-          await runtime.preferences.putMutes(
-            current.mutes.filter(
-              mute =>
-                !(
-                  mute.subject.kind === 'actor' && mute.subject.did === subject
-                ),
-            ),
-          ),
-        )
-      }
       const mute: Mute = {
-        subject: {kind: 'actor', did: asColibriDid(subject)},
+        subject,
         createdAt: toDatetimeString(new Date()),
       }
       await runtime.preferences.createMute(nextTid(), mute)

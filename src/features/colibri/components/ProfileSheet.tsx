@@ -19,6 +19,7 @@ import {Text} from '#/components/Typography'
 import {IS_WEB} from '#/env'
 import {DecoratedName} from '#/features/avatarDecorations'
 import {useColibriRuntime} from '../runtime/provider'
+import {asColibriDid} from '../state/ids'
 import {useColibriPreferencesActions} from '../state/preferences'
 import {
   useColibriPreferencesQuery,
@@ -78,10 +79,9 @@ export function ProfileSheet({
   const own = runtime?.did === did
   const blocked =
     preferences.data?.blocks.some(block => block.subject === did) ?? false
-  const muted =
-    preferences.data?.mutes.some(
-      mute => mute.subject.kind === 'actor' && mute.subject.did === did,
-    ) ?? false
+  const muted = preferences.data?.mutes.find(
+    mute => mute.subject.kind === 'actor' && mute.subject.did === did,
+  )
 
   const toggleBlock = async () => {
     if (!preferences.data || pending) return
@@ -101,7 +101,12 @@ export function ProfileSheet({
     setPending(true)
     setError('')
     try {
-      await actions.toggleMute(preferences.data, did)
+      if (muted) await actions.removeMute(preferences.data, muted)
+      else
+        await actions.addMute(preferences.data, {
+          kind: 'actor',
+          did: asColibriDid(did),
+        })
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {

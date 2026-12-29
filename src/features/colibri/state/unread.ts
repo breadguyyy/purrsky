@@ -12,6 +12,21 @@ export function useColibriUnreadCount(): number {
   return useColibriUnreadCountQuery().data ?? 0
 }
 
+/** Space DIDs and full channel refs that should not light up an unread dot. */
+export function useColibriMutedPlaces() {
+  const preferences = useColibriPreferencesQuery().data
+  const muted = new Set<string>()
+  if (preferences) {
+    for (const [space, level] of Object.entries(preferences.spaceLevels)) {
+      if (level === 'nothing') muted.add(space)
+    }
+    for (const {subject} of preferences.mutes) {
+      if (subject.kind === 'channel') muted.add(subject.channel)
+    }
+  }
+  return muted
+}
+
 /**
  * Whether anything in Colibri is unread, leaving out muted Spaces and
  * channels unless they sent a notification.
@@ -19,17 +34,12 @@ export function useColibriUnreadCount(): number {
 export function useColibriHasUnread(): boolean {
   const count = useColibriUnreadCount()
   const statuses = useColibriUnreadChannelsQuery().data
-  const preferences = useColibriPreferencesQuery().data
+  const muted = useColibriMutedPlaces()
   if (count > 0) return true
-  if (!statuses || !preferences) return false
-
-  const muted = new Set<string>()
-  for (const {subject} of preferences.mutes) {
-    if (subject.kind === 'channel') muted.add(subject.channel)
-  }
+  if (!statuses) return false
   return statuses.some(status => {
     if (!isChannelUnread(status) || muted.has(status.channel)) return false
     const space = spaceAuthority(status.channel)
-    return !space || preferences.spaceLevels[space] !== 'nothing'
+    return !space || !muted.has(space)
   })
 }

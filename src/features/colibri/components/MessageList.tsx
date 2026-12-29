@@ -281,13 +281,7 @@ export function MessageList({
         }
       />
       {away || inHistory ? (
-        <View
-          style={[
-            a.absolute,
-            a.align_center,
-            a.pointer_events_box_none,
-            {left: 0, right: 0, bottom: 12},
-          ]}>
+        <View style={[a.absolute, a.self_center, {bottom: 12}]}>
           <Button
             label={l`Jump to present`}
             size="small"

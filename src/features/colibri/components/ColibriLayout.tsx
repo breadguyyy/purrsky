@@ -14,6 +14,7 @@ import {isChatSectionRoute} from '#/lib/routes/helpers'
 import {type NavigationProp} from '#/lib/routes/types'
 import {atoms as a, useBreakpoints, useTheme, utils, web} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
+import {Bell2Off_Stroke2_Corner0_Rounded as BellOffIcon} from '#/components/icons/Bell'
 import {Group3_Stroke2_Corner0_Rounded as GroupIcon} from '#/components/icons/Group'
 import {Hashtag_Stroke2_Corner0_Rounded as HashIcon} from '#/components/icons/Hashtag'
 import {Inbox_Stroke2_Corner2_Rounded as InboxIcon} from '#/components/icons/Inbox'
@@ -36,6 +37,7 @@ import {
   useColibriCommunitiesQuery,
   useColibriSpaceLayoutQuery,
 } from '../state/queries'
+import {useColibriMutedPlaces} from '../state/unread'
 import {ChannelButton} from './ChannelButton'
 import {DirectMessagesItem} from './DirectMessagesItem'
 import {DirectMessagesSidebar, DM_SIDEBAR_WIDTH} from './DirectMessagesSidebar'
@@ -267,6 +269,7 @@ function SpaceRail({
   const t = useTheme()
   const navigation = useNavigation<NavigationProp>()
   const communities = useColibriCommunitiesQuery()
+  const muted = useColibriMutedPlaces()
   const local = useColibriLocal(state => state.selectedSpace)
   const lastChannels = useColibriLocal(state => state.lastChannelBySpace)
   const queryClient = useQueryClient()
@@ -322,6 +325,7 @@ function SpaceRail({
           key={community.did}
           community={community}
           selected={!directMessagesActive && local === community.did}
+          muted={muted}
           onPress={() => openSpace(community.did)}
         />
       ))}
@@ -366,16 +370,23 @@ function SpaceRail({
 function SpaceRailIcon({
   community,
   selected,
+  muted,
   onPress,
 }: {
   community: CommunityView
+  muted: ReadonlySet<string>
   selected: boolean
   onPress: () => void
 }) {
   const t = useTheme()
   const rightClick = useRightClickMenu()
   const layout = useColibriSpaceLayoutQuery(community.did)
-  const unread = layout.data?.unread.filter(isChannelUnread) ?? []
+  const spaceMuted = muted.has(community.did)
+  const unread =
+    !spaceMuted &&
+    layout.data?.unread.some(
+      status => isChannelUnread(status) && !muted.has(status.channel),
+    )
   const mentions =
     layout.data?.unread.reduce(
       (sum, status) => sum + status.unreadMentions,
@@ -432,7 +443,18 @@ function SpaceRailIcon({
             {mentions}
           </Text>
         </View>
-      ) : unread.length > 0 ? (
+      ) : spaceMuted ? (
+        <View
+          style={[
+            a.absolute,
+            a.rounded_full,
+            a.p_2xs,
+            t.atoms.bg,
+            {bottom: -4, right: -4},
+          ]}>
+          <BellOffIcon width={14} style={t.atoms.text_contrast_medium} />
+        </View>
+      ) : unread ? (
         <View
           style={[
             a.absolute,
@@ -466,6 +488,7 @@ function SpaceSidebar({
   const navigation = useNavigation<NavigationProp>()
   const layout = useColibriSpaceLayoutQuery(space)
   const voiceStates = useColibriLocal(state => state.voiceStates)
+  const muted = useColibriMutedPlaces()
 
   if (!space) {
     return (
@@ -552,8 +575,8 @@ function SpaceSidebar({
     return (
       <View key={entry.space} style={[a.mb_2xs]}>
         <ChannelButton
-          space={space}
-          channelRef={entry.space}
+          community={community}
+          channelView={entry}
           style={({hovered, pressed}) => [
             a.flex_row,
             a.align_center,
@@ -586,7 +609,9 @@ function SpaceSidebar({
               style={[a.text_xs, a.font_bold, {color: t.palette.primary_500}]}>
               {status.unreadMentions}
             </Text>
-          ) : status && isChannelUnread(status) ? (
+          ) : muted.has(entry.space) ? (
+            <BellOffIcon width={14} style={t.atoms.text_contrast_medium} />
+          ) : !muted.has(space) && status && isChannelUnread(status) ? (
             <View
               style={[
                 a.rounded_full,

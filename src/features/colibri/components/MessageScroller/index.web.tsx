@@ -30,6 +30,8 @@ const SCROLLER_STYLE: React.CSSProperties = {
   overflowX: 'hidden',
   overflowY: 'auto',
   overscrollBehavior: 'contain',
+  // Hovered rows should stack above their neighbors, not the jump button.
+  isolation: 'isolate',
 }
 
 /** Rows sit at the bottom while there are too few to fill the list. */

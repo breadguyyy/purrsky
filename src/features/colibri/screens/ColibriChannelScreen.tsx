@@ -43,6 +43,7 @@ import {
   useColibriSpaceThreadsQuery,
 } from '../state/queries'
 import {useColibriViewingChannel} from '../state/readCursors'
+import {canStartThread, useCreateColibriThreadMutation} from '../state/threads'
 import {useColibriChannelFeed} from '../state/useChannelFeed'
 import {useIsViewing} from '../state/useIsViewing'
 
@@ -95,8 +96,10 @@ function ChannelView({
   const canMoveMessages =
     !!viewer && (!!viewer.isOwner || channelPermissions.includes('thread.move'))
   const canCreateThread =
-    !!viewer &&
-    (!!viewer.isOwner || channelPermissions.includes('thread.create'))
+    !!layout.data &&
+    !!channelView &&
+    canStartThread(layout.data.community, channelView)
+  const create = useCreateColibriThreadMutation()
   const [replyTo, setReplyTo] = useState<MessageView | undefined>()
   const [editing, setEditing] = useState<MessageView | undefined>()
   const [profileTarget, setProfileTarget] = useState<
@@ -195,26 +198,14 @@ function ChannelView({
   const createThread = async () => {
     if (!runtime || !channelRef || !threadAnchor || !canCreateThread) return
     try {
-      const thread = await runtime.client.spaces.threads.create({
-        community: asColibriDid(space),
-        channel: asColibriSpaceRef(channelRef),
+      const thread = await create.mutateAsync({
+        space,
+        channel: channelRef,
         name: threadName.trim() || l`Thread`,
-        anchor: {
-          space: asColibriSpaceRef(channelRef),
-          did: asColibriDid(threadAnchor.author.did),
-          rkey: threadAnchor.rkey,
-        },
+        anchor: threadAnchor,
       })
       setThreadAnchor(undefined)
       setThreadName('')
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: colibriKeys.threads(channelRef),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: colibriKeys.spaceThreads(space),
-        }),
-      ])
       const key = spaceSkey(thread.space)
       if (key)
         navigation.navigate('ColibriThread', {space, channel, thread: key})
@@ -275,17 +266,14 @@ function ChannelView({
       return
     }
     try {
-      const thread = await runtime.client.spaces.threads.create({
-        community: asColibriDid(space),
-        channel: asColibriSpaceRef(channelRef),
+      const thread = await create.mutateAsync({
+        space,
+        channel: channelRef,
         name: threadName.trim() || l`Thread`,
       })
       const key = spaceSkey(thread.space)
       const moved = await moveSelected(thread.space)
       if (!moved) return
-      await queryClient.invalidateQueries({
-        queryKey: colibriKeys.spaceThreads(space),
-      })
       if (key)
         navigation.navigate('ColibriThread', {space, channel, thread: key})
     } catch (err) {
@@ -524,6 +512,7 @@ function ChannelView({
             <View style={[a.flex_row, a.gap_sm]}>
               <Button
                 label={l`Create thread`}
+                disabled={create.isPending}
                 size="small"
                 color="primary"
                 onPress={() =>
