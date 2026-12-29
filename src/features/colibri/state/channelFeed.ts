@@ -217,9 +217,17 @@ export class ColibriChannelFeed {
   }
 
   private onOutboxEvent(event: OutboxEvent) {
+    const {op} = event.entry
+    const destination =
+      op.t === 'forward'
+        ? op.to
+        : op.t === 'deleteThread'
+          ? op.thread
+          : op.channel
+    if (destination !== this.channel) return
+
     if (event.type === 'sent') {
       this.rollbacks.delete(event.entry.seq)
-      const {op} = event.entry
       // The live event can get here first, and it knows more than the send does.
       const delivered =
         op.t === 'send' &&

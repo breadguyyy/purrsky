@@ -1,4 +1,5 @@
 import {type MessageView} from '@colibri-social/sdk'
+import {type OutboxEvent} from '@colibri-social/sdk/outbox'
 
 import {ColibriChannelFeed} from './channelFeed'
 import {colibriEventBus} from './liveSync'
@@ -67,6 +68,63 @@ it('inserts a live message into the channel feed', async () => {
   expect(feed.getSnapshot().messages.map(entry => entry.rkey)).toEqual(['3abc'])
   expect(feed.getSnapshot().messages[0]?.text).toBe('hello live')
   feed.dispose()
+})
+
+it('only adds completed outbox messages to their destination channel', async () => {
+  const otherChannel =
+    'at:space/did:plc:space/social.colibri.beta.channel.text/3other'
+  const listeners = new Set<(event: OutboxEvent) => void>()
+  const base = makeRuntime()
+  const runtime = {
+    ...base,
+    outbox: {
+      ...base.outbox,
+      subscribe: (listener: (event: OutboxEvent) => void) => {
+        listeners.add(listener)
+        return () => listeners.delete(listener)
+      },
+    },
+  }
+  const first = new ColibriChannelFeed(runtime as never, community, channel)
+  const second = new ColibriChannelFeed(
+    runtime as never,
+    community,
+    otherChannel,
+  )
+  first.start()
+  second.start()
+  await Promise.resolve()
+  await Promise.resolve()
+
+  const emit = (event: OutboxEvent) => {
+    for (const listener of listeners) listener(event)
+  }
+  try {
+    emit({
+      type: 'sent',
+      entry: {seq: 1, op: {t: 'send', channel: otherChannel}},
+      message: {...message('sent', 'other channel'), channel: otherChannel},
+    } as OutboxEvent)
+    expect(first.getSnapshot().messages).toEqual([])
+    expect(second.getSnapshot().messages.map(item => item.rkey)).toEqual([
+      'sent',
+    ])
+
+    emit({
+      type: 'landedAfterDiscard',
+      entry: {seq: 2, op: {t: 'forward', from: otherChannel, to: channel}},
+      message: message('forwarded', 'forwarded here'),
+    } as OutboxEvent)
+    expect(first.getSnapshot().messages.map(item => item.rkey)).toEqual([
+      'forwarded',
+    ])
+    expect(second.getSnapshot().messages.map(item => item.rkey)).toEqual([
+      'sent',
+    ])
+  } finally {
+    first.dispose()
+    second.dispose()
+  }
 })
 
 it('marks only the selected channel through the latest message placement', async () => {
