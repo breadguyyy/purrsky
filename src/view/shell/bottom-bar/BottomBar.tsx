@@ -69,7 +69,7 @@ import {useAnalytics} from '#/analytics'
 import {useAvatarDecoration, useAvatarShape} from '#/features/avatarDecorations'
 import {
   useColibriHasUnread,
-  useColibriUnreadCount,
+  useColibriMentionCount,
 } from '#/features/colibri/state/unread'
 import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
 import {useActorStatus} from '#/features/liveNow'
@@ -88,9 +88,9 @@ export function BottomBar({navigation}: BottomTabBarProps) {
     useNavigationTabState()
   const numUnreadNotifications = useUnreadNotifications()
   const numUnreadMessages = useUnreadMessageCount()
-  const colibriUnreadCount = useColibriUnreadCount()
+  const colibriMentionCount = useColibriMentionCount()
   const colibriHasUnread = useColibriHasUnread()
-  const combinedUnreadCount = numUnreadMessages.count + colibriUnreadCount
+  const combinedUnreadCount = numUnreadMessages.count + colibriMentionCount
   const combinedUnreadLabel =
     combinedUnreadCount > 0
       ? combinedUnreadCount >= 100

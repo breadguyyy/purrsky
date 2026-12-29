@@ -7,6 +7,15 @@ import {type ColibriSpaceLayout} from './queries'
 
 type UnreadStatus = social.colibri.beta.channel.defs.UnreadStatus
 
+/** Count mentions rather than ordinary unread messages or inbox notifications. */
+export function countUnreadMentions(
+  statuses: readonly Pick<UnreadStatus, 'unreadMentions'>[] | undefined,
+) {
+  return (
+    statuses?.reduce((total, status) => total + status.unreadMentions, 0) ?? 0
+  )
+}
+
 /**
  * Whether a channel has messages the user can go and read. Voice channels have
  * a text chat this app doesn't show, so a dot for one could never be cleared.

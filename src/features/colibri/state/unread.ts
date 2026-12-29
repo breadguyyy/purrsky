@@ -1,6 +1,6 @@
 import {spaceAuthority} from '@colibri-social/lib'
 
-import {isChannelUnread} from './channelUnread'
+import {countUnreadMentions, isChannelUnread} from './channelUnread'
 import {
   useColibriPreferencesQuery,
   useColibriUnreadChannelsQuery,
@@ -10,6 +10,11 @@ import {
 /** Unread notifications: mentions, replies and anything else in the inbox. */
 export function useColibriUnreadCount(): number {
   return useColibriUnreadCountQuery().data ?? 0
+}
+
+/** Unread mentions for the numbered Chat badge, separate from inbox alerts. */
+export function useColibriMentionCount(): number {
+  return countUnreadMentions(useColibriUnreadChannelsQuery().data)
 }
 
 /** Space DIDs and full channel refs that should not light up an unread dot. */

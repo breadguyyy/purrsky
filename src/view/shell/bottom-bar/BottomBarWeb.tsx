@@ -68,7 +68,7 @@ import {IS_WEB_TOUCH_DEVICE} from '#/env'
 import {useAvatarDecoration, useAvatarShape} from '#/features/avatarDecorations'
 import {
   useColibriHasUnread,
-  useColibriUnreadCount,
+  useColibriMentionCount,
 } from '#/features/colibri/state/unread'
 import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
 import {accentForeground} from '#/features/themes/accentForeground'
@@ -92,9 +92,9 @@ export function BottomBarWeb() {
   const enableSquareAvatars = useEnableSquareAvatars()
 
   const unreadMessageCount = useUnreadMessageCount()
-  const colibriUnreadCount = useColibriUnreadCount()
+  const colibriMentionCount = useColibriMentionCount()
   const colibriHasUnread = useColibriHasUnread()
-  const combinedUnreadCount = unreadMessageCount.count + colibriUnreadCount
+  const combinedUnreadCount = unreadMessageCount.count + colibriMentionCount
   const combinedUnreadLabel =
     combinedUnreadCount > 0
       ? combinedUnreadCount >= 100

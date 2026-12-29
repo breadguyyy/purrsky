@@ -104,7 +104,7 @@ it('only adds completed outbox messages to their destination channel', async () 
       type: 'sent',
       entry: {seq: 1, op: {t: 'send', channel: otherChannel}},
       message: {...message('sent', 'other channel'), channel: otherChannel},
-    } as OutboxEvent)
+    } as unknown as OutboxEvent)
     expect(first.getSnapshot().messages).toEqual([])
     expect(second.getSnapshot().messages.map(item => item.rkey)).toEqual([
       'sent',
@@ -114,7 +114,7 @@ it('only adds completed outbox messages to their destination channel', async () 
       type: 'landedAfterDiscard',
       entry: {seq: 2, op: {t: 'forward', from: otherChannel, to: channel}},
       message: message('forwarded', 'forwarded here'),
-    } as OutboxEvent)
+    } as unknown as OutboxEvent)
     expect(first.getSnapshot().messages.map(item => item.rkey)).toEqual([
       'forwarded',
     ])

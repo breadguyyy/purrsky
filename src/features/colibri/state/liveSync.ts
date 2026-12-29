@@ -387,6 +387,16 @@ export function mountLiveSync(
           syncReads()
           return
         }
+        if (
+          notification.kind === 'mention' ||
+          notification.kind === 'reply' ||
+          notification.mentionRole
+        ) {
+          void queryClient.invalidateQueries({
+            queryKey: ['colibriUnreadChannels'],
+          })
+          invalidateSpace(notification.community)
+        }
         unseen.add(notification)
         changeUnreadCount(count => count + 1)
         return
