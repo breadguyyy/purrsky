@@ -258,6 +258,9 @@ importers:
       '@bsky.app/expo-background-notification-handler':
         specifier: link:./modules/expo-background-notification-handler
         version: link:modules/expo-background-notification-handler
+      '@bsky.app/expo-bergamot-translator':
+        specifier: link:./modules/expo-bergamot-translator
+        version: link:modules/expo-bergamot-translator
       '@bsky.app/expo-bluesky-gif-view':
         specifier: link:./modules/expo-bluesky-gif-view
         version: link:modules/expo-bluesky-gif-view

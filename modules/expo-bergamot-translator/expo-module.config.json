@@ -1,0 +1,11 @@
+{
+  "platforms": ["ios", "android"],
+  "ios": {
+    "modules": ["ExpoBergamotTranslatorModule"]
+  },
+  "android": {
+    "modules": [
+      "expo.modules.bergamottranslator.ExpoBergamotTranslatorModule"
+    ]
+  }
+}

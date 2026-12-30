@@ -48,6 +48,15 @@ Copyright 2022 The Noto Project Authors (https://github.com/notofonts/thai)
 
 The OG card build downloads Noto Sans Arabic, Hebrew, HK, JP, KR, SC, TC, and Thai from Fontsource. All are licensed under OFL 1.1. The CJK families reserve the name "Source."
 
+## Bergamot Translator
+
+**Paths:** `public/static/translation/v1/bergamot-translator.js`, `public/static/translation/v1/bergamot-translator.wasm`, and compiled into the iOS and Android apps by `modules/expo-bergamot-translator`
+**License:** Mozilla Public License, Version 2.0 — full text at [`licenses/MPL-2.0.txt`](./licenses/MPL-2.0.txt)
+
+The files are unmodified builds from Mozilla. Their source code is available at <https://github.com/mozilla/translations> (`inference/`), release v0.6.0. The apps are built from the same source, with the changes in `modules/expo-bergamot-translator/cpp/sources.cmake`.
+
+The engine includes [Marian](https://github.com/marian-nmt/marian-dev) (MIT), [SentencePiece](https://github.com/google/sentencepiece) (Apache-2.0), [Protocol Buffers](https://github.com/protocolbuffers/protobuf) (BSD-3-Clause), [intgemm](https://github.com/kpu/intgemm) (MIT), [ruy](https://github.com/google/ruy) (Apache-2.0), [cpuinfo](https://github.com/pytorch/cpuinfo) (BSD-2-Clause), [simd_utils](https://github.com/JishinMaster/simd_utils) (BSD-2-Clause), [sse2neon](https://github.com/DLTcollab/sse2neon) (MIT), [yaml-cpp](https://github.com/jbeder/yaml-cpp) (MIT), [spdlog](https://github.com/gabime/spdlog) (MIT), [faiss](https://github.com/facebookresearch/faiss) (MIT), [pathie-cpp](https://github.com/Quintus/pathie-cpp) (BSD-2-Clause) and [zlib](https://zlib.net) (Zlib).
+
 ## country-flag-icons
 
 **Path:** `assets/icons/flags/`

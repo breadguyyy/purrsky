@@ -64,6 +64,26 @@ is used. The script fails if the output would still import anything at runtime.
 The model weights and the ONNX Runtime wasm binaries are downloaded from the
 Hugging Face and jsDelivr CDNs on first use, not served from our origin.
 
+## build-translation-worker.mjs
+_(Witchsky-specific)_
+
+Run `pnpm translation:build` after changing
+`src/lib/translation/bergamot/translator.worker.ts` or anything it imports. It
+bundles the on-device translation worker into
+`public/static/translation/v1/worker.js`, which is checked in.
+
+The same directory holds Mozilla's Bergamot engine, unmodified: the JavaScript
+glue from the Firefox repository and the matching wasm.
+
+Browsers keep the engine for good, so an update of it goes in a new `v2`
+directory. Point `WORKER_URL` in `client.web.ts` and the script's `OUTPUT_DIR` at
+it, and change the URLs and hashes in the script. The native engine should be
+updated along with it, see `modules/expo-bergamot-translator/README.md`.
+
+The translation models are downloaded from Hugging Face on first use. To update
+them, change `MODEL_REVISION`, delete `src/lib/translation/bergamot/models.json`
+and run the script. It fails if a file is not one that Mozilla published.
+
 ## patch-package-to-pnpm.mjs
 _(Witchsky-specific)_
 

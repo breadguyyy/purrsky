@@ -22,6 +22,9 @@ const config = {
      * so ignoring the file still catches the changes that need a native build.
      */
     'src/components/ShareDialog/catalog.ts',
+    // Downloaded and built from the module's own, hashed, sources.
+    'modules/expo-bergamot-translator/build/**/*',
+    'modules/expo-bergamot-translator/android/.cxx/**/*',
   ],
   /*
    * The nano icon fonts are linked into the native binary, but the fingerprint

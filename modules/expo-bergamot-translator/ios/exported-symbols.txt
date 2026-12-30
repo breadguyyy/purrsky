@@ -1,0 +1,2 @@
+# The members of bergamot::Engine, see ../cpp/engine.h.
+__ZN8bergamot6Engine*

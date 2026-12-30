@@ -9,6 +9,7 @@ import {
   type TranslationFunction,
   type TranslationFunctionParams,
 } from '#/lib/translation'
+import {useModelDownloadProgress} from '#/lib/translation/bergamot/downloadProgress'
 import {
   codeToLanguageName,
   getPostLanguageTags,
@@ -123,12 +124,21 @@ export function TranslatedPost({
 
 function TranslationLoading() {
   const t = useTheme()
+  const {i18n} = useLingui()
+  const downloadProgress = useModelDownloadProgress()
 
   return (
     <View style={[a.gap_md, a.mt_sm, a.align_start]}>
       <View style={[a.flex_row, a.align_center, a.gap_xs]}>
         <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
-          <Trans>Translating</Trans>
+          {downloadProgress === null ? (
+            <Trans>Translating</Trans>
+          ) : (
+            <Trans>
+              Downloading translation model (
+              {i18n.number(downloadProgress, {style: 'percent'})})
+            </Trans>
+          )}
         </Text>
         <Loader size="xs" fill={t.atoms.text_contrast_medium.color} />
       </View>

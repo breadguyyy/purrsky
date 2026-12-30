@@ -6,6 +6,7 @@ import {
   type CommonNavigatorParams,
   type NativeStackScreenProps,
 } from '#/lib/routes/types'
+import {IS_BERGAMOT_SUPPORTED} from '#/lib/translation/bergamot/availability'
 import {
   codeToLanguageName,
   languageName,
@@ -56,7 +57,10 @@ export function LanguageSettingsScreen({}: Props) {
     {value: 'papago', label: l`Naver Papago`},
     {value: 'libreTranslate', label: l`LibreTranslate`},
     {value: 'mymemory', label: l`MyMemory (in-app)`},
-  ] as const
+    ...(IS_BERGAMOT_SUPPORTED
+      ? [{value: 'bergamot', label: l`Mozilla (on-device)`}]
+      : []),
+  ]
 
   // changing langPrefs causes a slow re-render, so we use a local state copy
   // and update that first to drive the UI on this screen to keep it snappy
@@ -374,7 +378,7 @@ export function LanguageSettingsScreen({}: Props) {
                       <Select.ItemText>{label}</Select.ItemText>
                     </Select.Item>
                   )}
-                  items={[...translationProviderItems]}
+                  items={translationProviderItems}
                 />
               </Select.Root>
               {translationServicePreference === 'libreTranslate' && (
@@ -394,6 +398,17 @@ export function LanguageSettingsScreen({}: Props) {
                     MyMemory translates posts in the app, including on the web.
                     Its free daily limit can be raised by setting an email in
                     Runes → Extra settings.
+                  </Trans>
+                </Text>
+              )}
+              {translationServicePreference === 'bergamot' && (
+                <Text style={[a.leading_snug]}>
+                  <Trans>
+                    Posts are translated on your device with the models Firefox
+                    uses, and their text is not sent anywhere. Each language is
+                    downloaded from Hugging Face the first time you need it,
+                    usually 20 to 45 MB, or twice that when neither language is
+                    English.
                   </Trans>
                 </Text>
               )}

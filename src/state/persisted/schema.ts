@@ -462,6 +462,7 @@ const schema = z.object({
     'papago',
     'libreTranslate',
     'mymemory',
+    'bergamot',
   ]),
   libreTranslateInstance: z.string().optional(),
   autoTranslatePosts: z.boolean().optional(),

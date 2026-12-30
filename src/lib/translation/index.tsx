@@ -12,6 +12,8 @@ import {
   useTranslationServicePreference,
 } from '#/state/preferences/translation-service-preference'
 import {IS_ANDROID, IS_IOS, IS_TRANSLATION_SUPPORTED} from '#/env'
+import {useBergamotTranslate} from './bergamot'
+import {IS_BERGAMOT_SUPPORTED} from './bergamot/availability'
 import {resolveTranslationEngine} from './engine'
 import {translateWithMyMemory} from './mymemory'
 import {TranslationStateProvider} from './state'
@@ -96,7 +98,8 @@ async function attemptTranslation(
 /**
  * Native translation. Attempts on-device translation using Apple Translation
  * (iOS 18+) or Google ML Kit (Android), and uses MyMemory when it is the
- * chosen provider or when the translation is automatic.
+ * chosen provider or when the translation is automatic. Mozilla's models take
+ * over both when they are the chosen provider.
  *
  * Falls back to the configured translator service (Google by default) when
  * neither is available.
@@ -109,6 +112,7 @@ export function Provider({children}: React.PropsWithChildren<unknown>) {
   const googleTranslate = useGoogleTranslate()
   const provider = useTranslationServicePreference()
   const email = useMymemoryEmail()
+  const translateWithBergamot = useBergamotTranslate()
 
   const resolveEngine = useCallback(
     (params: TranslationFunctionParams) =>
@@ -118,6 +122,7 @@ export function Provider({children}: React.PropsWithChildren<unknown>) {
             isAuto: Boolean(params.isAuto),
             provider,
             isOnDeviceSupported: IS_TRANSLATION_SUPPORTED,
+            isBergamotSupported: IS_BERGAMOT_SUPPORTED,
           }),
     [provider],
   )
@@ -129,7 +134,9 @@ export function Provider({children}: React.PropsWithChildren<unknown>) {
 
   const translateInline = useCallback(
     async (params: TranslationFunctionParams): Promise<TranslationResult> => {
-      if (resolveEngine(params) === 'mymemory') {
+      const engine = resolveEngine(params)
+      if (engine === 'bergamot') return translateWithBergamot(params)
+      if (engine === 'mymemory') {
         return translateWithMyMemory({
           text: params.text,
           targetLanguage: params.expectedTargetLanguage,
@@ -166,7 +173,7 @@ export function Provider({children}: React.PropsWithChildren<unknown>) {
         throw new Error(errorMessage)
       }
     },
-    [email, langPrefs.appLanguage, l, resolveEngine],
+    [email, langPrefs.appLanguage, l, resolveEngine, translateWithBergamot],
   )
 
   const openExternal = useCallback(

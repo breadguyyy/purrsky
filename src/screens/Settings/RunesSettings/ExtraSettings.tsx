@@ -41,6 +41,7 @@ import {
   useAutoTranslatePosts,
   useMymemoryEmail,
   useSetAutoTranslatePosts,
+  useTranslationServicePreference,
 } from '#/state/preferences/translation-service-preference'
 import * as SettingsList from '#/screens/Settings/components/SettingsList'
 import {atoms as a, useAlf} from '#/alf'
@@ -101,6 +102,7 @@ export function RunesExtraSettingsScreen() {
   const tidSuffix = useTidSuffix()
   const setTidSuffixControl = Dialog.useDialogControl()
   const autoTranslate = useAutoTranslatePosts()
+  const translationService = useTranslationServicePreference()
   const setAutoTranslate = useSetAutoTranslatePosts()
   const mymemoryEmail = useMymemoryEmail()
   const mymemoryEmailControl = Dialog.useDialogControl()
@@ -292,13 +294,22 @@ export function RunesExtraSettingsScreen() {
       </Toggle.Item>
       <SettingsList.Item>
         <Admonition type="info" style={[a.flex_1]}>
-          <Trans>
-            Posts translate in place a moment after they scroll into view, using
-            the free MyMemory service. Post text is sent to
-            mymemory.translated.net to be translated, and its daily limit means
-            only a few hundred posts a day. Without an email it is about a tenth
-            of that.
-          </Trans>
+          {translationService === 'bergamot' ? (
+            <Trans>
+              Posts translate in place a moment after they scroll into view, on
+              your device. A model of 20 to 45 MB is downloaded from Hugging
+              Face for each new language that shows up in your feeds.
+            </Trans>
+          ) : (
+            <Trans>
+              Posts translate in place a moment after they scroll into view,
+              using the free MyMemory service. Post text is sent to
+              mymemory.translated.net to be translated, and its daily limit
+              means only a few hundred posts a day. Without an email it is about
+              a tenth of that. To translate on your device instead, choose
+              Mozilla as the translation provider in Languages settings.
+            </Trans>
+          )}
         </Admonition>
       </SettingsList.Item>
       <SettingsList.Item>
