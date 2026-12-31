@@ -4,8 +4,24 @@
 # variables; see ExpoBergamotTranslator.podspec.
 set -euo pipefail
 
-# Xcode does not read the shell profile that puts Homebrew on the PATH.
-export PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+# Xcode exports all of the pod's build settings. Many of them change what CMake
+# and the compiler do, and clang refuses to run when it finds the deployment
+# targets of several platforms, so start over with only what is needed here.
+# The system directories come first to get the compilers that look up the SDK,
+# and Homebrew's last because Xcode does not read the shell profile.
+if [ -z "${BERGAMOT_CLEAN_ENV:-}" ]; then
+  exec env -i \
+    BERGAMOT_CLEAN_ENV=1 \
+    HOME="$HOME" \
+    TMPDIR="${TMPDIR:-/tmp}" \
+    PATH="/usr/bin:/bin:/usr/sbin:/sbin:$PATH:/opt/homebrew/bin:/usr/local/bin" \
+    ${DEVELOPER_DIR:+DEVELOPER_DIR="$DEVELOPER_DIR"} \
+    PLATFORM_NAME="$PLATFORM_NAME" \
+    ARCHS="$ARCHS" \
+    IPHONEOS_DEPLOYMENT_TARGET="$IPHONEOS_DEPLOYMENT_TARGET" \
+    /bin/bash "$0"
+fi
+
 if ! command -v cmake > /dev/null; then
   echo "error: CMake is needed to build the translation engine: brew install cmake"
   exit 1
@@ -14,10 +30,6 @@ fi
 module_dir=$(cd "$(dirname "$0")/.." && pwd -P)
 out_dir="$module_dir/build/ios/$PLATFORM_NAME"
 mkdir -p "$out_dir"
-
-# Xcode exports its settings for the pod's own compiler calls. They would leak
-# into CMake's.
-unset SDKROOT LD CC CXX CFLAGS CXXFLAGS LDFLAGS
 
 target_suffix=""
 if [ "$PLATFORM_NAME" = iphonesimulator ]; then target_suffix="-simulator"; fi
