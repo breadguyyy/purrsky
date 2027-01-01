@@ -1,3 +1,4 @@
+import {useMemo} from 'react'
 import {spaceAuthority} from '@colibri-social/lib'
 
 import {countUnreadMentions, isChannelUnread} from './channelUnread'
@@ -20,16 +21,18 @@ export function useColibriMentionCount(): number {
 /** Space DIDs and full channel refs that should not light up an unread dot. */
 export function useColibriMutedPlaces() {
   const preferences = useColibriPreferencesQuery().data
-  const muted = new Set<string>()
-  if (preferences) {
-    for (const [space, level] of Object.entries(preferences.spaceLevels)) {
-      if (level === 'nothing') muted.add(space)
+  return useMemo(() => {
+    const muted = new Set<string>()
+    if (preferences) {
+      for (const [space, level] of Object.entries(preferences.spaceLevels)) {
+        if (level === 'nothing') muted.add(space)
+      }
+      for (const {subject} of preferences.mutes) {
+        if (subject.kind === 'channel') muted.add(subject.channel)
+      }
     }
-    for (const {subject} of preferences.mutes) {
-      if (subject.kind === 'channel') muted.add(subject.channel)
-    }
-  }
-  return muted
+    return muted
+  }, [preferences])
 }
 
 /**
