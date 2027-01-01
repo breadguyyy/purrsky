@@ -14,6 +14,7 @@ permissions:
 
 jobs:
   deploy:
+    if: github.repository == 'uwx/purrsky' || vars.ENABLE_WEB_DEPLOY == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:

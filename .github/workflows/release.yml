@@ -52,7 +52,7 @@ on:
           every ABI in android/gradle.properties. The APK is universal, so
           limiting this only drops architectures some devices cannot use.
         required: false
-        default: "armeabi-v7a,arm64-v8a"
+        default: "arm64-v8a"
 
 concurrency:
   group: release-${{ github.ref }}
@@ -260,7 +260,7 @@ jobs:
       - name: Build
         working-directory: android
         env:
-          ARCHITECTURES: ${{ inputs.architectures || 'armeabi-v7a,arm64-v8a' }}
+          ARCHITECTURES: ${{ inputs.architectures || 'arm64-v8a' }}
         run: |
           args=()
           if [ -n "$ARCHITECTURES" ]; then
@@ -289,7 +289,7 @@ jobs:
 
   ios:
     needs: version
-    if: inputs.targets != 'android'
+    if: github.event_name == 'workflow_dispatch' && inputs.targets != 'android'
     # Two IPAs from one job: `modern` links react-native-executorch and so
     # requires iOS 17.0, `legacy` leaves it out of autolinking
     # (react-native.config.js) and keeps the Expo SDK default of 16.4 for
