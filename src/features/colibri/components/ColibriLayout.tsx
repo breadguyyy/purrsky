@@ -19,6 +19,7 @@ import {Bell2Off_Stroke2_Corner0_Rounded as BellOffIcon} from '#/components/icon
 import {Group3_Stroke2_Corner0_Rounded as GroupIcon} from '#/components/icons/Group'
 import {Hashtag_Stroke2_Corner0_Rounded as HashIcon} from '#/components/icons/Hashtag'
 import {Inbox_Stroke2_Corner2_Rounded as InboxIcon} from '#/components/icons/Inbox'
+import {MicrophoneOff_Stroke2_Corner2_Rounded as MicOffIcon} from '#/components/icons/Microphone'
 import {PlusLarge_Stroke2_Corner0_Rounded as PlusIcon} from '#/components/icons/Plus'
 import {SpeakerVolumeFull_Stroke2_Corner0_Rounded as VoiceIcon} from '#/components/icons/Speaker'
 import {TimesLarge_Stroke2_Corner0_Rounded as CloseIcon} from '#/components/icons/Times'
@@ -570,6 +571,9 @@ function SpaceSidebar({
       member.nickname || member.actor.displayName || member.actor.handle,
     ]),
   )
+  const memberAvatars = new Map<string, string | undefined>(
+    members.map(member => [member.actor.did, member.actor.avatar]),
+  )
 
   const renderChannel = (entry: ChannelView) => {
     const key = spaceSkey(entry.space)
@@ -627,16 +631,74 @@ function SpaceSidebar({
             />
           ) : null}
         </ChannelButton>
-        {voice.map(({did, state}) => (
-          <DecoratedName
-            key={did}
-            did={did}
-            numberOfLines={1}
-            title={`${memberNames.get(did) ?? did}${state?.muted ? ' (muted)' : ''}`}
-            style={[a.pl_xl, a.text_xs, t.atoms.text_contrast_medium]}>
-            {`${memberNames.get(did) ?? did}${state?.muted ? ' (muted)' : ''}`}
-          </DecoratedName>
-        ))}
+        {voice.map(({did, state}) => {
+          const name = memberNames.get(did) ?? did
+          const avatar = memberAvatars.get(did)
+          const live = !!(state?.screen || state?.camera)
+          return (
+            <View
+              key={did}
+              style={[
+                a.flex_row,
+                a.align_center,
+                a.gap_sm,
+                a.pl_xl,
+                a.pr_sm,
+                a.py_2xs,
+              ]}>
+              <View
+                style={[
+                  a.rounded_full,
+                  a.overflow_hidden,
+                  a.align_center,
+                  a.justify_center,
+                  {width: 24, height: 24},
+                  t.atoms.bg_contrast_25,
+                ]}>
+                {avatar ? (
+                  <Image
+                    source={{uri: avatar}}
+                    style={{width: 24, height: 24}}
+                    contentFit="cover"
+                  />
+                ) : (
+                  <Text style={[a.text_xs, a.font_bold]}>
+                    {name.slice(0, 1).toUpperCase()}
+                  </Text>
+                )}
+              </View>
+              <DecoratedName
+                did={did}
+                numberOfLines={1}
+                title={`${name}${state?.muted ? ' (muted)' : ''}`}
+                style={[a.flex_1, a.text_xs, t.atoms.text_contrast_medium]}>
+                {name}
+              </DecoratedName>
+              {live ? (
+                <View
+                  style={[
+                    a.rounded_xs,
+                    {
+                      backgroundColor: t.palette.negative_500,
+                      paddingHorizontal: 4,
+                      paddingVertical: 1,
+                    },
+                  ]}>
+                  <Text
+                    style={[
+                      a.text_2xs,
+                      a.font_semi_bold,
+                      {color: t.palette.white},
+                    ]}>
+                    LIVE
+                  </Text>
+                </View>
+              ) : state?.muted || state?.serverMuted ? (
+                <MicOffIcon width={14} style={t.atoms.text_contrast_medium} />
+              ) : null}
+            </View>
+          )
+        })}
       </View>
     )
   }
