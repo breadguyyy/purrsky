@@ -309,6 +309,7 @@ const ThreadItemTreePostInner = memo(function ThreadItemTreePostInner({
   onPostSuccess?: (data: OnPostSuccessData) => void
   threadgateRecord?: app.bsky.feed.threadgate.Main
 }): React.ReactNode {
+  const t = useTheme()
   const {openComposer} = useOpenComposer()
   const {currentAccount} = useSession()
 
@@ -426,6 +427,17 @@ const ThreadItemTreePostInner = memo(function ThreadItemTreePostInner({
                 <ThreadItemTreeReplyChildReplyLine item={item} />
                 <View style={[a.flex_1]}>
                   {/* Keep the branch centered on the single-line header. */}
+                  {item.seeThrough && (
+                    <Text
+                      style={[
+                        a.text_xs,
+                        a.font_semi_bold,
+                        a.pb_2xs,
+                        t.atoms.text_contrast_medium,
+                      ]}>
+                      <Trans>Blocked - shown anonymously</Trans>
+                    </Text>
+                  )}
                   {topic && <PostTopic value={topic} />}
                   <PostAlerts
                     post={post}

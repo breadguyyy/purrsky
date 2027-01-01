@@ -2,9 +2,13 @@ import {useCallback, useMemo, useState} from 'react'
 import {type AtUriString} from '@atproto/syntax'
 import {useQueries, useQuery, useQueryClient} from '@tanstack/react-query'
 
+import {useDeferredEnable} from '#/lib/hooks/useDeferredEnable'
+import {useConstellationEnabled} from '#/state/preferences/constellation-enabled'
+import {useConstellationInstance} from '#/state/preferences/constellation-instance'
 import {useModerationOpts} from '#/state/preferences/moderation-opts'
 import {useSeeThroughBlocks} from '#/state/preferences/see-through-blocks'
 import {useSlingshotInstance} from '#/state/preferences/slingshot-instance'
+import {STALE} from '#/state/queries'
 import {
   type ThreadView,
   useThreadPreferences,
@@ -23,6 +27,13 @@ import {
   TREE_VIEW_BF,
 } from '#/state/queries/usePostThread/const'
 import {type PostThreadContextType} from '#/state/queries/usePostThread/context'
+import {
+  appendDetachedReplies,
+  fetchDetachedReplies,
+  fetchSeveredParents,
+  getReplyParentUri,
+  prependRecoveredParents,
+} from '#/state/queries/usePostThread/nuclearBlockRecovery'
 import {
   createCacheMutator,
   getThreadPlaceholder,
@@ -44,7 +55,9 @@ import {
 } from '#/state/queries/usePostThread/types'
 import {getThreadgateRecord} from '#/state/queries/usePostThread/utils'
 import * as views from '#/state/queries/usePostThread/views'
+import {createQueryKey} from '#/state/queries/util'
 import {useAppviewClient, useSession} from '#/state/session'
+import {getPublicAppviewClient} from '#/state/session/clients'
 import {useMergeThreadgateHiddenReplies} from '#/state/threadgate-hidden-replies'
 import {useBreakpoints} from '#/alf'
 import {IS_WEB} from '#/env'
@@ -210,17 +223,19 @@ export function usePostThread({
   const thread = useMemo(() => query.data?.thread || [], [query.data?.thread])
 
   /*
-   * A blocked reply or parent comes back as a tombstone. The anonymous thread
-   * carries the same item with no viewer, so its posts simply get swapped in
-   * before traversal turns them into `threadPostBlocked`.
+   * A blocked reply or parent comes back as a tombstone or is omitted outright.
+   * The anonymous thread carries the same items without viewer blocks, and
+   * recovery helpers fill in any ancestors or direct replies severed by nuclear
+   * blocks.
    */
   const seeThroughBlocks = useSeeThroughBlocks()
+  const constellationEnabled = useConstellationEnabled()
+  const constellationInstance = useConstellationInstance()
   const blockedUris = thread
     .filter(
       item => item.value.$type === 'app.bsky.unspecced.defs#threadItemBlocked',
     )
     .map(item => item.uri)
-  const hasBlockedItems = blockedUris.length > 0
   const anonThreadQuery = useUnblockedThreadQuery({
     anchor,
     params: {
@@ -228,7 +243,7 @@ export function usePostThread({
       below,
       sort,
     },
-    enabled: seeThroughBlocks && hasBlockedItems,
+    enabled: seeThroughBlocks && query.isSuccess,
   })
   /*
    * The anonymous thread can still come back blocked: the AppView hides a
@@ -246,7 +261,7 @@ export function usePostThread({
         .map(r => r.data)
         .filter((p): p is app.bsky.feed.defs.PostView => Boolean(p)),
   })
-  const anonThread = useMemo(
+  const baseThread = useMemo(
     () =>
       mergeAnonPosts(
         swapInAnonThread(thread, anonThreadQuery.data?.thread),
@@ -254,13 +269,112 @@ export function usePostThread({
       ),
     [thread, anonThreadQuery.data?.thread, anonPosts],
   )
-  const threadgate = useMemo(
-    () => query.data?.threadgate,
-    [query.data?.threadgate],
+  const baseUris = useMemo(
+    () => new Set(baseThread.thread.map(item => item.uri)),
+    [baseThread.thread],
   )
   const hasOtherThreadItems = useMemo(
     () => !!query.data?.hasOtherReplies,
     [query.data?.hasOtherReplies],
+  )
+  const topMissingParentUri = useMemo(() => {
+    if (!seeThroughBlocks) return undefined
+    const top = baseThread.thread[0]
+    if (!top || top.depth > 0) return undefined
+    if (top.value.$type !== 'app.bsky.unspecced.defs#threadItemPost') {
+      return undefined
+    }
+    if (top.value.moreParents) return undefined
+    const parentUri = getReplyParentUri(top.value.post)
+    return parentUri && !baseUris.has(parentUri) ? parentUri : undefined
+  }, [seeThroughBlocks, baseThread.thread, baseUris])
+  const severedParentsEnabled = useDeferredEnable(
+    Boolean(seeThroughBlocks && topMissingParentUri),
+  )
+  const severedParentsQuery = useQuery({
+    queryKey: createQueryKey('see-through-blocks-parents', {
+      anchor,
+      startParentUri: topMissingParentUri,
+    }),
+    staleTime: STALE.MINUTES.FIVE,
+    enabled: severedParentsEnabled,
+    queryFn: () =>
+      fetchSeveredParents({
+        client: getPublicAppviewClient(),
+        slingshot,
+        startParentUri: topMissingParentUri!,
+        existingUris: baseUris,
+      }),
+  })
+  const anchorItem = useMemo(
+    () =>
+      baseThread.thread.find(
+        item =>
+          item.depth === 0 &&
+          item.value.$type === 'app.bsky.unspecced.defs#threadItemPost',
+      ),
+    [baseThread.thread],
+  )
+  const anchorAuthorDid =
+    anchorItem?.value.$type === 'app.bsky.unspecced.defs#threadItemPost'
+      ? anchorItem.value.post.author.did
+      : undefined
+  const anchorWasBlocked = useMemo(
+    () =>
+      thread.some(
+        item =>
+          item.depth === 0 &&
+          item.value.$type === 'app.bsky.unspecced.defs#threadItemBlocked',
+      ),
+    [thread],
+  )
+  const anchorMoreReplies =
+    anchorItem?.value.$type === 'app.bsky.unspecced.defs#threadItemPost'
+      ? (anchorItem.value.moreReplies ?? 0)
+      : 0
+  const isCompleteThread = !hasOtherThreadItems && anchorMoreReplies === 0
+  const baseLoaded =
+    query.isSuccess && (!seeThroughBlocks || !anonThreadQuery.isPending)
+  const detachedRepliesEnabled = useDeferredEnable(
+    Boolean(
+      seeThroughBlocks &&
+        constellationEnabled &&
+        baseLoaded &&
+        anchor &&
+        anchorAuthorDid,
+    ),
+  )
+  const detachedRepliesQuery = useQuery({
+    queryKey: createQueryKey('see-through-blocks-detached-replies', {
+      anchor,
+      constellationInstance,
+      isCompleteThread,
+      anchorWasBlocked,
+    }),
+    staleTime: STALE.MINUTES.FIVE,
+    enabled: detachedRepliesEnabled,
+    queryFn: () =>
+      fetchDetachedReplies({
+        constellationInstance,
+        client: getPublicAppviewClient(),
+        anchor: anchor!,
+        anchorAuthorDid: anchorAuthorDid!,
+        existingUris: baseUris,
+        isCompleteThread,
+        anchorWasBlocked,
+      }),
+  })
+  const anonThread = useMemo(
+    () =>
+      appendDetachedReplies(
+        prependRecoveredParents(baseThread, severedParentsQuery.data),
+        detachedRepliesQuery.data ?? [],
+      ),
+    [baseThread, severedParentsQuery.data, detachedRepliesQuery.data],
+  )
+  const threadgate = useMemo(
+    () => query.data?.threadgate,
+    [query.data?.threadgate],
   )
   const [otherItemsVisible, setOtherItemsVisible] = useState(false)
 
@@ -385,13 +499,15 @@ export function usePostThread({
      * Set explicitly either way: the items are cache objects, so a stale
      * `true` would otherwise survive turning the rune back off.
      */
-    for (const item of result.threadItems) {
-      if (item.type === 'threadPost') {
-        const seenThrough = swapped.swapped.has(item.uri)
-        item.seeThrough = seenThrough
-        item.seeThroughCauses = seenThrough
-          ? blockCausesFromViewer(blockedViewers.get(item.uri))
-          : undefined
+    for (const subset of [result.threadItems, result.otherThreadItems]) {
+      for (const item of subset) {
+        if (item.type === 'threadPost') {
+          const seenThrough = swapped.swapped.has(item.uri)
+          item.seeThrough = seenThrough
+          item.seeThroughCauses = seenThrough
+            ? blockCausesFromViewer(blockedViewers.get(item.uri))
+            : undefined
+        }
       }
     }
     return result

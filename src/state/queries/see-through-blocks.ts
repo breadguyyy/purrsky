@@ -338,6 +338,7 @@ export async function fetchThreadAnon(
 }
 
 export type UnblockedThreadParams = {
+  above?: boolean
   branchingFactor?: number
   below?: number
   sort?: app.bsky.unspecced.getPostThreadV2.$Params['sort']

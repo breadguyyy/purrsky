@@ -603,7 +603,7 @@ export const defaults: Schema = {
   pasteToLinkEnabled: false,
   constellationEnabled: true,
   directFetchRecords: false,
-  seeThroughBlocks: false,
+  seeThroughBlocks: true,
   showTealNowPlaying: true,
   renderBridgedHtml: true,
   showBiteButton: true,

@@ -6,6 +6,14 @@ type PostView = app.bsky.feed.defs.PostView
 const BLOCKED = 'app.bsky.unspecced.defs#threadItemBlocked'
 const POST = 'app.bsky.unspecced.defs#threadItemPost'
 
+function getReplyParentUri(item: ThreadItems[number]): string | undefined {
+  if (item.value.$type !== POST) return undefined
+  const record = item.value.post.record as
+    | {reply?: {parent?: {uri?: string}}}
+    | undefined
+  return record?.reply?.parent?.uri
+}
+
 /**
  * Replace blocked items with the same item from an anonymous thread response.
  *
@@ -21,10 +29,10 @@ export function swapInAnonThread(
   anonThread: ThreadItems | undefined,
 ): {thread: ThreadItems; swapped: Set<string>} {
   const swapped = new Set<string>()
-  if (!anonThread?.length) return {thread, swapped}
+  if (!thread.length || !anonThread?.length) return {thread, swapped}
 
   const anonByUri = new Map(anonThread.map(item => [item.uri, item]))
-  const next = thread.map(item => {
+  const replaced = thread.map(item => {
     if (item.value.$type !== BLOCKED) {
       return item
     }
@@ -35,7 +43,83 @@ export function swapInAnonThread(
     swapped.add(item.uri)
     return {...replacement, depth: item.depth}
   })
-  return {thread: next, swapped}
+
+  let parents = replaced.filter(item => item.depth < 0)
+  const anchorItems = replaced.filter(item => item.depth === 0)
+  const replies = replaced.filter(item => item.depth > 0)
+  const presentUris = new Set(replaced.map(item => item.uri))
+
+  // Restore missing ancestors (depth < 0)
+  const anonParents = anonThread.filter(
+    item => item.depth < 0 && item.value.$type === POST,
+  )
+  if (anonParents.some(item => !presentUris.has(item.uri))) {
+    const existingParentsByUri = new Map(parents.map(item => [item.uri, item]))
+    const mergedParents: ThreadItems = []
+    for (const anonParent of anonParents) {
+      const existing = existingParentsByUri.get(anonParent.uri)
+      if (existing && existing.value.$type !== BLOCKED) {
+        mergedParents.push(existing)
+        existingParentsByUri.delete(anonParent.uri)
+      } else {
+        mergedParents.push(anonParent)
+        swapped.add(anonParent.uri)
+        presentUris.add(anonParent.uri)
+        existingParentsByUri.delete(anonParent.uri)
+      }
+    }
+    for (const leftover of existingParentsByUri.values()) {
+      mergedParents.push(leftover)
+    }
+    parents = mergedParents
+  }
+
+  // Restore missing reply subtrees (depth > 0)
+  for (let i = 0; i < anonThread.length; i++) {
+    const anonItem = anonThread[i]
+    if (anonItem.depth <= 0) continue
+    if (anonItem.value.$type !== POST || presentUris.has(anonItem.uri)) continue
+
+    // Extract the contiguous pre-order DFS subtree starting at i
+    const subtree: ThreadItems = [anonItem]
+    let j = i + 1
+    while (j < anonThread.length && anonThread[j].depth > anonItem.depth) {
+      const child = anonThread[j]
+      if (child.value.$type === POST && !presentUris.has(child.uri)) {
+        subtree.push(child)
+      }
+      j++
+    }
+    i = j - 1
+
+    if (anonItem.depth === 1) {
+      for (const node of subtree) {
+        replies.push(node)
+        presentUris.add(node.uri)
+        swapped.add(node.uri)
+      }
+    } else {
+      const parentUri = getReplyParentUri(anonItem)
+      if (!parentUri) continue
+      const pIdx = replies.findIndex(r => r.uri === parentUri)
+      if (pIdx === -1) continue
+
+      const parentDepth = replies[pIdx].depth
+      let endIdx = pIdx
+      while (endIdx + 1 < replies.length && replies[endIdx + 1].depth > parentDepth) {
+        endIdx++
+      }
+      const delta = parentDepth + 1 - anonItem.depth
+      const adjusted = subtree.map(node => ({...node, depth: node.depth + delta}))
+      replies.splice(endIdx + 1, 0, ...adjusted)
+      for (const node of adjusted) {
+        presentUris.add(node.uri)
+        swapped.add(node.uri)
+      }
+    }
+  }
+
+  return {thread: [...parents, ...anchorItems, ...replies], swapped}
 }
 
 /**

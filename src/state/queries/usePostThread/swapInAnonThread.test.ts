@@ -79,3 +79,76 @@ describe('mergeAnonPosts', () => {
     expect(result.thread[0].value.$type).toBe(POST)
   })
 })
+
+function postWithParent(uri: string, depth: number, parentUri?: string) {
+  return {
+    uri,
+    depth,
+    value: {
+      $type: POST,
+      post: {
+        uri,
+        record: parentUri ? {reply: {parent: {uri: parentUri}}} : {},
+      },
+    },
+  } as never
+}
+
+describe('swapInAnonThread nuclear-block merging', () => {
+  it('restores missing ancestors while preserving signed-in parents', () => {
+    const signedIn = [post('p1', -1), post('anchor', 0)]
+    const anon = [post('root', -2), post('p1', -1), post('anchor', 0)]
+    const result = swapInAnonThread(signedIn, anon)
+    expect(result.thread.map(i => [i.uri, i.depth])).toEqual([
+      ['root', -2],
+      ['p1', -1],
+      ['anchor', 0],
+    ])
+    expect(result.thread[1]).toBe(signedIn[0])
+    expect(result.swapped).toEqual(new Set(['root']))
+  })
+
+  it('splices missing depth-1 and nested depth-2+ reply subtrees', () => {
+    const signedIn = [
+      postWithParent('anchor', 0),
+      postWithParent('r1', 1, 'anchor'),
+    ]
+    const anon = [
+      postWithParent('anchor', 0),
+      postWithParent('r1', 1, 'anchor'),
+      postWithParent('r1a', 2, 'r1'),
+      postWithParent('r1b', 3, 'r1a'),
+      postWithParent('r2', 1, 'anchor'),
+      postWithParent('r2a', 2, 'r2'),
+    ]
+    const result = swapInAnonThread(signedIn, anon)
+    expect(result.thread.map(i => [i.uri, i.depth])).toEqual([
+      ['anchor', 0],
+      ['r1', 1],
+      ['r1a', 2],
+      ['r1b', 3],
+      ['r2', 1],
+      ['r2a', 2],
+    ])
+    expect(result.swapped).toEqual(new Set(['r1a', 'r1b', 'r2', 'r2a']))
+  })
+
+  it('adjusts spliced subtree depths relative to existing parent depth', () => {
+    const signedIn = [
+      postWithParent('anchor', 0),
+      postWithParent('r1', 2, 'anchor'),
+    ]
+    const anon = [
+      postWithParent('anchor', 0),
+      postWithParent('r1', 1, 'anchor'),
+      postWithParent('r1a', 2, 'r1'),
+    ]
+    const result = swapInAnonThread(signedIn, anon)
+    expect(result.thread.map(i => [i.uri, i.depth])).toEqual([
+      ['anchor', 0],
+      ['r1', 2],
+      ['r1a', 3],
+    ])
+    expect(result.swapped).toEqual(new Set(['r1a']))
+  })
+})
