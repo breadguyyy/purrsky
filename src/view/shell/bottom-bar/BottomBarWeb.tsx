@@ -66,10 +66,7 @@ import {useAgeAssurance} from '#/ageAssurance'
 import {useAnalytics} from '#/analytics'
 import {IS_WEB_TOUCH_DEVICE} from '#/env'
 import {useAvatarDecoration, useAvatarShape} from '#/features/avatarDecorations'
-import {
-  useColibriHasUnread,
-  useColibriMentionCount,
-} from '#/features/colibri/state/unread'
+import {useColibriMentionCount} from '#/features/colibri/state/unread'
 import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
 import {accentForeground} from '#/features/themes/accentForeground'
 import {router} from '#/routes'
@@ -93,7 +90,6 @@ export function BottomBarWeb() {
 
   const unreadMessageCount = useUnreadMessageCount()
   const colibriMentionCount = useColibriMentionCount()
-  const colibriHasUnread = useColibriHasUnread()
   const combinedUnreadCount = unreadMessageCount.count + colibriMentionCount
   const combinedUnreadLabel =
     combinedUnreadCount > 0
@@ -225,33 +221,15 @@ export function BottomBarWeb() {
                   {({isActive}) => {
                     const Icon = isActive ? MessageFilled : Message
                     return (
-                      <View style={[a.relative, a.self_center]}>
-                        <Icon
-                          aria-hidden={true}
-                          width={iconWidth - 1}
-                          style={[
-                            styles.ctrlIcon,
-                            t.atoms.text,
-                            styles.messagesIcon,
-                          ]}
-                        />
-                        {colibriHasUnread ? (
-                          <View
-                            style={[
-                              a.absolute,
-                              a.rounded_full,
-                              {
-                                width: 8,
-                                height: 8,
-                                right: -1,
-                                bottom: -1,
-                                backgroundColor: t.palette.primary_500,
-                                zIndex: 30,
-                              },
-                            ]}
-                          />
-                        ) : null}
-                      </View>
+                      <Icon
+                        aria-hidden={true}
+                        width={iconWidth - 1}
+                        style={[
+                          styles.ctrlIcon,
+                          t.atoms.text,
+                          styles.messagesIcon,
+                        ]}
+                      />
                     )
                   }}
                 </NavItem>

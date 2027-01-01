@@ -67,10 +67,7 @@ import {Text} from '#/components/Typography'
 import {useAgeAssurance} from '#/ageAssurance'
 import {useAnalytics} from '#/analytics'
 import {useAvatarDecoration, useAvatarShape} from '#/features/avatarDecorations'
-import {
-  useColibriHasUnread,
-  useColibriMentionCount,
-} from '#/features/colibri/state/unread'
+import {useColibriMentionCount} from '#/features/colibri/state/unread'
 import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
 import {useActorStatus} from '#/features/liveNow'
 import {accentForeground} from '#/features/themes/accentForeground'
@@ -89,7 +86,6 @@ export function BottomBar({navigation}: BottomTabBarProps) {
   const numUnreadNotifications = useUnreadNotifications()
   const numUnreadMessages = useUnreadMessageCount()
   const colibriMentionCount = useColibriMentionCount()
-  const colibriHasUnread = useColibriHasUnread()
   const combinedUnreadCount = numUnreadMessages.count + colibriMentionCount
   const combinedUnreadLabel =
     combinedUnreadCount > 0
@@ -293,35 +289,17 @@ export function BottomBar({navigation}: BottomTabBarProps) {
             <Btn
               testID="bottomBarMessagesBtn"
               icon={
-                <View style={[a.relative]}>
-                  {isAtMessages ? (
-                    <MessageFilled
-                      width={iconWidth - 1}
-                      style={[styles.ctrlIcon, t.atoms.text, styles.feedsIcon]}
-                    />
-                  ) : (
-                    <Message
-                      width={iconWidth - 1}
-                      style={[styles.ctrlIcon, t.atoms.text, styles.feedsIcon]}
-                    />
-                  )}
-                  {colibriHasUnread ? (
-                    <View
-                      style={[
-                        a.absolute,
-                        a.rounded_full,
-                        {
-                          width: 8,
-                          height: 8,
-                          right: -1,
-                          bottom: -1,
-                          backgroundColor: t.palette.primary_500,
-                          zIndex: 30,
-                        },
-                      ]}
-                    />
-                  ) : null}
-                </View>
+                isAtMessages ? (
+                  <MessageFilled
+                    width={iconWidth - 1}
+                    style={[styles.ctrlIcon, t.atoms.text, styles.feedsIcon]}
+                  />
+                ) : (
+                  <Message
+                    width={iconWidth - 1}
+                    style={[styles.ctrlIcon, t.atoms.text, styles.feedsIcon]}
+                  />
+                )
               }
               onPress={onPressMessages}
               onLongPress={onLongPressMessages}

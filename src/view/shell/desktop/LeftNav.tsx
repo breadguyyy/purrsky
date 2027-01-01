@@ -143,10 +143,7 @@ import {
   useNameGradient,
   useNameStyle,
 } from '#/features/avatarDecorations'
-import {
-  useColibriHasUnread,
-  useColibriMentionCount,
-} from '#/features/colibri/state/unread'
+import {useColibriMentionCount} from '#/features/colibri/state/unread'
 import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
 import {useActorStatus} from '#/features/liveNow'
 import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
@@ -928,7 +925,6 @@ export function DesktopLeftNav({
   const numUnreadNotifications = useUnreadNotifications()
   const numUnreadMessages = useUnreadMessageCount()
   const colibriMentionCount = useColibriMentionCount()
-  const colibriHasUnread = useColibriHasUnread()
   const combinedUnreadCount = numUnreadMessages.count + colibriMentionCount
   const combinedUnreadLabel =
     combinedUnreadCount > 0
@@ -1095,7 +1091,6 @@ export function DesktopLeftNav({
                   : numUnreadMessages.hasNew
                 : false
             }
-            iconDot={colibriHasUnread}
             icons={{
               inactive: MessageIcon,
               active: MessageFilledIcon,
