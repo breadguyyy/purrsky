@@ -121,7 +121,7 @@ function isWithinClusterBoundary({
       direction === 'next'
         ? adjDate.getTime() - thisDate.getTime()
         : thisDate.getTime() - adjDate.getTime()
-    const isOutsideThreshold = diff > CLUSTERED_MESSAGE_THRESHOLD_MS
+    const isOutsideThreshold = Math.abs(diff) >= CLUSTERED_MESSAGE_THRESHOLD_MS
     // For pending messages, still check the time threshold
     if (isPending) return isOutsideThreshold
     return isOutsideThreshold
@@ -307,10 +307,10 @@ let MessageItem = ({
   const topRadiusSV = useSharedValue(targetTopRadius)
 
   const showDisplayName = colibri
-    ? !isEmojiOnly
+    ? isFirstInCluster
     : isGroupChat && !isFromSelf && isFirstInCluster && !isEmojiOnly
   const showAvatar = colibri
-    ? true
+    ? isFirstInCluster
     : isGroupChat && !isFromSelf && isLastInCluster
 
   /*
@@ -524,7 +524,9 @@ let MessageItem = ({
         }}
         style={[
           a.w_full,
-          colibri ? [a.px_md, a.py_sm] : messageInset,
+          colibri
+            ? [a.px_md, isFirstInCluster ? a.pt_sm : a.pt_2xs, a.pb_2xs]
+            : messageInset,
           !colibri &&
             (isFirstInCluster
               ? a.mt_md
@@ -561,7 +563,7 @@ let MessageItem = ({
                 onPress={onPressReplyTo}
                 enableSquareButtons={!!enableSquareButtons}
               />
-            ) : colibri ? (
+            ) : colibri && showDisplayName ? (
               <View
                 style={[a.flex_row, a.align_center, a.gap_xs, a.flex_wrap]}>
                 {displayName ? (

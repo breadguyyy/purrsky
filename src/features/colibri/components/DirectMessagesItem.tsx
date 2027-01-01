@@ -3,7 +3,11 @@ import {Trans, useLingui} from '@lingui/react/macro'
 import {useNavigation} from '@react-navigation/native'
 
 import {type NavigationProp} from '#/lib/routes/types'
-import {useUnreadMessageCount} from '#/state/queries/messages/list-conversations'
+import {
+  UNREAD_ACCEPTED_CAP,
+  UNREAD_REQUEST_CAP,
+  useUnreadCountsQuery,
+} from '#/state/queries/messages/get-unread-counts'
 import {atoms as a, useTheme} from '#/alf'
 import {Message_Stroke2_Corner0_Rounded as MessageIcon} from '#/components/icons/Message'
 import {Text} from '#/components/Typography'
@@ -20,8 +24,18 @@ export function DirectMessagesItem({
   const navigation = useNavigation<NavigationProp>()
   const {t: l} = useLingui()
   const t = useTheme()
-  const unread = useUnreadMessageCount()
-  const count = unread.numUnread
+  const {data: unread} = useUnreadCountsQuery()
+  const accepted = unread?.unreadAcceptedConvos ?? 0
+  const requests = unread?.unreadRequestConvos ?? 0
+  const total = accepted + requests
+  const count =
+    accepted >= UNREAD_ACCEPTED_CAP ||
+    requests >= UNREAD_REQUEST_CAP ||
+    total > 99
+      ? '99+'
+      : total > 0
+        ? String(total)
+        : undefined
 
   return (
     <Pressable
@@ -61,7 +75,7 @@ export function DirectMessagesItem({
           style={[
             a.rounded_full,
             a.px_xs,
-            compact && {position: 'absolute', top: -4, right: -6},
+            compact && {position: 'absolute', bottom: 0, right: 0},
             {backgroundColor: t.palette.primary_500, minWidth: 20},
           ]}>
           <Text
