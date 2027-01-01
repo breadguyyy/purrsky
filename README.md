@@ -8,9 +8,9 @@ Get the app itself:
 - **iOS: App Store [Soon™](https://cat-bounce.com/)? (Altstore source in the future?)**
 - **Android: Play Store Soon! ([F-Droid repo](https://app.jolly.you/fdroid/repo) in the future?)**
 
-<!-- <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://tangled.org/jollywhoppers.com/witchsky.app/">
-<img src="https://github.com/ImranR98/Obtainium/blob/main/assets/graphics/badge_obtainium.png?raw=true"
-alt="Get it on Obtainium" height="54" /></a> -->
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/breadguyyy/purrsky">
+<img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png"
+alt="Get it on Obtainium" height="54" /></a>
 
 ## Improvements on upstream Witchsky
 
