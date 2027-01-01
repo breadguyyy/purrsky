@@ -1,6 +1,7 @@
 import {type I18n} from '@lingui/core'
 import {z} from 'zod'
 
+import {cachedFormat} from '#/locale/cachedFormat'
 import {formatCount} from '#/view/com/util/numeric/format'
 
 const countsMetricsDisplayValues = [
@@ -133,7 +134,7 @@ export function formatCountsMetricNumber(
   count: number,
 ): string {
   if (mode === 'exact') {
-    return i18n.number(count)
+    return cachedFormat(i18n, `exact:${count}`, () => i18n.number(count))
   }
   return formatCount(i18n, count)
 }
