@@ -9,6 +9,7 @@ import {
   followedByMetricsDisplaySchema,
   notificationDotDisplaySchema,
 } from '#/lib/metrics-display'
+import {IS_BERGAMOT_SUPPORTED} from '#/lib/translation/bergamot/availability'
 import {deviceLanguageCodes, deviceLocales} from '#/locale/deviceLocales'
 import {findSupportedAppLanguage} from '#/locale/languages'
 import {logger} from '#/logger'
@@ -464,6 +465,8 @@ const schema = z.object({
     'mymemory',
     'bergamot',
   ]),
+  /** Tracks the one-time migration from Google to on-device translation. */
+  translationServiceDefaultsVersion: z.number().optional(),
   libreTranslateInstance: z.string().optional(),
   autoTranslatePosts: z.boolean().optional(),
   mymemoryEmail: z.string().optional(),
@@ -703,7 +706,8 @@ export const defaults: Schema = {
     name: 'PDSls',
     url: 'https://pds.ls/(uri)',
   },
-  translationServicePreference: 'google',
+  translationServicePreference: IS_BERGAMOT_SUPPORTED ? 'bergamot' : 'google',
+  translationServiceDefaultsVersion: 1,
   libreTranslateInstance: 'https://libretranslate.com/',
   autoTranslatePosts: false,
   mymemoryEmail: undefined,

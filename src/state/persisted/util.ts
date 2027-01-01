@@ -126,6 +126,18 @@ export function normalizeData(data: Schema) {
     next.imageFormatDefaultsVersion = 1
   }
 
+  if ((data.translationServiceDefaultsVersion ?? 0) < 1) {
+    /*
+     * Older builds persisted the Google default and an explicit choice of Google
+     * identically. Migrate both once, then preserve any later choice. Devices
+     * that cannot run Mozilla's models still default to Google.
+     */
+    if (next.translationServicePreference === 'google') {
+      next.translationServicePreference = defaults.translationServicePreference
+    }
+    next.translationServiceDefaultsVersion = 1
+  }
+
   if (next.imageCdnHost) {
     try {
       const origin = new URL(next.imageCdnHost).origin

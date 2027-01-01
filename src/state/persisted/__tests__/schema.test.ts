@@ -1,6 +1,10 @@
 import {defaults, tryParse, tryStringify} from '../schema'
 import {normalizeData} from '../util'
 
+jest.mock('#/lib/translation/bergamot/availability', () => ({
+  IS_BERGAMOT_SUPPORTED: true,
+}))
+
 describe('persisted schema helpers', () => {
   const partialState = {
     colorMode: 'system',
@@ -220,6 +224,25 @@ describe('persisted schema helpers', () => {
       expect(normalized.fullsizeFormat).toBe(expectedFullsize)
     },
   )
+
+  it('moves saved Google translation to on-device once', () => {
+    const migrated = normalizeData(tryParse(JSON.stringify(partialState))!)
+    expect(migrated.translationServicePreference).toBe('bergamot')
+
+    const raw = tryStringify({
+      ...migrated,
+      translationServicePreference: 'google',
+    })
+    const restarted = normalizeData(tryParse(raw!)!)
+    expect(restarted.translationServicePreference).toBe('google')
+  })
+
+  it('keeps any other translation provider', () => {
+    const parsed = tryParse(
+      JSON.stringify({...partialState, translationServicePreference: 'kagi'}),
+    )
+    expect(normalizeData(parsed!).translationServicePreference).toBe('kagi')
+  })
 
   it('moves an untouched orange accent to the brand seed', () => {
     const parsed = tryParse(

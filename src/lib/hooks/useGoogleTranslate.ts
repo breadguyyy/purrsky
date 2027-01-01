@@ -47,7 +47,12 @@ export function useGoogleTranslate() {
         translateUrl = getTranslatorLink(text, targetLangCode, sourceLanguage)
       }
 
-      if (IS_ANDROID && translationServicePreference == 'google') {
+      // Mozilla's models have no external translator, so they use Google's
+      if (
+        IS_ANDROID &&
+        (translationServicePreference == 'google' ||
+          translationServicePreference == 'bergamot')
+      ) {
         try {
           // use `getApplicationIconAsync` to determine if the translate app is installed
           const installed = await IntentLauncher.getApplicationIconAsync(

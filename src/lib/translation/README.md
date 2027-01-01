@@ -7,11 +7,12 @@ A hook for translating text on-device for inline display.
 `engine.ts` picks one per call from the translation provider in Languages
 settings:
 
-* `on-device`: Apple Translation (iOS 18+) or ML Kit (Android). The default for
-  manual translations on native.
-* `bergamot`: Mozilla's Firefox Translations models, on every platform. Opt-in,
-  because each language is a download of 20 to 45 MB.
-* `mymemory`: a web API, and the default for automatic translation.
+* `bergamot`: Mozilla's Firefox Translations models, on every platform. The
+  default where the device can run it. Each language is a download of 20 to 45 MB.
+* `on-device`: Apple Translation (iOS 18+) or ML Kit (Android). Used for manual
+  translations on native with any other provider except MyMemory.
+* `mymemory`: a web API, also used for automatic translation with any provider
+  except Mozilla.
 * `none`: opens an external translator.
 
 ### Bergamot
