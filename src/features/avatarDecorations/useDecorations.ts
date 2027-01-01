@@ -52,13 +52,19 @@ const activeDecorationsQueryRoot = 'activeDecorations'
  * avatars and names reference it.
  */
 function useActiveDecorations(did: string | undefined) {
+  const queryClient = useQueryClient()
   const slingshot = useSlingshotInstance()
+  const queryKey = createQueryKey(activeDecorationsQueryRoot, {did, slingshot})
+  const state = did ? queryClient.getQueryState(queryKey) : undefined
+  const isFresh =
+    state?.status === 'success' &&
+    Date.now() - state.dataUpdatedAt < STALE.MINUTES.THIRTY
   // Decoration checks run for every author in a feed, so keep them off the
   // cold render and scroll path like the other fork-specific lookups.
-  const enabled = useDeferredEnable(!!did)
+  const deferred = useDeferredEnable(!!did && !isFresh)
   const {data} = useQuery({
-    queryKey: createQueryKey(activeDecorationsQueryRoot, {did, slingshot}),
-    enabled,
+    queryKey,
+    enabled: isFresh || deferred,
     staleTime: STALE.MINUTES.THIRTY,
     queryFn: () => getDecorationSettings(did!, slingshot),
   })
