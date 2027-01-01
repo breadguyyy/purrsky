@@ -76,19 +76,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # Only the shared witchsky-vN tags count; the old per-platform
-          # witchsky-ios-vN tags are a separate, retired series.
+          # Match both purrsky-bread-fork-vN and earlier witchsky-vN tags so
+          # numbering continues cleanly from v1 -> v2 without collisions.
           last=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName \
             --jq '[.[].tagName
-                   | select(test("^witchsky-v[0-9]+$"))
-                   | sub("^witchsky-v"; "")
+                   | select(test("^(purrsky-bread-fork|witchsky)-v[0-9]+$"))
+                   | sub("^(purrsky-bread-fork|witchsky)-v"; "")
                    | tonumber] | max // 0')
           number=$(( last + 1 ))
           if [ "$number" -lt "${GITHUB_RUN_NUMBER:-1}" ]; then
             number="${GITHUB_RUN_NUMBER:-1}"
           fi
           echo "number=$number" >> "$GITHUB_OUTPUT"
-          echo "Witchsky v$number"
+          echo "Purrsky Bread Fork v$number"
 
   android:
     needs: version
@@ -104,9 +104,12 @@ jobs:
       EXPO_PUBLIC_ENV: production
       EXPO_PUBLIC_OAUTH_BASE_URL: ${{ vars.OAUTH_BASE_URL || 'https://witchsky.app' }}
       EXPO_PUBLIC_OAUTH_NATIVE_BASE_URL: ${{ vars.OAUTH_NATIVE_BASE_URL || 'https://app.puppykitty.racing' }}
-      EXPO_PUBLIC_APP_NAME: ${{ vars.APP_NAME || 'Purrsky' }}
+      EXPO_PUBLIC_APP_NAME: ${{ vars.APP_NAME || 'Purrsky Bread' }}
       EXPO_PUBLIC_SENTRY_DSN: ${{ vars.SENTRY_DSN }}
       EXPO_PUBLIC_BUNDLE_IDENTIFIER: ${{ github.sha }}
+      # Distinct Android package ID so this fork installs side-by-side with
+      # upstream uwx/purrsky (app.witchsky) without APK/versioning conflicts.
+      WITCHSKY_BUNDLE_ID: ${{ vars.WITCHSKY_BUNDLE_ID || 'app.witchsky.bread' }}
       # Version code has to increase for every published release, otherwise
       # Android refuses to install the update over the existing app. This is
       # what EAS's autoIncrement does for the store builds.
@@ -237,7 +240,14 @@ jobs:
       # app.config.js points android.googleServicesFile at this path and it is
       # gitignored, so the checked-in example stands in for a real project.
       - name: Copy example build settings
-        run: cp google-services.json.example google-services.json
+        run: |
+          cp google-services.json.example google-services.json
+          node -e "
+            const fs = require('fs');
+            const data = JSON.parse(fs.readFileSync('google-services.json', 'utf8'));
+            data.client[0].client_info.android_client_info.package_name = process.env.WITCHSKY_BUNDLE_ID;
+            fs.writeFileSync('google-services.json', JSON.stringify(data, null, 2) + '\n');
+          "
 
       # Same as `just intl:build`: the fork has no nightly catalog job, so the
       # committed .po files drift and a build would otherwise ship message IDs.
@@ -277,15 +287,15 @@ jobs:
         run: |
           apk=android/app/build/outputs/apk/release/app-release.apk
           test -f "$apk"
-          mv "$apk" "android/app/build/outputs/apk/release/witchsky-v${{ needs.version.outputs.number }}.apk"
-          ls -lh android/app/build/outputs/apk/release/witchsky-v${{ needs.version.outputs.number }}.apk
+          mv "$apk" "android/app/build/outputs/apk/release/purrsky-bread-fork-v${{ needs.version.outputs.number }}.apk"
+          ls -lh android/app/build/outputs/apk/release/purrsky-bread-fork-v${{ needs.version.outputs.number }}.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
           name: apk
           if-no-files-found: error
-          path: android/app/build/outputs/apk/release/witchsky-v${{ needs.version.outputs.number }}.apk
+          path: android/app/build/outputs/apk/release/purrsky-bread-fork-v${{ needs.version.outputs.number }}.apk
 
   ios:
     needs: version
@@ -320,7 +330,7 @@ jobs:
       EXPO_PUBLIC_ENV: production
       EXPO_PUBLIC_OAUTH_BASE_URL: ${{ vars.OAUTH_BASE_URL || 'https://witchsky.app' }}
       EXPO_PUBLIC_OAUTH_NATIVE_BASE_URL: ${{ vars.OAUTH_NATIVE_BASE_URL || 'https://app.puppykitty.racing' }}
-      EXPO_PUBLIC_APP_NAME: ${{ vars.APP_NAME || 'Purrsky' }}
+      EXPO_PUBLIC_APP_NAME: ${{ vars.APP_NAME || 'Purrsky Bread' }}
       EXPO_PUBLIC_SENTRY_DSN: ${{ vars.SENTRY_DSN }}
       EXPO_PUBLIC_BUNDLE_IDENTIFIER: ${{ github.sha }}
       # Read by app.config.js (deployment target), react-native.config.js
@@ -337,7 +347,7 @@ jobs:
       BSKY_IOS_BUILD_NUMBER: ${{ needs.version.outputs.number }}
       # Lets a dispatch override the bundle identifier, e.g. to install next to
       # the App Store build, since a sideloaded app cannot replace it in place.
-      WITCHSKY_BUNDLE_ID: ${{ vars.WITCHSKY_BUNDLE_ID || 'app.witchsky' }}
+      WITCHSKY_BUNDLE_ID: ${{ vars.WITCHSKY_BUNDLE_ID || 'app.witchsky.bread' }}
       # Production is what makes app.config.js turn OTA updates on, and the
       # update channel is Bluesky's (updates.bsky.app), not ours. Left on, the
       # IPA would poll for a bundle matching this runtime version and could pull
@@ -606,7 +616,7 @@ jobs:
           test -d "$app"
           mkdir -p build/Payload
           ditto "$app" "build/Payload/$(basename "$app")"
-          ipa="build/witchsky-v${{ needs.version.outputs.number }}${{ matrix.suffix }}.ipa"
+          ipa="build/purrsky-bread-fork-v${{ needs.version.outputs.number }}${{ matrix.suffix }}.ipa"
           (cd build && zip -qry -X "$(basename "$ipa")" Payload)
           # The bundle lives at the app root; its absence means the Metro phase
           # was skipped and the build is not installable.
@@ -619,7 +629,7 @@ jobs:
         with:
           name: ${{ matrix.artifact }}
           if-no-files-found: error
-          path: build/witchsky-v${{ needs.version.outputs.number }}${{ matrix.suffix }}.ipa
+          path: build/purrsky-bread-fork-v${{ needs.version.outputs.number }}${{ matrix.suffix }}.ipa
 
   # One release for both platforms. A job rather than a step in each build so
   # the two uploads cannot race on tag creation, and `if: always()` keeps a
@@ -658,20 +668,16 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v3
         with:
-          name: Witchsky v${{ needs.version.outputs.number }}
-          tag_name: witchsky-v${{ needs.version.outputs.number }}
+          name: Purrsky Bread Fork v${{ needs.version.outputs.number }}
+          tag_name: purrsky-bread-fork-v${{ needs.version.outputs.number }}
           body: |
-            Android APK and two unsigned iOS IPAs built from the same commit.
+            Android APK (`purrsky-bread-fork-v${{ needs.version.outputs.number }}.apk`,
+            package `app.witchsky.bread`, installs side-by-side with upstream Purrsky).
 
-            `witchsky-v${{ needs.version.outputs.number }}.ipa` requires iOS 17
-            and includes on-device alt text generation.
-            `witchsky-v${{ needs.version.outputs.number }}-ios16.ipa` runs on
-            iOS 16.4 and later but has no on-device alt text; hosted providers
-            still work there.
-
-            Neither IPA is signed or carries entitlements. Re-sign with
-            Sideloadly, AltStore/SideStore or TrollStore before installing;
-            only a jailbroken device takes one as-is.
+            Manual iOS dispatch builds also publish unsigned IPAs
+            (`purrsky-bread-fork-v${{ needs.version.outputs.number }}.ipa` for iOS 17+
+            and `purrsky-bread-fork-v${{ needs.version.outputs.number }}-ios16.ipa`
+            for iOS 16.4+).
           files: |
             dist/*.apk
             dist/*.ipa
