@@ -19,7 +19,6 @@ import {Admonition} from '#/components/Admonition'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {OAuthPermissionGate} from '#/components/dialogs/OAuthPermissionGate'
 import * as TextField from '#/components/forms/TextField'
-import {ArrowTopRight_Stroke2_Corner0_Rounded as ExternalIcon} from '#/components/icons/Arrow'
 import {
   Bookmark_Filled_Corner0_Rounded as BookmarkFilledIcon,
   Bookmark_Stroke2_Corner0_Rounded as BookmarkIcon,
@@ -27,9 +26,11 @@ import {
 import {Bubbles_Stroke2_Corner2_Rounded as ForumsIcon} from '#/components/icons/Bubble'
 import {StandardSite as StandardSiteIcon} from '#/components/icons/community/StandardSite'
 import {PlusLarge_Stroke2_Corner0_Rounded as PlusIcon} from '#/components/icons/Plus'
+import {SquareArrowTopRight_Stroke2_Corner0_Rounded as ExternalIcon} from '#/components/icons/Square'
 import * as Layout from '#/components/Layout'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
+import {accentForeground} from '#/features/themes/accentForeground'
 import {
   ForumSpacesUnavailableError,
   isForumScopeError,
@@ -65,6 +66,7 @@ export function ForumCommunityScreen({route}: Props) {
   const navigation = useNavigation<NavigationProp>()
   const shapePreference = useEnableSquareButtons()
   const sharp = shapePreference === 'sharp' && SHARP_CORNERS
+  const primaryFg = accentForeground(t, t.palette.primary_500)
 
   const provider = getForumProvider(providerId, host)
   const effectiveHost = host ?? provider?.defaultHost
@@ -214,7 +216,7 @@ export function ForumCommunityScreen({route}: Props) {
   ])
 
   const renderHeader = () => (
-    <View style={[a.border_b, t.atoms.border_contrast_low, t.atoms.bg]}>
+    <View style={[a.border_b, t.atoms.border_contrast_low, t.atoms.bg_contrast_25]}>
       <View style={[a.px_lg, a.py_md, a.gap_sm]}>
         <View style={[a.flex_row, a.align_center, a.gap_md]}>
           {community?.avatar ? (
@@ -277,7 +279,7 @@ export function ForumCommunityScreen({route}: Props) {
               a.rounded_md,
               a.border,
               t.atoms.border_contrast_low,
-              t.atoms.bg_contrast_25,
+              t.atoms.bg,
               a.gap_sm,
               sharp,
             ]}>
@@ -309,7 +311,7 @@ export function ForumCommunityScreen({route}: Props) {
                     a.rounded_sm,
                     a.border,
                     t.atoms.border_contrast_low,
-                    t.atoms.bg,
+                    t.atoms.bg_contrast_25,
                     a.flex_row,
                     a.align_center,
                     a.justify_between,
@@ -378,7 +380,7 @@ export function ForumCommunityScreen({route}: Props) {
                           a.rounded_full,
                           active
                             ? {backgroundColor: t.palette.primary_500}
-                            : t.atoms.bg,
+                            : t.atoms.bg_contrast_50,
                           sharp,
                         ]}>
                         <Text
@@ -386,7 +388,7 @@ export function ForumCommunityScreen({route}: Props) {
                             a.text_xs,
                             a.font_semi_bold,
                             active
-                              ? {color: '#fff'}
+                              ? {color: primaryFg}
                               : t.atoms.text_contrast_high,
                           ]}>
                           {topic}
@@ -425,19 +427,13 @@ export function ForumCommunityScreen({route}: Props) {
 
               {spacesUnavailable ? (
                 <Admonition type="info">
-                  <Trans>
-                    Your PDS does not support ATProto Spaces yet. Open this
-                    community on the web to post.
-                  </Trans>
+                  <Trans>PDS lacks Spaces support. Open on web to post.</Trans>
                 </Admonition>
               ) : null}
 
               {showAuthGate ? (
                 <Admonition type="warning">
-                  <Trans>
-                    Forum posting permission is required. Re-authorize your
-                    account and try again.
-                  </Trans>
+                  <Trans>Re-authorize forum permission to post.</Trans>
                 </Admonition>
               ) : null}
 
@@ -485,7 +481,7 @@ export function ForumCommunityScreen({route}: Props) {
                 style={[
                   a.text_xs,
                   a.font_semi_bold,
-                  !selectedTopic ? {color: '#fff'} : t.atoms.text_contrast_high,
+                  !selectedTopic ? {color: primaryFg} : t.atoms.text_contrast_high,
                 ]}>
                 <Trans>All topics</Trans>
               </Text>
@@ -511,7 +507,7 @@ export function ForumCommunityScreen({route}: Props) {
                     style={[
                       a.text_xs,
                       a.font_semi_bold,
-                      active ? {color: '#fff'} : t.atoms.text_contrast_high,
+                      active ? {color: primaryFg} : t.atoms.text_contrast_high,
                     ]}>
                     {topic}
                   </Text>

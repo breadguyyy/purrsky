@@ -7,22 +7,27 @@ import {Trans, useLingui} from '@lingui/react/macro'
 import {useOpenLink} from '#/lib/hooks/useOpenLink'
 import {makeProfileLink} from '#/lib/routes/links'
 import {SHARP_CORNERS} from '#/lib/shapes'
+import {
+  hasEmojiShortcodeCandidate,
+  replaceEmojiShortcodes,
+  useEmojiShortcodeData,
+} from '#/lib/strings/emoji-shortcodes'
 import {toNiceDomain} from '#/lib/strings/url-helpers'
 import {useEnableSquareButtons} from '#/state/preferences/enable-square-buttons'
 import {TimeElapsed} from '#/view/com/util/TimeElapsed'
-import {atoms as a, useTheme} from '#/alf'
+import {atoms as a, useTheme, utils} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {
   ArrowBottom_Stroke2_Corner0_Rounded as DownvoteIcon,
   ArrowOutOfBox_Stroke2_Corner0_Rounded as ShareIcon,
   ArrowTop_Stroke2_Corner0_Rounded as UpvoteIcon,
-  ArrowTopRight_Stroke2_Corner0_Rounded as ExternalIcon,
 } from '#/components/icons/Arrow'
 import {Bubble_Stroke2_Corner2_Rounded as CommentIcon} from '#/components/icons/Bubble'
 import {StandardSite as StandardSiteIcon} from '#/components/icons/community/StandardSite'
 import {Eye_Stroke2_Corner0_Rounded as EyeIcon} from '#/components/icons/Eye'
 import {Globe_Stroke2_Corner0_Rounded as GlobeIcon} from '#/components/icons/Globe'
 import {Pin_Filled_Corner0_Rounded as PinIcon} from '#/components/icons/Pin'
+import {SquareArrowTopRight_Stroke2_Corner0_Rounded as ExternalIcon} from '#/components/icons/Square'
 import {useLightboxControls} from '#/components/Lightbox/state'
 import {type ImageSource} from '#/components/Lightbox/types'
 import {Link} from '#/components/Link'
@@ -356,6 +361,24 @@ export function ForumPostCard({
   const openLink = useOpenLink()
   const shapePreference = useEnableSquareButtons()
   const sharp = shapePreference === 'sharp' && SHARP_CORNERS
+  const hasEmojiCandidate =
+    hasEmojiShortcodeCandidate(post.title) ||
+    (variant === 'feed' &&
+      Boolean(post.text) &&
+      hasEmojiShortcodeCandidate(post.text!))
+  const emojiData = useEmojiShortcodeData(hasEmojiCandidate)
+
+  const displayTitle = useMemo(
+    () => replaceEmojiShortcodes(post.title, emojiData),
+    [post.title, emojiData],
+  )
+  const displayFeedText = useMemo(
+    () =>
+      variant === 'feed' && post.text
+        ? replaceEmojiShortcodes(post.text, emojiData)
+        : undefined,
+    [variant, post.text, emojiData],
+  )
 
   const richText = useMemo(
     () => (post.text ? buildRichText(post.text, post.facets) : undefined),
@@ -371,7 +394,7 @@ export function ForumPostCard({
   })
   const coverSensitive = Boolean(post.nsfw || post.hasSelfLabels)
 
-  const content = (
+  const renderContent = (pressed = false) => (
     <View
       style={[
         a.px_lg,
@@ -379,7 +402,7 @@ export function ForumPostCard({
         a.gap_sm,
         a.border_b,
         t.atoms.border_contrast_low,
-        t.atoms.bg,
+        pressed ? t.atoms.bg_contrast_25 : t.atoms.bg,
       ]}>
       <View style={[a.flex_row, a.align_center, a.flex_wrap, a.gap_xs]}>
         {post.pinned ? (
@@ -391,13 +414,22 @@ export function ForumPostCard({
             accessibilityLabel={post.communityName}
             disabled={!onPressCommunity}
             onPress={onPressCommunity}
-            style={[a.flex_row, a.align_center, a.gap_xs, a.flex_shrink]}>
+            style={[
+              a.flex_row,
+              a.align_center,
+              a.gap_xs,
+              a.px_xs,
+              a.py_2xs,
+              a.rounded_full,
+              t.atoms.bg_contrast_25,
+              a.flex_shrink,
+            ]}>
             {post.communityAvatar ? (
               <Image
                 source={{uri: post.communityAvatar}}
                 accessibilityIgnoresInvertColors
                 contentFit="cover"
-                style={[{width: 18, height: 18, borderRadius: 5}]}
+                style={[{width: 16, height: 16, borderRadius: 4}]}
               />
             ) : null}
             <Text
@@ -406,9 +438,6 @@ export function ForumPostCard({
               {post.communityName}
             </Text>
           </Pressable>
-        ) : null}
-        {showCommunity ? (
-          <Text style={[a.text_xs, t.atoms.text_contrast_low]}>·</Text>
         ) : null}
         <Link to={profileTo} label={authorLabel}>
           <Text
@@ -433,7 +462,7 @@ export function ForumPostCard({
           a.font_bold,
           a.leading_snug,
         ]}>
-        {post.title}
+        {displayTitle}
       </Text>
 
       {post.topics.length > 0 ? (
@@ -445,11 +474,15 @@ export function ForumPostCard({
                 a.px_sm,
                 a.py_2xs,
                 a.rounded_full,
-                t.atoms.bg_contrast_50,
+                {backgroundColor: utils.alpha(t.palette.primary_500, 0.12)},
                 sharp,
               ]}>
               <Text
-                style={[a.text_xs, a.font_medium, t.atoms.text_contrast_high]}>
+                style={[
+                  a.text_xs,
+                  a.font_semi_bold,
+                  {color: t.palette.primary_600},
+                ]}>
                 {topic}
               </Text>
             </View>
@@ -468,7 +501,7 @@ export function ForumPostCard({
           <Text
             numberOfLines={3}
             style={[a.text_sm, a.leading_snug, t.atoms.text_contrast_high]}>
-            {post.text}
+            {displayFeedText ?? post.text}
           </Text>
         )
       ) : null}
@@ -521,6 +554,7 @@ export function ForumPostCard({
                       : viewerVote === 'down'
                         ? {color: t.palette.negative_500}
                         : t.atoms.text_contrast_high,
+                    {fontVariant: ['tabular-nums']},
                   ]}>
                   {formatForumScore(post.ups + voteDelta, post.downs)}
                 </Text>
@@ -545,7 +579,12 @@ export function ForumPostCard({
               <>
                 <UpvoteIcon size="xs" style={t.atoms.text_contrast_medium} />
                 <Text
-                  style={[a.text_xs, a.font_semi_bold, t.atoms.text_contrast_high]}>
+                  style={[
+                    a.text_xs,
+                    a.font_semi_bold,
+                    t.atoms.text_contrast_high,
+                    {fontVariant: ['tabular-nums']},
+                  ]}>
                   {formatForumScore(post.ups, post.downs)}
                 </Text>
               </>
@@ -564,7 +603,12 @@ export function ForumPostCard({
             ]}>
             <CommentIcon size="xs" style={t.atoms.text_contrast_medium} />
             <Text
-              style={[a.text_xs, a.font_semi_bold, t.atoms.text_contrast_high]}>
+              style={[
+                a.text_xs,
+                a.font_semi_bold,
+                t.atoms.text_contrast_high,
+                {fontVariant: ['tabular-nums']},
+              ]}>
               {formatCompactCount(post.commentCount)}
             </Text>
           </View>
@@ -608,12 +652,12 @@ export function ForumPostCard({
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={post.title}
+        accessibilityLabel={displayTitle}
         onPress={onPressPost}>
-        {content}
+        {({pressed}) => renderContent(pressed)}
       </Pressable>
     )
   }
 
-  return content
+  return renderContent(false)
 }

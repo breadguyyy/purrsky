@@ -19,11 +19,9 @@ import {Admonition} from '#/components/Admonition'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {OAuthPermissionGate} from '#/components/dialogs/OAuthPermissionGate'
 import * as TextField from '#/components/forms/TextField'
-import {
-  ArrowOutOfBox_Stroke2_Corner0_Rounded as ShareIcon,
-  ArrowTopRight_Stroke2_Corner0_Rounded as ExternalIcon,
-} from '#/components/icons/Arrow'
+import {ArrowOutOfBox_Stroke2_Corner0_Rounded as ShareIcon} from '#/components/icons/Arrow'
 import {Bubble_Stroke2_Corner2_Rounded as ReplyIcon} from '#/components/icons/Bubble'
+import {SquareArrowTopRight_Stroke2_Corner0_Rounded as ExternalIcon} from '#/components/icons/Square'
 import * as Layout from '#/components/Layout'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
@@ -41,7 +39,7 @@ import {
   useForumViewerVotesQuery,
   useForumVoteMutation,
 } from '../state/queries'
-import {buildVisibleComments} from '../threadTree'
+import {buildVisibleComments, formatCompactCount} from '../threadTree'
 import {type ForumCommentSort} from '../types'
 
 type Props = NativeStackScreenProps<CommonNavigatorParams, 'ForumThread'>
@@ -377,28 +375,14 @@ export function ForumThreadScreen({route}: Props) {
                   ) : (
                     <Text
                       style={[a.text_xs, t.atoms.text_contrast_medium, a.flex_1]}>
-                      <Trans>Sign in to vote or reply via ATProto Spaces.</Trans>
+                      <Trans>Sign in to vote or reply.</Trans>
                     </Text>
                   )}
-                  {webUrl ? (
-                    <Button
-                      label={l`Open on web`}
-                      size="tiny"
-                      color="secondary"
-                      onPress={() => void openLink(webUrl)}>
-                      <ButtonText>
-                        <Trans>Open</Trans>
-                      </ButtonText>
-                    </Button>
-                  ) : null}
                 </View>
 
                 {spacesUnavailable ? (
                   <Admonition type="info">
-                    <Trans>
-                      Your PDS does not support ATProto Spaces yet. Open on the
-                      web to vote or reply.
-                    </Trans>
+                    <Trans>PDS lacks Spaces support. Open on web to vote or reply.</Trans>
                   </Admonition>
                 ) : null}
 
@@ -510,38 +494,50 @@ export function ForumThreadScreen({route}: Props) {
                     a.py_sm,
                     a.flex_row,
                     a.align_center,
-                    a.gap_xs,
+                    a.justify_between,
+                    a.gap_sm,
                     a.border_b,
                     t.atoms.border_contrast_low,
                     t.atoms.bg,
                   ]}>
-                  {provider.capabilities.commentSorts.map(option => (
-                    <Pressable
-                      key={option}
-                      accessibilityRole="button"
-                      accessibilityState={{selected: commentSort === option}}
-                      onPress={() => setCommentSort(option)}
-                      style={[
-                        a.px_sm,
-                        a.py_2xs,
-                        a.rounded_full,
-                        commentSort === option
-                          ? {backgroundColor: t.palette.primary_100}
-                          : t.atoms.bg_contrast_25,
-                        sharp,
-                      ]}>
-                      <Text
+                  <Text
+                    style={[
+                      a.text_xs,
+                      a.font_semi_bold,
+                      t.atoms.text_contrast_medium,
+                      {fontVariant: ['tabular-nums']},
+                    ]}>
+                    {l`${formatCompactCount(post.commentCount)} comments`}
+                  </Text>
+                  <View style={[a.flex_row, a.align_center, a.gap_xs]}>
+                    {provider.capabilities.commentSorts.map(option => (
+                      <Pressable
+                        key={option}
+                        accessibilityRole="button"
+                        accessibilityState={{selected: commentSort === option}}
+                        onPress={() => setCommentSort(option)}
                         style={[
-                          a.text_xs,
-                          a.font_semi_bold,
+                          a.px_sm,
+                          a.py_2xs,
+                          a.rounded_full,
                           commentSort === option
-                            ? {color: t.palette.primary_600}
-                            : t.atoms.text_contrast_medium,
+                            ? {backgroundColor: t.palette.primary_100}
+                            : t.atoms.bg_contrast_25,
+                          sharp,
                         ]}>
-                        {getCommentSortLabel(option)}
-                      </Text>
-                    </Pressable>
-                  ))}
+                        <Text
+                          style={[
+                            a.text_xs,
+                            a.font_semi_bold,
+                            commentSort === option
+                              ? {color: t.palette.primary_600}
+                              : t.atoms.text_contrast_medium,
+                          ]}>
+                          {getCommentSortLabel(option)}
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
                 </View>
               ) : null}
             </View>

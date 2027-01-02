@@ -8,7 +8,7 @@ import {SHARP_CORNERS} from '#/lib/shapes'
 import {useEnableSquareButtons} from '#/state/preferences/enable-square-buttons'
 import {TimeElapsed} from '#/view/com/util/TimeElapsed'
 import {UserAvatar} from '#/view/com/util/UserAvatar'
-import {atoms as a, useTheme} from '#/alf'
+import {atoms as a, useTheme, utils} from '#/alf'
 import {
   ArrowBottom_Stroke2_Corner0_Rounded as DownvoteIcon,
   ArrowTop_Stroke2_Corner0_Rounded as UpvoteIcon,
@@ -16,6 +16,7 @@ import {
 import {Link} from '#/components/Link'
 import {RichText} from '#/components/RichText'
 import {Text} from '#/components/Typography'
+import {accentForeground} from '#/features/themes/accentForeground'
 import {type ForumVoteDirection} from '../api/write'
 import {formatForumScore, type VisibleCommentRow} from '../threadTree'
 import {ForumImageStrip} from './ForumPostCard'
@@ -56,16 +57,17 @@ export function ForumCommentRow({
   const {t: l} = useLingui()
   const shapePreference = useEnableSquareButtons()
   const sharp = shapePreference === 'sharp' && SHARP_CORNERS
+  const primaryFg = accentForeground(t, t.palette.primary_500)
 
   const {item, collapsed, hiddenDescendants} = row
   const visualDepth = Math.min(item.depth, MAX_VISUAL_DEPTH)
   const depthColors = useMemo(
     () => [
-      t.palette.primary_400,
-      t.palette.positive_500,
-      t.palette.contrast_300,
-      t.palette.negative_400,
-      t.palette.primary_300,
+      utils.alpha(t.palette.primary_500, 0.45),
+      utils.alpha(t.palette.positive_500, 0.45),
+      utils.alpha(t.palette.contrast_400, 0.45),
+      utils.alpha(t.palette.negative_400, 0.45),
+      utils.alpha(t.palette.primary_300, 0.5),
     ],
     [t.palette],
   )
@@ -85,9 +87,7 @@ export function ForumCommentRow({
 
   const containerStyle = [
     a.pr_lg,
-    a.py_sm,
-    a.border_b,
-    t.atoms.border_contrast_low,
+    item.depth === 0 ? [a.pt_md, a.pb_xs, a.border_t, t.atoms.border_contrast_low] : a.py_xs,
     t.atoms.bg,
     {
       paddingLeft: 16 + visualDepth * INDENT_STEP_PX,
@@ -178,14 +178,10 @@ export function ForumCommentRow({
                 style={[
                   a.px_xs,
                   a.rounded_xs,
-                  {backgroundColor: t.palette.primary_100},
+                  {backgroundColor: t.palette.primary_500},
                 ]}>
                 <Text
-                  style={[
-                    a.text_2xs,
-                    a.font_bold,
-                    {color: t.palette.primary_600},
-                  ]}>
+                  style={[a.text_2xs, a.font_bold, {color: primaryFg}]}>
                   <Trans>OP</Trans>
                 </Text>
               </View>
@@ -207,13 +203,13 @@ export function ForumCommentRow({
                   a.px_sm,
                   a.py_2xs,
                   a.rounded_full,
-                  {backgroundColor: t.palette.primary_100},
+                  {backgroundColor: utils.alpha(t.palette.primary_500, 0.14)},
                 ]}>
                 <Text
                   style={[
                     a.text_2xs,
                     a.font_semi_bold,
-                    {color: t.palette.primary_600},
+                    {color: t.palette.primary_600, fontVariant: ['tabular-nums']},
                   ]}>
                   {hiddenDescendants > 0 ? `+${hiddenDescendants}` : '…'}
                 </Text>
@@ -221,7 +217,12 @@ export function ForumCommentRow({
             ) : (
               <View style={[a.flex_row, a.align_center, a.gap_2xs]}>
                 <UpvoteIcon size="xs" style={t.atoms.text_contrast_medium} />
-                <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
+                <Text
+                  style={[
+                    a.text_xs,
+                    t.atoms.text_contrast_medium,
+                    {fontVariant: ['tabular-nums']},
+                  ]}>
                   {formatForumScore(comment.ups, comment.downs)}
                 </Text>
               </View>
@@ -275,6 +276,7 @@ export function ForumCommentRow({
                           : viewerVote === 'down'
                             ? {color: t.palette.negative_500}
                             : t.atoms.text_contrast_medium,
+                        {fontVariant: ['tabular-nums']},
                       ]}>
                       {formatForumScore(comment.ups + voteDelta, comment.downs)}
                     </Text>

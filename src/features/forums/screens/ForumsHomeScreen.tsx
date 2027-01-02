@@ -1,4 +1,4 @@
-import {useCallback, useMemo, useState} from 'react'
+import {useCallback, useMemo, useRef, useState} from 'react'
 import {Pressable, View} from 'react-native'
 import {Image} from 'expo-image'
 import {Trans, useLingui} from '@lingui/react/macro'
@@ -11,10 +11,11 @@ import {
 } from '#/lib/routes/types'
 import {SHARP_CORNERS} from '#/lib/shapes'
 import {useEnableSquareButtons} from '#/state/preferences/enable-square-buttons'
+import {Pager, type PagerRef} from '#/view/com/pager/Pager'
+import {TabBar} from '#/view/com/pager/TabBar'
 import {List} from '#/view/com/util/List'
-import {atoms as a, useTheme} from '#/alf'
+import {atoms as a, useTheme, web} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
-import * as SegmentedControl from '#/components/forms/SegmentedControl'
 import * as TextField from '#/components/forms/TextField'
 import {
   Bookmark_Filled_Corner0_Rounded as BookmarkFilledIcon,
@@ -24,6 +25,7 @@ import {Bubbles_Stroke2_Corner2_Rounded as ForumsIcon} from '#/components/icons/
 import * as Layout from '#/components/Layout'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
+import {accentForeground} from '#/features/themes/accentForeground'
 import {ForumPostCard} from '../components/ForumPostCard'
 import {getDefaultForumProvider} from '../providers/registry'
 import {
@@ -41,7 +43,6 @@ import {type ForumCommunity, type ForumPost, type ForumSort} from '../types'
 import {parseForumUrl, parseSpacePostUri} from '../url'
 
 type Props = NativeStackScreenProps<CommonNavigatorParams, 'Forums'>
-type HomeTab = 'feed' | 'communities'
 type FeedScope = 'all' | 'saved'
 
 export function ForumsHomeScreen({}: Props) {
@@ -50,13 +51,15 @@ export function ForumsHomeScreen({}: Props) {
   const navigation = useNavigation<NavigationProp>()
   const shapePreference = useEnableSquareButtons()
   const sharp = shapePreference === 'sharp' && SHARP_CORNERS
+  const primaryFg = accentForeground(t, t.palette.primary_500)
+  const pagerRef = useRef<PagerRef>(null)
 
   const provider = getDefaultForumProvider()
   const savedCommunities = useForumsStore(state => state.savedCommunities)
   const customHosts = useForumsStore(state => state.customHosts)
   const showNsfw = useForumsStore(state => state.showNsfw)
 
-  const [tab, setTab] = useState<HomeTab>('feed')
+  const [activePage, setActivePage] = useState(0)
   const [scope, setScope] = useState<FeedScope>('all')
   const [sort, setSort] = useState<ForumSort>('hot')
   const [openInput, setOpenInput] = useState('')
@@ -84,7 +87,7 @@ export function ForumsHomeScreen({}: Props) {
   )
 
   const feedEnabled =
-    tab === 'feed' && (scope === 'all' || savedCommunityIds.length > 0)
+    activePage === 0 && (scope === 'all' || savedCommunityIds.length > 0)
 
   const postsQuery = useForumPostsInfiniteQuery({
     providerId: provider.id,
@@ -99,7 +102,7 @@ export function ForumsHomeScreen({}: Props) {
     providerId: provider.id,
     host: provider.defaultHost,
     nsfw: showNsfw,
-    enabled: tab === 'communities',
+    enabled: activePage === 1,
   })
 
   const posts = useMemo(() => {
@@ -178,93 +181,94 @@ export function ForumsHomeScreen({}: Props) {
     }
     const cleaned = raw.replace(/^@/, '')
     if (!cleaned.includes('.') && !cleaned.startsWith('did:')) {
-      setOpenError(l`Enter a valid handle (e.g. redthat-chatter.redth.at) or URL`)
+      setOpenError(l`Enter a valid handle or URL`)
       return
     }
     setOpenInput('')
     openCommunity(cleaned)
   }, [openInput, customHosts, navigation, openCommunity, provider.defaultHost, l])
 
-  const renderHeaderControls = () => (
-    <View style={[a.border_b, t.atoms.border_contrast_low, t.atoms.bg]}>
-      <View style={[a.px_lg, a.pt_sm, a.pb_sm]}>
-        <SegmentedControl.Root
-          label={l`Forums view`}
-          type="tabs"
-          size="small"
-          value={tab}
-          onChange={setTab}>
-          <SegmentedControl.Item value="feed" label={l`Feed`}>
-            <SegmentedControl.ItemText>
-              <Trans>Feed</Trans>
-            </SegmentedControl.ItemText>
-          </SegmentedControl.Item>
-          <SegmentedControl.Item value="communities" label={l`Communities`}>
-            <SegmentedControl.ItemText>
-              <Trans>Communities</Trans>
-            </SegmentedControl.ItemText>
-          </SegmentedControl.Item>
-        </SegmentedControl.Root>
+  const renderFeedControls = () => (
+    <View
+      style={[
+        a.px_lg,
+        a.py_sm,
+        a.border_b,
+        t.atoms.border_contrast_low,
+        t.atoms.bg,
+        a.flex_row,
+        a.align_center,
+        a.justify_between,
+        a.gap_sm,
+        a.flex_wrap,
+      ]}>
+      <View style={[a.flex_row, a.align_center, a.gap_xs]}>
+        {(['all', 'saved'] as const).map(option => {
+          const active = scope === option
+          const label =
+            option === 'all'
+              ? l`All`
+              : savedCommunityIds.length > 0
+                ? l`Saved (${savedCommunityIds.length})`
+                : l`Saved`
+          return (
+            <Pressable
+              key={option}
+              accessibilityRole="button"
+              accessibilityState={{selected: active}}
+              onPress={() => setScope(option)}
+              style={[
+                a.px_sm,
+                a.py_2xs,
+                a.rounded_full,
+                active
+                  ? {backgroundColor: t.palette.primary_500}
+                  : t.atoms.bg_contrast_50,
+                sharp,
+              ]}>
+              <Text
+                style={[
+                  a.text_xs,
+                  a.font_semi_bold,
+                  active ? {color: primaryFg} : t.atoms.text_contrast_high,
+                ]}>
+                {label}
+              </Text>
+            </Pressable>
+          )
+        })}
       </View>
 
-      {tab === 'feed' ? (
-        <View style={[a.px_lg, a.pb_sm, a.gap_xs]}>
-          <View style={[a.flex_row, a.align_center, a.justify_between, a.gap_sm, a.flex_wrap]}>
-            <View style={[a.flex_row, a.align_center, a.gap_xs]}>
-              <Button
-                label={l`All communities`}
-                size="tiny"
-                color={scope === 'all' ? 'primary' : 'secondary'}
-                onPress={() => setScope('all')}>
-                <ButtonText>
-                  <Trans>All</Trans>
-                </ButtonText>
-              </Button>
-              <Button
-                label={l`Saved communities`}
-                size="tiny"
-                color={scope === 'saved' ? 'primary' : 'secondary'}
-                onPress={() => setScope('saved')}>
-                <ButtonText>
-                  {savedCommunityIds.length > 0
-                    ? l`Saved (${savedCommunityIds.length})`
-                    : l`Saved`}
-                </ButtonText>
-              </Button>
-            </View>
-
-            <View style={[a.flex_row, a.align_center, a.gap_xs]}>
-              {provider.capabilities.sorts.map(option => (
-                <Pressable
-                  key={option}
-                  accessibilityRole="button"
-                  accessibilityState={{selected: sort === option}}
-                  onPress={() => setSort(option)}
-                  style={[
-                    a.px_sm,
-                    a.py_2xs,
-                    a.rounded_full,
-                    sort === option
-                      ? {backgroundColor: t.palette.primary_100}
-                      : t.atoms.bg_contrast_25,
-                    sharp,
-                  ]}>
-                  <Text
-                    style={[
-                      a.text_xs,
-                      a.font_semi_bold,
-                      sort === option
-                        ? {color: t.palette.primary_600}
-                        : t.atoms.text_contrast_medium,
-                    ]}>
-                    {getSortLabel(option)}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-          </View>
-        </View>
-      ) : null}
+      <View style={[a.flex_row, a.align_center, a.gap_xs]}>
+        {provider.capabilities.sorts.map(option => {
+          const active = sort === option
+          return (
+            <Pressable
+              key={option}
+              accessibilityRole="button"
+              accessibilityState={{selected: active}}
+              onPress={() => setSort(option)}
+              style={[
+                a.px_sm,
+                a.py_2xs,
+                a.rounded_full,
+                active
+                  ? {backgroundColor: t.palette.primary_500}
+                  : t.atoms.bg_contrast_25,
+                sharp,
+              ]}>
+              <Text
+                style={[
+                  a.text_xs,
+                  a.font_semi_bold,
+                  active ? {color: primaryFg} : t.atoms.text_contrast_medium,
+                ]}>
+                {getSortLabel(option)}
+              </Text>
+            </Pressable>
+          )
+        })}
+      </View>
     </View>
   )
 
@@ -290,7 +294,7 @@ export function ForumsHomeScreen({}: Props) {
         onPress={() =>
           openCommunity(item.handle || item.did, item.providerId, item.host)
         }
-        style={[
+        style={({pressed}) => [
           a.flex_row,
           a.align_center,
           a.gap_md,
@@ -298,7 +302,7 @@ export function ForumsHomeScreen({}: Props) {
           a.py_md,
           a.border_b,
           t.atoms.border_contrast_low,
-          t.atoms.bg,
+          pressed ? t.atoms.bg_contrast_25 : t.atoms.bg,
         ]}>
         {item.avatar ? (
           <Image
@@ -374,266 +378,259 @@ export function ForumsHomeScreen({}: Props) {
 
   return (
     <Layout.Screen testID="forumsHomeScreen">
-      <Layout.Header.Outer noBottomBorder>
-        <Layout.Header.BackButton />
-        <Layout.Header.Content align="left">
-          <View style={[a.flex_row, a.align_center, a.gap_sm]}>
-            <Layout.Header.TitleText>
-              <Trans>Forums</Trans>
-            </Layout.Header.TitleText>
-            <View
-              style={[
-                a.px_sm,
-                a.py_2xs,
-                a.rounded_full,
-                t.atoms.bg_contrast_50,
-              ]}>
-              <Text
-                style={[a.text_xs, a.font_medium, t.atoms.text_contrast_medium]}>
-                {provider.label}
-              </Text>
-            </View>
-          </View>
-        </Layout.Header.Content>
-      </Layout.Header.Outer>
-
-      {tab === 'feed' ? (
-        <List
-          data={posts}
-          keyExtractor={item => item.uri}
-          sideBorders
-          ListHeaderComponent={renderHeaderControls}
-          renderItem={({item}) => (
-            <ForumPostCard
-              post={item}
-              variant="feed"
-              onPressCommunity={() =>
-                openCommunity(
-                  item.communityHandle || item.communityDid,
-                  item.providerId,
-                  item.host,
-                )
-              }
-              onPressPost={() => openPost(item)}
+      <Pager
+        ref={pagerRef}
+        testID="forumsPager"
+        initialPage={0}
+        onPageSelected={setActivePage}
+        renderTabBar={props => (
+          <Layout.Center style={[a.z_10, web([a.sticky, {top: 0}])]}>
+            <Layout.Header.Outer noBottomBorder>
+              <Layout.Header.BackButton />
+              <Layout.Header.Content align="left">
+                <Layout.Header.TitleText>
+                  <Trans>Forums</Trans>
+                </Layout.Header.TitleText>
+              </Layout.Header.Content>
+            </Layout.Header.Outer>
+            <TabBar
+              testID="forumsTabBar"
+              items={[l`Feed`, l`Communities`]}
+              {...props}
             />
-          )}
-          refreshing={postsQuery.isRefetching && !postsQuery.isFetchingNextPage}
-          onRefresh={() => {
-            if (feedEnabled) void postsQuery.refetch()
-          }}
-          onEndReached={() => {
-            if (
-              feedEnabled &&
-              postsQuery.hasNextPage &&
-              !postsQuery.isFetchingNextPage
-            ) {
-              void postsQuery.fetchNextPage()
-            }
-          }}
-          onEndReachedThreshold={0.5}
-          contentContainerStyle={{paddingBottom: 96}}
-          ListEmptyComponent={
-            <View style={[a.px_xl, a.py_3xl, a.align_center, a.gap_md]}>
-              {scope === 'saved' && savedCommunityIds.length === 0 ? (
-                <>
-                  <ForumsIcon size="xl" style={t.atoms.text_contrast_low} />
-                  <Text
-                    style={[
-                      a.text_md,
-                      a.font_semi_bold,
-                      a.text_center,
-                    ]}>
-                    <Trans>No saved communities yet</Trans>
+          </Layout.Center>
+        )}>
+        <View key="feed" style={a.flex_1}>
+          <List
+            data={posts}
+            keyExtractor={item => item.uri}
+            sideBorders
+            ListHeaderComponent={renderFeedControls}
+            renderItem={({item}) => (
+              <ForumPostCard
+                post={item}
+                variant="feed"
+                onPressCommunity={() =>
+                  openCommunity(
+                    item.communityHandle || item.communityDid,
+                    item.providerId,
+                    item.host,
+                  )
+                }
+                onPressPost={() => openPost(item)}
+              />
+            )}
+            refreshing={postsQuery.isRefetching && !postsQuery.isFetchingNextPage}
+            onRefresh={() => {
+              if (feedEnabled) void postsQuery.refetch()
+            }}
+            onEndReached={() => {
+              if (
+                feedEnabled &&
+                postsQuery.hasNextPage &&
+                !postsQuery.isFetchingNextPage
+              ) {
+                void postsQuery.fetchNextPage()
+              }
+            }}
+            onEndReachedThreshold={0.5}
+            contentContainerStyle={{paddingBottom: 96}}
+            ListEmptyComponent={
+              <View style={[a.px_xl, a.py_3xl, a.align_center, a.gap_md]}>
+                {scope === 'saved' && savedCommunityIds.length === 0 ? (
+                  <>
+                    <ForumsIcon size="xl" style={t.atoms.text_contrast_low} />
+                    <Text style={[a.text_md, a.font_semi_bold, a.text_center]}>
+                      <Trans>No saved communities yet</Trans>
+                    </Text>
+                    <Button
+                      label={l`Browse communities`}
+                      size="small"
+                      color="primary"
+                      onPress={() => pagerRef.current?.setPage(1)}>
+                      <ButtonText>
+                        <Trans>Browse communities</Trans>
+                      </ButtonText>
+                    </Button>
+                  </>
+                ) : postsQuery.isLoading ? (
+                  <Loader size="lg" />
+                ) : postsQuery.isError ? (
+                  <>
+                    <Text
+                      style={[
+                        a.text_sm,
+                        a.text_center,
+                        t.atoms.text_contrast_medium,
+                      ]}>
+                      {postsQuery.error instanceof Error
+                        ? postsQuery.error.message
+                        : l`Failed to load forum posts.`}
+                    </Text>
+                    <Button
+                      label={l`Retry`}
+                      size="small"
+                      color="secondary"
+                      onPress={() => void postsQuery.refetch()}>
+                      <ButtonText>
+                        <Trans>Retry</Trans>
+                      </ButtonText>
+                    </Button>
+                  </>
+                ) : (
+                  <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
+                    <Trans>No posts found.</Trans>
                   </Text>
-                  <Text
-                    style={[
-                      a.text_sm,
-                      a.text_center,
-                      t.atoms.text_contrast_medium,
-                    ]}>
-                    <Trans>
-                      Save communities from the Communities tab to build your
-                      own forum feed.
-                    </Trans>
-                  </Text>
-                  <Button
-                    label={l`Browse communities`}
-                    size="small"
-                    color="primary"
-                    onPress={() => setTab('communities')}>
-                    <ButtonText>
-                      <Trans>Browse communities</Trans>
-                    </ButtonText>
-                  </Button>
-                </>
-              ) : postsQuery.isLoading ? (
-                <Loader size="lg" />
-              ) : postsQuery.isError ? (
-                <>
-                  <Text style={[a.text_sm, a.text_center, t.atoms.text_contrast_medium]}>
-                    {postsQuery.error instanceof Error
-                      ? postsQuery.error.message
-                      : l`Failed to load forum posts.`}
-                  </Text>
-                  <Button
-                    label={l`Retry`}
-                    size="small"
-                    color="secondary"
-                    onPress={() => void postsQuery.refetch()}>
-                    <ButtonText>
-                      <Trans>Retry</Trans>
-                    </ButtonText>
-                  </Button>
-                </>
-              ) : (
-                <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
-                  <Trans>No posts found.</Trans>
-                </Text>
-              )}
-            </View>
-          }
-          ListFooterComponent={
-            postsQuery.isFetchingNextPage ? (
-              <View style={[a.py_lg, a.align_center]}>
-                <Loader size="md" />
+                )}
               </View>
-            ) : undefined
-          }
-        />
-      ) : (
-        <List
-          data={communities}
-          keyExtractor={item => `${item.providerId}:${item.host}:${item.did}`}
-          sideBorders
-          ListHeaderComponent={
-            <View>
-              {renderHeaderControls()}
-              <View
-                style={[
-                  a.px_lg,
-                  a.py_md,
-                  a.gap_xs,
-                  a.border_b,
-                  t.atoms.border_contrast_low,
-                  t.atoms.bg,
-                ]}>
-                <Text style={[a.text_xs, a.font_semi_bold, t.atoms.text_contrast_medium]}>
-                  <Trans>Open community by handle or URL</Trans>
-                </Text>
-                <View style={[a.flex_row, a.align_center, a.gap_sm]}>
-                  <View style={[a.flex_1]}>
-                    <TextField.Root isInvalid={Boolean(openError)}>
-                      <TextField.Input
-                        label={l`Community handle or URL`}
-                        placeholder="redthat-chatter.redth.at"
-                        value={openInput}
-                        onChangeText={val => {
-                          setOpenInput(val)
-                          if (openError) setOpenError(undefined)
-                        }}
-                        autoCapitalize="none"
-                        autoCorrect={false}
-                        returnKeyType="go"
-                        onSubmitEditing={handleOpenByInput}
-                      />
-                    </TextField.Root>
-                  </View>
-                  <Button
-                    label={l`Open`}
-                    size="small"
-                    color="primary"
-                    onPress={handleOpenByInput}>
-                    <ButtonText>
-                      <Trans>Open</Trans>
-                    </ButtonText>
-                  </Button>
+            }
+            ListFooterComponent={
+              postsQuery.isFetchingNextPage ? (
+                <View style={[a.py_lg, a.align_center]}>
+                  <Loader size="md" />
                 </View>
-                {openError ? (
-                  <Text style={[a.text_xs, {color: t.palette.negative_500}]}>
-                    {openError}
-                  </Text>
+              ) : undefined
+            }
+          />
+        </View>
+
+        <View key="communities" style={a.flex_1}>
+          <List
+            data={communities}
+            keyExtractor={item => `${item.providerId}:${item.host}:${item.did}`}
+            sideBorders
+            ListHeaderComponent={
+              <View>
+                <View
+                  style={[
+                    a.px_lg,
+                    a.py_sm,
+                    a.gap_xs,
+                    a.border_b,
+                    t.atoms.border_contrast_low,
+                    t.atoms.bg,
+                  ]}>
+                  <View style={[a.flex_row, a.align_center, a.gap_sm]}>
+                    <View style={[a.flex_1]}>
+                      <TextField.Root isInvalid={Boolean(openError)}>
+                        <TextField.Input
+                          label={l`Community handle or URL`}
+                          placeholder="redthat-chatter.redth.at"
+                          value={openInput}
+                          onChangeText={val => {
+                            setOpenInput(val)
+                            if (openError) setOpenError(undefined)
+                          }}
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          returnKeyType="go"
+                          onSubmitEditing={handleOpenByInput}
+                        />
+                      </TextField.Root>
+                    </View>
+                    <Button
+                      label={l`Open`}
+                      size="small"
+                      color="primary"
+                      onPress={handleOpenByInput}>
+                      <ButtonText>
+                        <Trans>Open</Trans>
+                      </ButtonText>
+                    </Button>
+                  </View>
+                  {openError ? (
+                    <Text style={[a.text_xs, {color: t.palette.negative_500}]}>
+                      {openError}
+                    </Text>
+                  ) : null}
+                </View>
+
+                {savedCommunities.length > 0 ? (
+                  <View>
+                    <View
+                      style={[
+                        a.px_lg,
+                        a.py_sm,
+                        t.atoms.bg_contrast_25,
+                        a.border_b,
+                        t.atoms.border_contrast_low,
+                      ]}>
+                      <Text
+                        style={[
+                          a.text_sm,
+                          a.font_bold,
+                          t.atoms.text_contrast_medium,
+                        ]}>
+                        <Trans>Saved</Trans>
+                      </Text>
+                    </View>
+                    {savedCommunities.map(saved => (
+                      <View
+                        key={`saved:${saved.providerId}:${saved.host}:${saved.did}`}>
+                        {renderCommunityRow({item: saved})}
+                      </View>
+                    ))}
+                    <View
+                      style={[
+                        a.px_lg,
+                        a.py_sm,
+                        t.atoms.bg_contrast_25,
+                        a.border_b,
+                        t.atoms.border_contrast_low,
+                      ]}>
+                      <Text
+                        style={[
+                          a.text_sm,
+                          a.font_bold,
+                          t.atoms.text_contrast_medium,
+                        ]}>
+                        <Trans>Public</Trans>
+                      </Text>
+                    </View>
+                  </View>
                 ) : null}
               </View>
-
-              {savedCommunities.length > 0 ? (
-                <View>
-                  <View
-                    style={[
-                      a.px_lg,
-                      a.py_xs,
-                      t.atoms.bg_contrast_25,
-                      a.border_b,
-                      t.atoms.border_contrast_low,
-                    ]}>
+            }
+            renderItem={renderCommunityRow}
+            refreshing={communitiesQuery.isRefetching}
+            onRefresh={() => void communitiesQuery.refetch()}
+            contentContainerStyle={{paddingBottom: 96}}
+            ListEmptyComponent={
+              <View style={[a.px_xl, a.py_3xl, a.align_center, a.gap_md]}>
+                {communitiesQuery.isLoading ? (
+                  <Loader size="lg" />
+                ) : communitiesQuery.isError ? (
+                  <>
                     <Text
                       style={[
-                        a.text_xs,
-                        a.font_bold,
+                        a.text_sm,
+                        a.text_center,
                         t.atoms.text_contrast_medium,
                       ]}>
-                      <Trans>Saved</Trans>
+                      {communitiesQuery.error instanceof Error
+                        ? communitiesQuery.error.message
+                        : l`Failed to load communities.`}
                     </Text>
-                  </View>
-                  {savedCommunities.map(saved => (
-                    <View key={`saved:${saved.providerId}:${saved.host}:${saved.did}`}>
-                      {renderCommunityRow({item: saved})}
-                    </View>
-                  ))}
-                  <View
-                    style={[
-                      a.px_lg,
-                      a.py_xs,
-                      t.atoms.bg_contrast_25,
-                      a.border_b,
-                      t.atoms.border_contrast_low,
-                    ]}>
-                    <Text
-                      style={[
-                        a.text_xs,
-                        a.font_bold,
-                        t.atoms.text_contrast_medium,
-                      ]}>
-                      <Trans>Public</Trans>
-                    </Text>
-                  </View>
-                </View>
-              ) : null}
-            </View>
-          }
-          renderItem={renderCommunityRow}
-          refreshing={communitiesQuery.isRefetching}
-          onRefresh={() => void communitiesQuery.refetch()}
-          contentContainerStyle={{paddingBottom: 96}}
-          ListEmptyComponent={
-            <View style={[a.px_xl, a.py_3xl, a.align_center, a.gap_md]}>
-              {communitiesQuery.isLoading ? (
-                <Loader size="lg" />
-              ) : communitiesQuery.isError ? (
-                <>
-                  <Text style={[a.text_sm, a.text_center, t.atoms.text_contrast_medium]}>
-                    {communitiesQuery.error instanceof Error
-                      ? communitiesQuery.error.message
-                      : l`Failed to load communities.`}
+                    <Button
+                      label={l`Retry`}
+                      size="small"
+                      color="secondary"
+                      onPress={() => void communitiesQuery.refetch()}>
+                      <ButtonText>
+                        <Trans>Retry</Trans>
+                      </ButtonText>
+                    </Button>
+                  </>
+                ) : (
+                  <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
+                    <Trans>No communities found.</Trans>
                   </Text>
-                  <Button
-                    label={l`Retry`}
-                    size="small"
-                    color="secondary"
-                    onPress={() => void communitiesQuery.refetch()}>
-                    <ButtonText>
-                      <Trans>Retry</Trans>
-                    </ButtonText>
-                  </Button>
-                </>
-              ) : (
-                <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
-                  <Trans>No public communities found.</Trans>
-                </Text>
-              )}
-            </View>
-          }
-        />
-      )}
+                )}
+              </View>
+            }
+          />
+        </View>
+      </Pager>
     </Layout.Screen>
   )
 }
