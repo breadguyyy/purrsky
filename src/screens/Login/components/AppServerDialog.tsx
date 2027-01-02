@@ -27,6 +27,7 @@ import {useSession, useSessionApi} from '#/state/session'
 import {startAppViewSwitch} from '#/state/session/oauth-appview-switch'
 import {buildOAuthScope} from '#/state/session/oauth-config'
 import {signInNative} from '#/state/session/oauth-native-sign-in'
+import {getRememberedOAuthPermissions} from '#/state/session/oauth-remembered-permissions'
 import {getOAuthAudiences} from '#/state/session/oauth-scopes'
 import {useLoggedOutViewControls} from '#/state/shell/logged-out'
 import {atoms as a, useBreakpoints, useTheme, web} from '#/alf'
@@ -210,7 +211,11 @@ export function AppServerHeaderControl({
         }
         const session = await signInNative(currentAccount.did, {
           audiences,
-          scope: buildOAuthScope(audiences.appview, audiences.chat),
+          scope: buildOAuthScope(
+            audiences.appview,
+            audiences.chat,
+            getRememberedOAuthPermissions(currentAccount.did),
+          ),
         })
         if (session.did !== currentAccount.did) {
           throw new Error('Unexpected OAuth account')

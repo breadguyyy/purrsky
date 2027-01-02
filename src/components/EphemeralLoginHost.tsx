@@ -6,7 +6,7 @@ import {
   subscribeEphemeralLogin,
 } from '#/state/session/ephemeral-login'
 import {signInNative} from '#/state/session/oauth-native-sign-in'
-import {getOAuthScope} from '#/state/session/oauth-scopes'
+import {getOAuthScopeForIdentifier} from '#/state/session/oauth-remembered-permissions'
 import {getWebOAuthClient} from '#/state/session/oauth-web-client'
 import {getWebOAuthDisplay} from '#/state/session/oauth-web-display'
 import {Login} from '#/screens/Login'
@@ -27,7 +27,9 @@ export function EphemeralLoginHost() {
         value={{
           ...request,
           authorize: async identifier => {
-            const scope = request.options?.scope ?? getOAuthScope()
+            const scope =
+              request.options?.scope ??
+              getOAuthScopeForIdentifier(request.account?.did || identifier)
             const session = IS_WEB
               ? await getWebOAuthClient().signIn(identifier, {
                   scope,

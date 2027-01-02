@@ -30,7 +30,10 @@ import {type LoginInput, openEphemeralLogin} from './ephemeral-login'
 import {reportSessionFailure} from './diagnostics'
 import {pickExpiryRescueCandidate} from './expiry-rescue'
 import {signInNative} from './oauth-native-sign-in'
-import {getOAuthScope} from './oauth-scopes'
+import {
+  clearRememberedOAuthPermissions,
+  getOAuthScopeForIdentifier,
+} from './oauth-remembered-permissions'
 import {getWebOAuthClient} from './oauth-web-client'
 import {getWebOAuthDisplay} from './oauth-web-display'
 import {type Action, getInitialState, reducer, type State} from './reducer'
@@ -641,7 +644,7 @@ export function Provider({children}: PropsWithChildren<{}>) {
         return updated
       }
       if (options?.directOAuth) {
-        const scope = options.scope ?? getOAuthScope()
+        const scope = options.scope ?? getOAuthScopeForIdentifier(account.did)
         const authorization = IS_WEB
           ? getWebOAuthClient().signIn(account.did, {
               scope,
@@ -995,6 +998,7 @@ export function Provider({children}: PropsWithChildren<{}>) {
       forgetWarmSession(account.did)
       discardRetainedQueryClient(account.did)
       accountStorage.remove([account.did, 'profile'])
+      clearRememberedOAuthPermissions(account.did)
       void clearPersistedQueryStorage(account.did)
     },
     [store, cancelPendingTask],
@@ -1497,7 +1501,9 @@ export function useLabelerProxyClient(labelerDid: string | undefined): Client {
  */
 export function useMaybePdsClient(): Client | null {
   const bundle = useContext(BundleContext)
-  return bundle?.session ? bundle.pdsClient : null
+  return bundle && (bundle.session || 'oauthAgent' in bundle)
+    ? bundle.pdsClient
+    : null
 }
 
 /**
@@ -1505,7 +1511,9 @@ export function useMaybePdsClient(): Client | null {
  */
 export function useMaybeChatClient(): Client | null {
   const bundle = useContext(BundleContext)
-  return bundle?.session ? bundle.chatClient : null
+  return bundle && (bundle.session || 'oauthAgent' in bundle)
+    ? bundle.chatClient
+    : null
 }
 
 /**

@@ -77,8 +77,11 @@ export async function signInNative(
 
         void (async () => {
           const queryStart = callbackUrl.indexOf('?')
-          const query =
+          const rawQuery =
             queryStart === -1 ? '' : callbackUrl.slice(queryStart + 1)
+          const hashStart = rawQuery.indexOf('#')
+          const query =
+            hashStart === -1 ? rawQuery : rawQuery.slice(0, hashStart)
           const params = new URLSearchParams(query)
           const {session} = await client.callback(params, {
             redirect_uri: NATIVE_REDIRECT_URI,

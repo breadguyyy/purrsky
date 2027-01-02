@@ -233,6 +233,33 @@ describe('client hooks with a session', () => {
     expect(clients().maybePds).toBe(clients().pds)
     expect(clients().maybeChat).toBe(clients().chat)
   })
+
+  it('serves clients from the maybe variants for an OAuth bundle', async () => {
+    const account = makeAccount({isOauthSession: true})
+    const baseBundle = makeBundle(account)
+    const oauthBundle = {
+      ...baseBundle,
+      session: null,
+      oauthAgent: {oauthSession: {}},
+    }
+    const {api, clients} = renderClients()
+
+    mockOAuthLogin.mockResolvedValueOnce({bundle: oauthBundle, account})
+    await act(async () => {
+      await api.login(
+        {
+          service: '',
+          identifier: '',
+          password: '',
+          oauthSession: {} as never,
+        },
+        'LoginForm',
+      )
+    })
+
+    expect(clients().maybePds).toBe(oauthBundle.pdsClient)
+    expect(clients().maybeChat).toBe(oauthBundle.chatClient)
+  })
 })
 
 describe('useIsCurrentSessionClient', () => {

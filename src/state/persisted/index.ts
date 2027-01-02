@@ -53,8 +53,10 @@ export async function write<K extends keyof Schema>(
     ..._state,
     [key]: value,
   })
-  await writeToStorage(_state)
+  // Emit synchronously to mirror web so callers like SessionStore can ignore
+  // their own write via isPersisting() instead of racing asynchronously.
   _emitter.emit('update:' + key)
+  await writeToStorage(_state)
 }
 write satisfies PersistedApi['write']
 
