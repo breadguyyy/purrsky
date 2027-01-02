@@ -112,14 +112,56 @@ export const OPTIONAL_OAUTH_SCOPES = {
   drive: `space:${DRIVE_SPACE_TYPE}?manage=create`,
   /** Public dislike records, read by Constellation and written to the PDS. */
   dislikes: 'repo:net.bisks.dislike?action=create&action=delete',
+  /** Redth.at / at.redth.forum Spaces participation (posts, comments, votes). */
+  forums: 'include:at.redth.authParticipate',
+  /** Standard.site long-form publishing records and image uploads. */
+  standard:
+    'repo:site.standard.document repo:site.standard.publication repo:site.standard.graph.subscription repo:site.standard.graph.recommend blob:image/*',
   /** Colibri Spaces: Spaces, messaging, emoji, notifications, push, voice. */
   colibri: COLIBRI_OAUTH_SCOPE_TOKENS.join(' '),
 } as const
 export type OAuthPermission = keyof typeof OPTIONAL_OAUTH_SCOPES
 
+const STANDARD_REQUIRED_COLLECTIONS = [
+  'site.standard.document',
+  'site.standard.publication',
+  'site.standard.graph.subscription',
+  'site.standard.graph.recommend',
+] as const
+
 /** Servers may normalize positional parameters or percent encoding. */
 export function hasOAuthPermission(scope: string, permission: OAuthPermission) {
   const scopes = scope.split(' ')
+  if (permission === 'forums') {
+    return scopes.some(
+      value =>
+        value === 'include:at.redth.authParticipate' ||
+        value.startsWith('space:at.redth.forum'),
+    )
+  }
+  if (permission === 'standard') {
+    if (scopes.includes('transition:generic')) return true
+    const hasCollection = (collection: string) =>
+      scopes.some(value => {
+        const [resource, query] = value.split('?')
+        const params = new URLSearchParams(query)
+        const collections =
+          resource === 'repo'
+            ? params.getAll('collection')
+            : resource.startsWith('repo:')
+              ? [resource.slice(5)]
+              : []
+        const actions = params.getAll('action')
+        return (
+          (collections.includes(collection) || collections.includes('*')) &&
+          (!actions.length ||
+            (actions.includes('create') &&
+              actions.includes('update') &&
+              actions.includes('delete')))
+        )
+      })
+    return STANDARD_REQUIRED_COLLECTIONS.every(hasCollection)
+  }
   if (permission === 'dislikes') {
     return scopes.some(value => {
       const [resource, query] = value.split('?')
@@ -260,7 +302,9 @@ export function createOAuthMetadata({
   appview?: string
   chat?: string
 }) {
-  baseUrl = new URL(baseUrl).origin
+  const parsed = new URL(baseUrl)
+  const basePath = parsed.pathname.replace(/\/+$/, '')
+  const normalizedBase = `${parsed.origin}${basePath}`
   for (const audience of [appview, chat]) {
     if (
       !/^did:(plc:[a-z2-7]{24}|web:[A-Za-z0-9._:%-]+)#[A-Za-z0-9._-]+$/.test(
@@ -271,27 +315,37 @@ export function createOAuthMetadata({
     }
   }
   const clientId = new URL(
-    native
-      ? '/oauth-client-metadata-native.json'
-      : '/oauth-client-metadata.json',
-    baseUrl,
+    `${basePath}/${
+      native
+        ? 'oauth-client-metadata-native.json'
+        : 'oauth-client-metadata.json'
+    }`,
+    parsed.origin,
   )
   return {
     client_id: clientId.href,
     client_name: clientName,
-    client_uri: baseUrl,
+    client_uri: normalizedBase,
     redirect_uris: [
-      native ? nativeRedirectUri(baseUrl) : `${baseUrl}/auth/web/callback`,
+      native
+        ? nativeRedirectUri(normalizedBase)
+        : `${normalizedBase}/auth/web/callback`,
     ] as [string],
     /*
      * Authorization servers reject a request for any scope missing here with
-     * `invalid_scope`, so advertise everything the app may ask for later.
+     * `invalid_scope`, so advertise everything the app may ask for later,
+     * including granular `standard` tokens for non-transition sessions.
      */
-    scope: buildOAuthScope(
-      appview,
-      chat,
-      Object.keys(OPTIONAL_OAUTH_SCOPES) as OAuthPermission[],
-    ),
+    scope: [
+      ...new Set([
+        ...buildOAuthScope(
+          appview,
+          chat,
+          Object.keys(OPTIONAL_OAUTH_SCOPES) as OAuthPermission[],
+        ).split(' '),
+        ...OPTIONAL_OAUTH_SCOPES.standard.split(' '),
+      ]),
+    ].join(' '),
     token_endpoint_auth_method: 'none' as const,
     response_types: ['code'] as ['code'],
     grant_types: ['authorization_code', 'refresh_token'] as [

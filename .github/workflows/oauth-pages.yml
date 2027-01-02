@@ -1,0 +1,73 @@
+name: Deploy OAuth metadata
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - src/state/session/oauth-config.ts
+      - scripts/generate-oauth-metadata.js
+      - .github/workflows/oauth-pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 11.28.5
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24.22.1
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Generate OAuth client metadata
+        env:
+          EXPO_PUBLIC_OAUTH_NATIVE_BASE_URL: https://breadguyyy.github.io/purrsky
+          EXPO_PUBLIC_OAUTH_BASE_URL: https://breadguyyy.github.io/purrsky
+          EXPO_PUBLIC_OAUTH_CLIENT_NAME: Purrsky Bread
+        run: |
+          node -e "require('./scripts/generate-oauth-metadata.js').generateOAuthMetadata('./pages-dist')"
+          touch ./pages-dist/.nojekyll
+          cat > ./pages-dist/index.html <<'HTML'
+          <!doctype html>
+          <html lang="en">
+            <head>
+              <meta charset="utf-8" />
+              <title>Purrsky Bread OAuth Metadata</title>
+            </head>
+            <body>
+              <h1>Purrsky Bread — Hosted OAuth Client Metadata</h1>
+              <ul>
+                <li><a href="./oauth-client-metadata-native.json">oauth-client-metadata-native.json</a></li>
+                <li><a href="./oauth-client-metadata.json">oauth-client-metadata.json</a></li>
+              </ul>
+              <p>Source: <a href="https://github.com/breadguyyy/purrsky">breadguyyy/purrsky</a></p>
+            </body>
+          </html>
+          HTML
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./pages-dist
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

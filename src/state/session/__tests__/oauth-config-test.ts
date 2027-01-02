@@ -146,3 +146,28 @@ it('rejects malformed service audiences', () => {
     ).toThrow()
   }
 })
+
+it('preserves subpath base URLs for GitHub Pages hosted metadata', () => {
+  const metadata = createOAuthMetadata({
+    baseUrl: 'https://breadguyyy.github.io/purrsky/',
+    clientName: 'Purrsky Bread',
+    native: true,
+  })
+  expect(metadata.client_id).toBe(
+    'https://breadguyyy.github.io/purrsky/oauth-client-metadata-native.json',
+  )
+  expect(metadata.client_uri).toBe('https://breadguyyy.github.io/purrsky')
+  expect(metadata.redirect_uris).toEqual(['io.github.breadguyyy:/auth/callback'])
+})
+
+it('checks forums and standard.site optional permissions', () => {
+  expect(hasOAuthPermission(prodScope, 'forums')).toBe(false)
+  expect(
+    hasOAuthPermission(`${prodScope} include:at.redth.authParticipate`, 'forums'),
+  ).toBe(true)
+  expect(hasOAuthPermission(prodScope, 'standard')).toBe(true)
+  expect(hasOAuthPermission('atproto', 'standard')).toBe(false)
+  expect(
+    hasOAuthPermission(`atproto ${OPTIONAL_OAUTH_SCOPES.standard}`, 'standard'),
+  ).toBe(true)
+})
