@@ -28,6 +28,7 @@ import {
   useChatsTabBadgeDisplay,
   useNotificationsTabBadgeDisplay,
 } from '#/state/preferences/metrics-display-preference'
+import {useShowColibriUnreadDot} from '#/state/preferences/show-colibri-unread-dot'
 import {useUnreadMessageCount} from '#/state/queries/messages/list-conversations'
 import {useUpdateAllRead} from '#/state/queries/messages/update-all-read'
 import {useUnreadNotifications} from '#/state/queries/notifications/unread'
@@ -90,6 +91,7 @@ export function BottomBar({navigation}: BottomTabBarProps) {
   const numUnreadMessages = useUnreadMessageCount()
   const colibriMentionCount = useColibriMentionCount()
   const colibriHasUnread = useColibriHasUnread()
+  const showColibriUnreadDot = useShowColibriUnreadDot()
   const combinedUnreadCount = numUnreadMessages.count + colibriMentionCount
   const combinedUnreadLabel =
     combinedUnreadCount > 0
@@ -107,6 +109,10 @@ export function BottomBar({navigation}: BottomTabBarProps) {
   const chatsTabBadgeDisplay = useChatsTabBadgeDisplay()
   const chatsText =
     chatsTabBadgeDisplay === 'text' ? chatsCustomText : undefined
+  const showColibriDot =
+    showColibriUnreadDot &&
+    chatsTabBadgeDisplay !== 'hidden' &&
+    colibriHasUnread
   const hasHomeBadge = useHomeBadge()
   const aa = useAgeAssurance()
   const footerMinimalShellTransform = useMinimalShellFooterTransform()
@@ -305,7 +311,7 @@ export function BottomBar({navigation}: BottomTabBarProps) {
                       style={[styles.ctrlIcon, t.atoms.text, styles.feedsIcon]}
                     />
                   )}
-                  {colibriHasUnread ? (
+                  {showColibriDot ? (
                     <View
                       style={[
                         a.absolute,

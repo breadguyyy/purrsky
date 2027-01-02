@@ -32,6 +32,10 @@ import {
   useSetSavesMetricsDisplay,
 } from '#/state/preferences/metrics-display-preference'
 import {
+  useSetShowColibriUnreadDot,
+  useShowColibriUnreadDot,
+} from '#/state/preferences/show-colibri-unread-dot'
+import {
   useSetShowFollowedByOnOwnProfile,
   useShowFollowedByOnOwnProfile,
 } from '#/state/preferences/show-followed-by-on-own-profile'
@@ -54,6 +58,7 @@ type MetricsDisplayMode = CountsMetricsDisplay
 
 export function RunesImpressionsSettingsScreen() {
   const {t: l} = useLingui()
+  const t = useTheme()
 
   const likesMetricsDisplay = useLikesMetricsDisplay()
   const setLikesMetricsDisplay = useSetLikesMetricsDisplay()
@@ -81,6 +86,8 @@ export function RunesImpressionsSettingsScreen() {
   const setNotificationsTabBadgeDisplay = useSetNotificationsTabBadgeDisplay()
   const chatsTabBadgeDisplay = useChatsTabBadgeDisplay()
   const setChatsTabBadgeDisplay = useSetChatsTabBadgeDisplay()
+  const showColibriUnreadDot = useShowColibriUnreadDot()
+  const setShowColibriUnreadDot = useSetShowColibriUnreadDot()
 
   const [titleSource = 'notifications', setTitleSource] =
     useBadgePreference('tabTitleSource')
@@ -217,6 +224,29 @@ export function RunesImpressionsSettingsScreen() {
         value={chatsTabBadgeDisplay}
         onChange={setChatsTabBadgeDisplay}
       />
+      <Toggle.Item
+        name="show_colibri_unread_dot"
+        label={l`Show Colibri unread dot on Chat tab`}
+        value={showColibriUnreadDot}
+        onChange={setShowColibriUnreadDot}
+        disabled={chatsTabBadgeDisplay === 'hidden'}
+        style={[a.w_full, a.px_lg, a.py_md, a.align_start]}>
+        <View style={[a.mt_2xs]}>
+          <Toggle.Checkbox />
+        </View>
+        <View style={[a.flex_1, a.gap_2xs]}>
+          <Toggle.LabelText>
+            <Trans>Show Colibri unread dot on Chat tab</Trans>
+          </Toggle.LabelText>
+          <Text
+            style={[a.text_sm, a.leading_snug, t.atoms.text_contrast_medium]}>
+            <Trans>
+              Show a dot when a Colibri Space has unread messages. Mentions and
+              DMs still show in the Chat counter.
+            </Trans>
+          </Text>
+        </View>
+      </Toggle.Item>
     </RunesScreenLayout>
   )
 }

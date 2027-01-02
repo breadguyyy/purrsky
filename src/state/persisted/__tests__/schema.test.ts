@@ -167,9 +167,20 @@ describe('persisted schema helpers', () => {
     expect(normalizeData(parsed!).downloadFormat).toBe(defaults.downloadFormat)
     expect(normalizeData(parsed!).notificationsTabBadgeDisplay).toBe('exact')
     expect(normalizeData(parsed!).chatsTabBadgeDisplay).toBe('exact')
+    expect(normalizeData(parsed!).showColibriUnreadDot).toBe(true)
     expect(normalizeData(parsed!).altTextAiProvider).toBe('none')
     expect(normalizeData(parsed!).forceAltTextEnabled).toBe(false)
     expect(normalizeData(parsed!).requireAltTextEnabled).toBe(true)
+  })
+
+  it('preserves explicit showColibriUnreadDot false across restarts', () => {
+    const parsed = tryParse(
+      JSON.stringify({...partialState, showColibriUnreadDot: false}),
+    )
+    expect(parsed).toBeDefined()
+    const raw = tryStringify(normalizeData(parsed!))
+    expect(raw).toBeDefined()
+    expect(normalizeData(tryParse(raw!)!).showColibriUnreadDot).toBe(false)
   })
 
   it('preserves external embed prefs when defaults object is empty', () => {

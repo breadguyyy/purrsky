@@ -6,6 +6,10 @@ import {
 } from '@colibri-social/sdk/preferences'
 import {Trans, useLingui} from '@lingui/react/macro'
 
+import {
+  useSetShowColibriUnreadDot,
+  useShowColibriUnreadDot,
+} from '#/state/preferences/show-colibri-unread-dot'
 import {atoms as a, useTheme} from '#/alf'
 import {Admonition} from '#/components/Admonition'
 import {Button, ButtonText} from '#/components/Button'
@@ -243,6 +247,8 @@ export function NotificationsPage() {
   const settings = useColibriDeviceSettings()
   const push = useColibriPushStatus()
   const permission = useDesktopPermission()
+  const showColibriUnreadDot = useShowColibriUnreadDot()
+  const setShowColibriUnreadDot = useSetShowColibriUnreadDot()
   const desktopOn = settings.desktopNotifications && permission === 'granted'
   const [error, setError] = useState('')
   const prefs = preferences.data
@@ -334,6 +340,14 @@ export function NotificationsPage() {
           onValueChange={showMessagePreviews =>
             setDevice({showMessagePreviews})
           }
+        />
+      </Section>
+      <Section title={l`Chat tab`}>
+        <ToggleRow
+          label={l`Show unread dot for Spaces`}
+          description={l`Shows a dot on the Chat tab when an unmuted Space has unread messages. Mentions and DMs still show in the counter.`}
+          value={showColibriUnreadDot}
+          onValueChange={setShowColibriUnreadDot}
         />
       </Section>
       {prefs ? (

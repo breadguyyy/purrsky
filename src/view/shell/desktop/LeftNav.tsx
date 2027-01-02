@@ -42,6 +42,7 @@ import {
   useChatsTabBadgeDisplay,
   useNotificationsTabBadgeDisplay,
 } from '#/state/preferences/metrics-display-preference'
+import {useShowColibriUnreadDot} from '#/state/preferences/show-colibri-unread-dot'
 import {useAccountProfilesQuery} from '#/state/queries/account-profiles'
 import {useFetchHandle} from '#/state/queries/handle'
 import {useUnreadMessageCount} from '#/state/queries/messages/list-conversations'
@@ -929,6 +930,7 @@ export function DesktopLeftNav({
   const numUnreadMessages = useUnreadMessageCount()
   const colibriMentionCount = useColibriMentionCount()
   const colibriHasUnread = useColibriHasUnread()
+  const showColibriUnreadDot = useShowColibriUnreadDot()
   const combinedUnreadCount = numUnreadMessages.count + colibriMentionCount
   const combinedUnreadLabel =
     combinedUnreadCount > 0
@@ -946,6 +948,10 @@ export function DesktopLeftNav({
   const chatsTabBadgeDisplay = useChatsTabBadgeDisplay()
   const chatsText =
     chatsTabBadgeDisplay === 'text' ? chatsCustomText : undefined
+  const showColibriDot =
+    showColibriUnreadDot &&
+    chatsTabBadgeDisplay !== 'hidden' &&
+    colibriHasUnread
   const moderationInboxUnreadCountQuery = useModerationInboxUnreadCountQuery()
   const moderationInboxUnreadCount =
     moderationInboxUnreadCountQuery.data?.unreadCounts.total ?? 0
@@ -1095,7 +1101,7 @@ export function DesktopLeftNav({
                   : numUnreadMessages.hasNew
                 : false
             }
-            iconDot={colibriHasUnread}
+            iconDot={showColibriDot}
             icons={{
               inactive: MessageIcon,
               active: MessageFilledIcon,
