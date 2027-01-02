@@ -1,5 +1,7 @@
 import {type ReactNode, useState} from 'react'
 import {ScrollView, StyleSheet, useWindowDimensions, View} from 'react-native'
+import {useReanimatedKeyboardAnimation} from 'react-native-keyboard-controller'
+import Animated, {useAnimatedStyle} from 'react-native-reanimated'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import {Image} from 'expo-image'
 import {LinearGradient} from 'expo-linear-gradient'
@@ -13,6 +15,7 @@ import {useQueryClient} from '@tanstack/react-query'
 import {useBottomBarOffset} from '#/lib/hooks/useBottomBarOffset'
 import {isChatSectionRoute} from '#/lib/routes/helpers'
 import {type NavigationProp} from '#/lib/routes/types'
+import {useEnableMinimalShellModeForScreen} from '#/state/shell'
 import {atoms as a, useBreakpoints, useTheme, utils, web} from '#/alf'
 import {Button, ButtonText} from '#/components/Button'
 import {Bell2Off_Stroke2_Corner0_Rounded as BellOffIcon} from '#/components/icons/Bell'
@@ -41,6 +44,10 @@ import {
 } from '../state/queries'
 import {useColibriMutedPlaces} from '../state/unread'
 import {ChannelButton} from './ChannelButton'
+import {
+  computeKeyboardBottomPadding,
+  getColibriLayoutMode,
+} from './colibriLayoutMode'
 import {DirectMessagesItem} from './DirectMessagesItem'
 import {DirectMessagesSidebar, DM_SIDEBAR_WIDTH} from './DirectMessagesSidebar'
 import {HoverPressable as Pressable} from './HoverPressable'
@@ -78,7 +85,7 @@ function ColibriLayout({children, route}: LayoutProps) {
   const t = useTheme()
   const navigation = useNavigation<NavigationProp>()
   const bottomBarOffset = useBottomBarOffset()
-  const {top} = useSafeAreaInsets()
+  const {top, bottom} = useSafeAreaInsets()
   const selectedSpace = useColibriLocal(state => state.selectedSpace)
   const lastChannels = useColibriLocal(state => state.lastChannelBySpace)
   const params = route.params as
@@ -95,6 +102,15 @@ function ColibriLayout({children, route}: LayoutProps) {
     route.name === 'Messages' ||
     route.name === 'MessagesConversation'
   const conversation = params?.conversation ?? params?.pushToConversation
+  const layoutMode = getColibriLayoutMode({
+    routeName: route.name,
+    conversation,
+    isWeb: IS_WEB,
+    gtMobile,
+  })
+  useEnableMinimalShellModeForScreen({
+    enabled: layoutMode === 'dm' || layoutMode === 'room',
+  })
   const hideSpaceSidebar =
     route.name === 'ColibriCreateSpace' ||
     route.name === 'ColibriInvite' ||
@@ -118,13 +134,48 @@ function ColibriLayout({children, route}: LayoutProps) {
       ? 0
       : SPACE_SIDEBAR_WIDTH
 
-  if (!IS_WEB || !gtMobile) {
+  if (layoutMode !== 'desktop') {
+    if (layoutMode === 'dm') {
+      // MessagesList owns its keyboard-sticky composer, bottom inset, and minimal shell.
+      return (
+        <View
+          style={[
+            a.flex_1,
+            t.atoms.bg,
+            web({minHeight: 0}),
+            {paddingTop: IS_WEB ? 0 : top},
+          ]}>
+          {children}
+        </View>
+      )
+    }
+    if (layoutMode === 'room') {
+      if (IS_WEB) {
+        return (
+          <View
+            style={[
+              a.flex_1,
+              t.atoms.bg,
+              web({minHeight: 0}),
+              {paddingBottom: bottom},
+            ]}>
+            {children}
+          </View>
+        )
+      }
+      return (
+        <ColibriRoomKeyboardView paddingTop={top} bottomInset={bottom}>
+          {children}
+        </ColibriRoomKeyboardView>
+      )
+    }
     return (
       // The navigation bar floats over the screen.
       <View
         style={[
           a.flex_1,
           t.atoms.bg,
+          web({minHeight: 0}),
           {paddingTop: IS_WEB ? 0 : top, paddingBottom: bottomBarOffset},
         ]}>
         {children}
@@ -846,5 +897,30 @@ function SpaceSidebar({
         ))}
       </View>
     </ScrollView>
+  )
+}
+
+function ColibriRoomKeyboardView({
+  paddingTop,
+  bottomInset,
+  children,
+}: {
+  paddingTop: number
+  bottomInset: number
+  children: ReactNode
+}) {
+  const t = useTheme()
+  const {height} = useReanimatedKeyboardAnimation()
+  const animatedStyle = useAnimatedStyle(
+    () => ({
+      paddingBottom: computeKeyboardBottomPadding(height.get(), bottomInset),
+    }),
+    [bottomInset],
+  )
+
+  return (
+    <Animated.View style={[a.flex_1, t.atoms.bg, {paddingTop}, animatedStyle]}>
+      {children}
+    </Animated.View>
   )
 }
