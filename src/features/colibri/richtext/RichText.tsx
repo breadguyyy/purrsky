@@ -12,6 +12,11 @@ import {type Facet} from '@colibri-social/sdk'
 import {type EmojiView} from '@colibri-social/sdk/emoji'
 import {useLingui} from '@lingui/react/macro'
 
+import {
+  hasEmojiShortcodeCandidate,
+  replaceEmojiShortcodes,
+  useEmojiShortcodeData,
+} from '#/lib/strings/emoji-shortcodes'
 import {atoms as a, useTheme} from '#/alf'
 import {Text} from '#/components/Typography'
 import {InlineBluemoji} from '#/features/bluemoji/InlineBluemoji'
@@ -220,12 +225,14 @@ function RichTextBlock({
         ? 11.3
         : BASE_EMOJI_SIZE
 
+  const isCodeBlock = kind === 'codeblock'
   const content = segments.map(segment => (
     <RichTextInline
       key={`${segment.start}:${segment.end}`}
       segment={segment}
       customEmojis={customEmojis}
       emojiSize={emojiSize}
+      isCodeBlock={isCodeBlock}
       onMention={onMention}
       onChannel={onChannel}
       onRole={onRole}
@@ -270,6 +277,7 @@ function RichTextInline({
   segment,
   customEmojis,
   emojiSize,
+  isCodeBlock,
   onMention,
   onChannel,
   onRole,
@@ -278,6 +286,7 @@ function RichTextInline({
   segment: RichTextSegment
   customEmojis?: ReadonlyMap<string, EmojiView>
   emojiSize: number
+  isCodeBlock?: boolean
   onMention?: (did: string) => void
   onChannel?: (channel: string) => void
   onRole?: (role: string) => void
@@ -300,8 +309,22 @@ function RichTextInline({
       : undefined
   const link = find('link')
   const spoiler = find('spoiler')
+  const isCode = Boolean(isCodeBlock) || Boolean(find('code'))
+  const emojiData = useEmojiShortcodeData(
+    !isCode &&
+      !channel &&
+      !mention &&
+      !role &&
+      !time &&
+      !customEmoji &&
+      !link &&
+      hasEmojiShortcodeCandidate(segment.text),
+  )
 
-  let content: React.ReactNode = segment.text
+  let content: React.ReactNode =
+    !isCode && !channel && !mention && !role && !time && !customEmoji && !link
+      ? replaceEmojiShortcodes(segment.text, emojiData)
+      : segment.text
   let onPress: (() => void) | undefined
 
   if (channel && 'channel' in channel) {
