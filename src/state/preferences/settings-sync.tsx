@@ -90,6 +90,7 @@ export const SYNCED_PREFS_KEYS = [
   'chatsBadgeText',
   'notificationsTabBadgeDisplay',
   'chatsTabBadgeDisplay',
+  'showColibriUnreadDot',
   'showFollowsYouBadge',
   'showFollowedByOnOwnProfile',
   'hideSimilarAccountsRecomm',

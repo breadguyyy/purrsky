@@ -42,6 +42,7 @@ import {
   useChatsTabBadgeDisplay,
   useNotificationsTabBadgeDisplay,
 } from '#/state/preferences/metrics-display-preference'
+import {useShowColibriUnreadDot} from '#/state/preferences/show-colibri-unread-dot'
 import {useAccountProfilesQuery} from '#/state/queries/account-profiles'
 import {useFetchHandle} from '#/state/queries/handle'
 import {useUnreadMessageCount} from '#/state/queries/messages/list-conversations'
@@ -153,7 +154,10 @@ import {
   useNameGradient,
   useNameStyle,
 } from '#/features/avatarDecorations'
-import {useColibriMentionCount} from '#/features/colibri/state/unread'
+import {
+  useColibriHasUnread,
+  useColibriMentionCount,
+} from '#/features/colibri/state/unread'
 import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
 import {useActorStatus} from '#/features/liveNow'
 import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
@@ -946,6 +950,8 @@ export function DesktopLeftNav({
   const numUnreadNotifications = useUnreadNotifications()
   const numUnreadMessages = useUnreadMessageCount()
   const colibriMentionCount = useColibriMentionCount()
+  const colibriHasUnread = useColibriHasUnread()
+  const showColibriUnreadDot = useShowColibriUnreadDot()
   const combinedUnreadCount = numUnreadMessages.count + colibriMentionCount
   const combinedUnreadLabel =
     combinedUnreadCount > 0
@@ -963,6 +969,10 @@ export function DesktopLeftNav({
   const chatsTabBadgeDisplay = useChatsTabBadgeDisplay()
   const chatsText =
     chatsTabBadgeDisplay === 'text' ? chatsCustomText : undefined
+  const showColibriDot =
+    showColibriUnreadDot &&
+    chatsTabBadgeDisplay !== 'hidden' &&
+    colibriHasUnread
   const moderationInboxUnreadCountQuery = useModerationInboxUnreadCountQuery()
   const moderationInboxUnreadCount =
     moderationInboxUnreadCountQuery.data?.unreadCounts.total ?? 0
@@ -1156,6 +1166,7 @@ export function DesktopLeftNav({
                   : numUnreadMessages.hasNew
                 : false
             }
+            iconDot={showColibriDot}
             icons={{
               inactive: MessageIcon,
               active: MessageFilledIcon,

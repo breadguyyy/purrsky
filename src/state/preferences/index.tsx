@@ -74,6 +74,7 @@ import {Provider as SettingsSyncProvider} from './settings-sync'
 import {Provider as ShowAvatarFollowButtonProvider} from './show-avatar-follow-button'
 import {Provider as ShowBiteButtonProvider} from './show-bite-button'
 import {Provider as ShowBlockedMessagesProvider} from './show-blocked-messages'
+import {Provider as ShowColibriUnreadDotProvider} from './show-colibri-unread-dot'
 import {Provider as ShowFollowedByOnOwnProfileProvider} from './show-followed-by-on-own-profile'
 import {Provider as ShowFollowsYouBadgeProvider} from './show-follows-you-badge'
 import {Provider as ShowGermDmButtonProvider} from './show-germ-dm-button'
@@ -204,6 +205,10 @@ export {
   useShowBlockedMessages,
 } from './show-blocked-messages'
 export {
+  useSetShowColibriUnreadDot,
+  useShowColibriUnreadDot,
+} from './show-colibri-unread-dot'
+export {
   useSetShowGermDmButton,
   useShowGermDmButton,
 } from './show-germ-dm-button'
@@ -285,7 +290,8 @@ export function Provider({children}: PropsWithChildren<{}>) {
                                                                                     <HideFeedsPromoTabProvider>
                                                                                       <DisableViaRepostNotificationProvider>
                                                                                         <MetricsDisplayPreferencesProvider>
-                                                                                          <ShowFollowsYouBadgeProvider>
+                                                                                          <ShowColibriUnreadDotProvider>
+                                                                                            <ShowFollowsYouBadgeProvider>
                                                                                             <ShowFollowedByOnOwnProfileProvider>
                                                                                               <ShowAvatarFollowButtonProvider>
                                                                                                 <ShowGermDmButtonProvider>
@@ -386,7 +392,8 @@ export function Provider({children}: PropsWithChildren<{}>) {
                                                                                               </ShowAvatarFollowButtonProvider>
                                                                                             </ShowFollowedByOnOwnProfileProvider>
                                                                                           </ShowFollowsYouBadgeProvider>
-                                                                                        </MetricsDisplayPreferencesProvider>
+                                                                                        </ShowColibriUnreadDotProvider>
+                                                                                      </MetricsDisplayPreferencesProvider>
                                                                                       </DisableViaRepostNotificationProvider>
                                                                                     </HideFeedsPromoTabProvider>
                                                                                   </KawaiiProvider>

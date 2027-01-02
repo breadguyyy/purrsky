@@ -459,6 +459,11 @@ export function useNestedSettingsSearchEntries(): SettingsSearchEntry[] {
           label: l`Notifications tab badge`,
           keywords: 'badge unread count',
         },
+        {
+          id: 'colibri-unread-dot',
+          label: l`Show Colibri unread dot on Chat tab`,
+          keywords: 'colibri space server dot badge unread chat',
+        },
       ],
     ),
 

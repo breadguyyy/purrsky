@@ -28,6 +28,7 @@ import {
   useChatsTabBadgeDisplay,
   useNotificationsTabBadgeDisplay,
 } from '#/state/preferences/metrics-display-preference'
+import {useShowColibriUnreadDot} from '#/state/preferences/show-colibri-unread-dot'
 import {useUnreadMessageCount} from '#/state/queries/messages/list-conversations'
 import {useUpdateAllRead} from '#/state/queries/messages/update-all-read'
 import {useUnreadNotifications} from '#/state/queries/notifications/unread'
@@ -67,7 +68,10 @@ import {Text} from '#/components/Typography'
 import {useAgeAssurance} from '#/ageAssurance'
 import {useAnalytics} from '#/analytics'
 import {useAvatarDecoration, useAvatarShape} from '#/features/avatarDecorations'
-import {useColibriMentionCount} from '#/features/colibri/state/unread'
+import {
+  useColibriHasUnread,
+  useColibriMentionCount,
+} from '#/features/colibri/state/unread'
 import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
 import {useActorStatus} from '#/features/liveNow'
 import {accentForeground} from '#/features/themes/accentForeground'
@@ -86,6 +90,8 @@ export function BottomBar({navigation}: BottomTabBarProps) {
   const numUnreadNotifications = useUnreadNotifications()
   const numUnreadMessages = useUnreadMessageCount()
   const colibriMentionCount = useColibriMentionCount()
+  const colibriHasUnread = useColibriHasUnread()
+  const showColibriUnreadDot = useShowColibriUnreadDot()
   const combinedUnreadCount = numUnreadMessages.count + colibriMentionCount
   const combinedUnreadLabel =
     combinedUnreadCount > 0
@@ -103,6 +109,10 @@ export function BottomBar({navigation}: BottomTabBarProps) {
   const chatsTabBadgeDisplay = useChatsTabBadgeDisplay()
   const chatsText =
     chatsTabBadgeDisplay === 'text' ? chatsCustomText : undefined
+  const showColibriDot =
+    showColibriUnreadDot &&
+    chatsTabBadgeDisplay !== 'hidden' &&
+    colibriHasUnread
   const hasHomeBadge = useHomeBadge()
   const aa = useAgeAssurance()
   const footerMinimalShellTransform = useMinimalShellFooterTransform()
@@ -289,17 +299,35 @@ export function BottomBar({navigation}: BottomTabBarProps) {
             <Btn
               testID="bottomBarMessagesBtn"
               icon={
-                isAtMessages ? (
-                  <MessageFilled
-                    width={iconWidth - 1}
-                    style={[styles.ctrlIcon, t.atoms.text, styles.feedsIcon]}
-                  />
-                ) : (
-                  <Message
-                    width={iconWidth - 1}
-                    style={[styles.ctrlIcon, t.atoms.text, styles.feedsIcon]}
-                  />
-                )
+                <View style={[a.relative]}>
+                  {isAtMessages ? (
+                    <MessageFilled
+                      width={iconWidth - 1}
+                      style={[styles.ctrlIcon, t.atoms.text, styles.feedsIcon]}
+                    />
+                  ) : (
+                    <Message
+                      width={iconWidth - 1}
+                      style={[styles.ctrlIcon, t.atoms.text, styles.feedsIcon]}
+                    />
+                  )}
+                  {showColibriDot ? (
+                    <View
+                      style={[
+                        a.absolute,
+                        a.rounded_full,
+                        {
+                          width: 8,
+                          height: 8,
+                          right: -1,
+                          bottom: -1,
+                          backgroundColor: t.palette.primary_500,
+                          zIndex: 30,
+                        },
+                      ]}
+                    />
+                  ) : null}
+                </View>
               }
               onPress={onPressMessages}
               onLongPress={onLongPressMessages}

@@ -361,6 +361,8 @@ const schema = z.object({
   chatsBadgeText: z.string().max(16).optional(),
   notificationsTabBadgeDisplay: notificationDotDisplaySchema.optional(),
   chatsTabBadgeDisplay: notificationDotDisplaySchema.optional(),
+  /** Show an unread dot on the Chat tab when a Colibri Space has unread messages. */
+  showColibriUnreadDot: z.boolean().optional(),
   showFollowsYouBadge: z.boolean().optional(),
   showFollowedByOnOwnProfile: z.boolean().optional(),
   hideSimilarAccountsRecomm: z.boolean().optional(),
@@ -638,6 +640,7 @@ export const defaults: Schema = {
   notificationDotDisplay: 'exact',
   notificationsTabBadgeDisplay: 'exact',
   chatsTabBadgeDisplay: 'exact',
+  showColibriUnreadDot: true,
   showFollowsYouBadge: false,
   showFollowedByOnOwnProfile: false,
   hideSimilarAccountsRecomm: true,
