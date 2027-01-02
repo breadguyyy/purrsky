@@ -3,8 +3,8 @@ name: Release
 # One run builds both platforms so they can never drift apart: the APK and the
 # IPA share a version and land in a single GitHub release.
 #
-#   tag    witchsky-v<N>                 name  Witchsky v<N>
-#   files  witchsky-v<N>.apk, witchsky-v<N>.ipa, witchsky-v<N>-ios16.ipa
+#   tag    purrskyyy-v<N>                 name  Purrskyyy v<N>
+#   files  purrskyyy-v<N>.apk, purrskyyy-v<N>.ipa, purrskyyy-v<N>-ios16.ipa
 #
 # The two IPAs differ only in react-native-executorch: <N>.ipa links it and
 # requires iOS 17.0, <N>-ios16.ipa leaves it out of autolinking so it stays at
@@ -76,19 +76,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # Match both purrsky-bread-fork-vN and earlier witchsky-vN tags so
-          # numbering continues cleanly from v1 -> v2 without collisions.
+          # Match purrskyyy-vN, purrsky-bread-fork-vN, and earlier witchsky-vN
+          # tags so numbering continues cleanly without collisions.
           last=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName \
             --jq '[.[].tagName
-                   | select(test("^(purrsky-bread-fork|witchsky)-v[0-9]+$"))
-                   | sub("^(purrsky-bread-fork|witchsky)-v"; "")
+                   | select(test("^(purrskyyy|purrsky-bread-fork|witchsky)-v[0-9]+$"))
+                   | sub("^(purrskyyy|purrsky-bread-fork|witchsky)-v"; "")
                    | tonumber] | max // 0')
           number=$(( last + 1 ))
           if [ "$number" -lt "${GITHUB_RUN_NUMBER:-1}" ]; then
             number="${GITHUB_RUN_NUMBER:-1}"
           fi
           echo "number=$number" >> "$GITHUB_OUTPUT"
-          echo "Purrsky Bread Fork v$number"
+          echo "Purrskyyy v$number"
 
   android:
     needs: version
@@ -104,8 +104,8 @@ jobs:
       EXPO_PUBLIC_ENV: production
       EXPO_PUBLIC_OAUTH_BASE_URL: ${{ vars.OAUTH_BASE_URL || 'https://witchsky.app' }}
       EXPO_PUBLIC_OAUTH_NATIVE_BASE_URL: ${{ vars.OAUTH_NATIVE_BASE_URL || 'https://breadguyyy.github.io/purrsky' }}
-      EXPO_PUBLIC_OAUTH_CLIENT_NAME: ${{ vars.OAUTH_CLIENT_NAME || 'Purrsky Bread' }}
-      EXPO_PUBLIC_APP_NAME: ${{ vars.APP_NAME || 'Purrsky Bread' }}
+      EXPO_PUBLIC_OAUTH_CLIENT_NAME: ${{ vars.OAUTH_CLIENT_NAME || 'Purrskyyy' }}
+      EXPO_PUBLIC_APP_NAME: ${{ vars.APP_NAME || 'Purrskyyy' }}
       EXPO_PUBLIC_SENTRY_DSN: ${{ vars.SENTRY_DSN }}
       EXPO_PUBLIC_BUNDLE_IDENTIFIER: ${{ github.sha }}
       # Distinct Android package ID so this fork installs side-by-side with
@@ -288,15 +288,15 @@ jobs:
         run: |
           apk=android/app/build/outputs/apk/release/app-release.apk
           test -f "$apk"
-          mv "$apk" "android/app/build/outputs/apk/release/purrsky-bread-fork-v${{ needs.version.outputs.number }}.apk"
-          ls -lh android/app/build/outputs/apk/release/purrsky-bread-fork-v${{ needs.version.outputs.number }}.apk
+          mv "$apk" "android/app/build/outputs/apk/release/purrskyyy-v${{ needs.version.outputs.number }}.apk"
+          ls -lh android/app/build/outputs/apk/release/purrskyyy-v${{ needs.version.outputs.number }}.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
           name: apk
           if-no-files-found: error
-          path: android/app/build/outputs/apk/release/purrsky-bread-fork-v${{ needs.version.outputs.number }}.apk
+          path: android/app/build/outputs/apk/release/purrskyyy-v${{ needs.version.outputs.number }}.apk
 
   ios:
     needs: version
@@ -331,8 +331,8 @@ jobs:
       EXPO_PUBLIC_ENV: production
       EXPO_PUBLIC_OAUTH_BASE_URL: ${{ vars.OAUTH_BASE_URL || 'https://witchsky.app' }}
       EXPO_PUBLIC_OAUTH_NATIVE_BASE_URL: ${{ vars.OAUTH_NATIVE_BASE_URL || 'https://breadguyyy.github.io/purrsky' }}
-      EXPO_PUBLIC_OAUTH_CLIENT_NAME: ${{ vars.OAUTH_CLIENT_NAME || 'Purrsky Bread' }}
-      EXPO_PUBLIC_APP_NAME: ${{ vars.APP_NAME || 'Purrsky Bread' }}
+      EXPO_PUBLIC_OAUTH_CLIENT_NAME: ${{ vars.OAUTH_CLIENT_NAME || 'Purrskyyy' }}
+      EXPO_PUBLIC_APP_NAME: ${{ vars.APP_NAME || 'Purrskyyy' }}
       EXPO_PUBLIC_SENTRY_DSN: ${{ vars.SENTRY_DSN }}
       EXPO_PUBLIC_BUNDLE_IDENTIFIER: ${{ github.sha }}
       # Read by app.config.js (deployment target), react-native.config.js
@@ -618,7 +618,7 @@ jobs:
           test -d "$app"
           mkdir -p build/Payload
           ditto "$app" "build/Payload/$(basename "$app")"
-          ipa="build/purrsky-bread-fork-v${{ needs.version.outputs.number }}${{ matrix.suffix }}.ipa"
+          ipa="build/purrskyyy-v${{ needs.version.outputs.number }}${{ matrix.suffix }}.ipa"
           (cd build && zip -qry -X "$(basename "$ipa")" Payload)
           # The bundle lives at the app root; its absence means the Metro phase
           # was skipped and the build is not installable.
@@ -631,7 +631,7 @@ jobs:
         with:
           name: ${{ matrix.artifact }}
           if-no-files-found: error
-          path: build/purrsky-bread-fork-v${{ needs.version.outputs.number }}${{ matrix.suffix }}.ipa
+          path: build/purrskyyy-v${{ needs.version.outputs.number }}${{ matrix.suffix }}.ipa
 
   # One release for both platforms. A job rather than a step in each build so
   # the two uploads cannot race on tag creation, and `if: always()` keeps a
@@ -670,15 +670,16 @@ jobs:
       - name: Publish release
         uses: softprops/action-gh-release@v3
         with:
-          name: Purrsky Bread Fork v${{ needs.version.outputs.number }}
-          tag_name: purrsky-bread-fork-v${{ needs.version.outputs.number }}
+          name: Purrskyyy v${{ needs.version.outputs.number }}
+          tag_name: purrskyyy-v${{ needs.version.outputs.number }}
           body: |
-            Android APK (`purrsky-bread-fork-v${{ needs.version.outputs.number }}.apk`,
-            package `app.witchsky.bread`, installs side-by-side with upstream Purrsky).
+            Android APK (`purrskyyy-v${{ needs.version.outputs.number }}.apk`,
+            package `app.witchsky.bread`, installs side-by-side with upstream Purrsky
+            and upgrades in-place over earlier `purrsky-bread-fork` builds).
 
             Manual iOS dispatch builds also publish unsigned IPAs
-            (`purrsky-bread-fork-v${{ needs.version.outputs.number }}.ipa` for iOS 17+
-            and `purrsky-bread-fork-v${{ needs.version.outputs.number }}-ios16.ipa`
+            (`purrskyyy-v${{ needs.version.outputs.number }}.ipa` for iOS 17+
+            and `purrskyyy-v${{ needs.version.outputs.number }}-ios16.ipa`
             for iOS 16.4+).
           files: |
             dist/*.apk

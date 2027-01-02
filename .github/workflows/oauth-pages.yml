@@ -43,7 +43,7 @@ jobs:
         env:
           EXPO_PUBLIC_OAUTH_NATIVE_BASE_URL: https://breadguyyy.github.io/purrsky
           EXPO_PUBLIC_OAUTH_BASE_URL: https://breadguyyy.github.io/purrsky
-          EXPO_PUBLIC_OAUTH_CLIENT_NAME: Purrsky Bread
+          EXPO_PUBLIC_OAUTH_CLIENT_NAME: Purrskyyy
         run: |
           node -e "require('./scripts/generate-oauth-metadata.js').generateOAuthMetadata('./pages-dist')"
           touch ./pages-dist/.nojekyll
@@ -52,10 +52,10 @@ jobs:
           <html lang="en">
             <head>
               <meta charset="utf-8" />
-              <title>Purrsky Bread OAuth Metadata</title>
+              <title>Purrskyyy OAuth Metadata</title>
             </head>
             <body>
-              <h1>Purrsky Bread — Hosted OAuth Client Metadata</h1>
+              <h1>Purrskyyy — Hosted OAuth Client Metadata</h1>
               <ul>
                 <li><a href="./oauth-client-metadata-native.json">oauth-client-metadata-native.json</a></li>
                 <li><a href="./oauth-client-metadata.json">oauth-client-metadata.json</a></li>

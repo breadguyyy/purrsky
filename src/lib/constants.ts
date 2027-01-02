@@ -44,7 +44,7 @@ export const TOPIC_LABELER_DIDS: readonly string[] = NEWS_TOPICS_LABELER_DID
   ? [NEWS_TOPICS_LABELER_DID]
   : []
 export const DEFAULT_SERVICE = BSKY_SERVICE
-export const HELP_DESK_URL = `https://github.com/uwx/purrsky`
+export const HELP_DESK_URL = `https://github.com/breadguyyy/purrsky`
 export const CHAT_SERVICE = 'https://api.bsky.chat'
 export const EMBED_SERVICE = 'https://embed.bsky.app'
 export const EMBED_SCRIPT = `${EMBED_SERVICE}/static/embed.js`

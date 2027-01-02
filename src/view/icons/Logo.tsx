@@ -13,6 +13,7 @@ import {Image} from 'expo-image'
 import {MARK_PATH, MARK_VIEW_BOX} from '#/view/icons/mark'
 import {useLogoVariant} from '#/view/icons/useLogoVariant'
 import {flatten, useTheme} from '#/alf'
+import {APP_NAME} from '#/env'
 
 const ratio = 512 / 512
 const KAWAII_LOGO_RATIO = 1920 / 1080
@@ -60,7 +61,7 @@ export const Logo = forwardRef(function LogoImpl(props: Props, ref) {
             ? require('../../../assets/kawaii.avif')
             : require('../../../assets/kawaii_smol.avif')
         }
-        accessibilityLabel="Purrsky"
+        accessibilityLabel={APP_NAME}
         accessibilityHint=""
         accessibilityIgnoresInvertColors
         contentFit="contain"

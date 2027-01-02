@@ -15,7 +15,7 @@ jest.mock('#/state/queries/see-through-blocks', () => ({
 }))
 
 jest.mock('#/env', () => ({
-  APP_NAME: 'Purrsky Bread',
+  APP_NAME: 'Purrskyyy',
 }))
 
 const POST = 'app.bsky.unspecced.defs#threadItemPost'

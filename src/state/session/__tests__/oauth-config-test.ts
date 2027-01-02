@@ -150,7 +150,7 @@ it('rejects malformed service audiences', () => {
 it('preserves subpath base URLs for GitHub Pages hosted metadata', () => {
   const metadata = createOAuthMetadata({
     baseUrl: 'https://breadguyyy.github.io/purrsky/',
-    clientName: 'Purrsky Bread',
+    clientName: 'Purrskyyy',
     native: true,
   })
   expect(metadata.client_id).toBe(

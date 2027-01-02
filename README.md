@@ -1,8 +1,8 @@
-# Purrsky Bread
+# Purrskyyy
 
 Opinionated personal fork of [uwx/purrsky](https://github.com/uwx/purrsky) → [Witchsky](https://tangled.org/jollywhoppers.com/witchsky.app) → [social.daniela.lol / deer-social](https://github.com/kittibytess/deer-social) → [bluesky-social/social-app](https://github.com/bluesky-social/social-app), focused on pulling together ATProto ecosystem apps and standards into one client.
 
-- **Android APK (`purrsky-bread-fork`)**: installs side-by-side as `app.witchsky.bread` (built `arm64-v8a` only via GitHub Actions).
+- **Android APK (`purrskyyy`)**: installs side-by-side as `app.witchsky.bread` (built `arm64-v8a` only via GitHub Actions; upgrades in-place over earlier `purrsky-bread-fork` builds).
 - **Hosted OAuth metadata**: [`https://breadguyyy.github.io/purrsky/oauth-client-metadata-native.json`](https://breadguyyy.github.io/purrsky/oauth-client-metadata-native.json)
 
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/breadguyyy/purrsky">
@@ -13,7 +13,7 @@ alt="Get it on Obtainium" height="54" /></a>
 
 ## Added in `breadguyyy/purrsky`
 
-- **Distribution & CI**: Obtainium link, `purrsky-bread-fork` release naming, side-by-side Android package ID (`app.witchsky.bread`), `arm64-v8a` Android-only push builds, and gated web deploys.
+- **Distribution & CI**: Obtainium link, `purrskyyy` release naming, `app.witchsky.bread` Android package ID (side-by-side with upstream Purrsky, seamless in-place updates from earlier `purrsky-bread-fork` builds), `arm64-v8a` Android-only push builds, and gated web deploys.
 - **Hosted native OAuth**: GitHub Pages workflow publishing native/web client metadata (`io.github.breadguyyy:/auth/callback`) with optional permission scopes for `forums` (`include:at.redth.authParticipate`) and `standard` (`site.standard.*`, `blob:image/*`).
 - **Agnostic ATProto Forums** (read-only prototype): pluggable provider architecture with initial `redth.at` (`at.redth.forum`) support, community/thread views, Drawer & LeftNav entries, and feed embed routing.
 - **Native `standard.site` blogging (`src/features/articles`)**: native reader and publication-aware composer supporting **Leaflet**, **pckt**, **Offprint**, and **Markpub** Markdown. Includes live conversion-issue warnings, PDS subscriptions & recommendations, MMKV drafts, cover image upload, Bluesky cross-posting with `associatedRefs`, and direct routing from Bluesky `StandardSiteEmbed` cards and forum article previews.
