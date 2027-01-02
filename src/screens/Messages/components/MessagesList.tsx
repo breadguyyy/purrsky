@@ -916,6 +916,7 @@ export function MessagesList({
                         messageEmbed={messageEmbed}
                         setEmbed={setEmbed}
                         loading={loading}
+                        colibri={colibri}
                       />
                     )}
                   </ConversationFooter>
@@ -925,7 +926,7 @@ export function MessagesList({
           </KeyboardGestureArea>
 
           {newMessagesPill.show && (
-            <NewMessagesPill onPress={scrollToEndOnPress} />
+            <NewMessagesPill onPress={scrollToEndOnPress} colibri={colibri} />
           )}
         </MessageOverlays>
       </MessageRepliesProvider>
@@ -944,6 +945,7 @@ function Composer({
   messageEmbed,
   setEmbed,
   loading,
+  colibri = false,
 }: {
   textInputId: string
   onSendMessage: (
@@ -954,6 +956,7 @@ function Composer({
   messageEmbed: MessageEmbedState | undefined
   setEmbed: (embedUrl: string | undefined) => void
   loading?: boolean
+  colibri?: boolean
 }) {
   const handleSendMessage = useNonReactiveCallback(
     (
@@ -971,8 +974,9 @@ function Composer({
       onSendMessage={handleSendMessage}
       messageEmbed={messageEmbed}
       setEmbed={setEmbed}
-      loading={loading}>
-      <MessageInputReply />
+      loading={loading}
+      colibri={colibri}>
+      <MessageInputReply colibri={colibri} />
       <MessageInputEmbed embed={messageEmbed} setEmbed={setEmbed} />
     </MessageComposer>
   )

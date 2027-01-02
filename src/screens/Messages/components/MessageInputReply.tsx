@@ -1,5 +1,5 @@
 import {LayoutAnimation, View} from 'react-native'
-import {useLingui} from '@lingui/react/macro'
+import {Trans, useLingui} from '@lingui/react/macro'
 
 import {HITSLOP_20} from '#/lib/constants'
 import {createSanitizedDisplayName} from '#/lib/moderation/create-sanitized-display-name'
@@ -13,26 +13,29 @@ import {useMessageReplies} from '#/components/dms/MessageReplies'
 import {useReplyPreviewText} from '#/components/dms/replyPreview'
 import {TimesLarge_Stroke2_Corner0_Rounded as XIcon} from '#/components/icons/Times'
 import {Text} from '#/components/Typography'
+import {DecoratedName} from '#/features/avatarDecorations'
 import {type chat} from '#/lexicons'
 
 /**
  * The reply staged in the message composer. Renders a preview of the message
  * being replied to, with a button to cancel the reply.
  */
-export function MessageInputReply() {
+export function MessageInputReply({colibri = false}: {colibri?: boolean}) {
   const {replyTo} = useMessageReplies()
 
   if (!replyTo) {
     return null
   }
 
-  return <MessageInputReplyInner replyTo={replyTo} />
+  return <MessageInputReplyInner replyTo={replyTo} colibri={colibri} />
 }
 
 function MessageInputReplyInner({
   replyTo,
+  colibri = false,
 }: {
   replyTo: chat.bsky.convo.defs.MessageView
+  colibri?: boolean
 }) {
   const enableSquareButtons = useEnableSquareButtons()
   const t = useTheme()
@@ -52,6 +55,34 @@ function MessageInputReplyInner({
   const displayName = senderProfile
     ? (unavailableLabel ?? createSanitizedDisplayName(senderProfile, false))
     : null
+
+  if (colibri) {
+    return (
+      <View style={[a.flex_row, a.align_center, a.justify_between]}>
+        <View style={[a.flex_row, a.align_center, a.gap_xs, a.flex_1]}>
+          <Text numberOfLines={1} style={[a.text_xs]}>
+            <Trans>Replying to</Trans>
+          </Text>
+          {displayName ? (
+            <DecoratedName
+              did={replyTo.sender.did}
+              numberOfLines={1}
+              title={displayName}
+              style={[a.text_xs, a.flex_1]}>
+              {displayName}
+            </DecoratedName>
+          ) : null}
+        </View>
+        <Button
+          label={l`Cancel reply`}
+          onPress={onRemove}
+          style={[a.align_center, a.justify_center, a.rounded_full, {width: 28, height: 28}]}
+          hitSlop={HITSLOP_20}>
+          <XIcon size="xs" style={t.atoms.text_contrast_medium} />
+        </Button>
+      </View>
+    )
+  }
 
   return (
     <View

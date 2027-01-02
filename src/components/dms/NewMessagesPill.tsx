@@ -7,6 +7,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import {useSafeAreaInsets} from 'react-native-safe-area-context'
 import {scheduleOnRN} from 'react-native-worklets'
+import {Trans, useLingui} from '@lingui/react/macro'
 
 import {
   ScaleAndFadeIn,
@@ -16,6 +17,7 @@ import {useHaptics} from '#/lib/haptics'
 import {getShapeStyle} from '#/lib/shapes'
 import {useEnableSquareButtons} from '#/state/preferences/enable-square-buttons'
 import {atoms as a, useTheme} from '#/alf'
+import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {ArrowBottom_Stroke2_Corner0_Rounded as ArrowDownIcon} from '#/components/icons/Arrow'
 import {IS_WEB} from '#/env'
 
@@ -23,9 +25,12 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable)
 
 export function NewMessagesPill({
   onPress: onPressInner,
+  colibri = false,
 }: {
   onPress: () => void
+  colibri?: boolean
 }) {
+  const {t: l} = useLingui()
   const t = useTheme()
   const haptics = useHaptics()
   const {bottom: bottomInset} = useSafeAreaInsets()
@@ -52,6 +57,34 @@ export function NewMessagesPill({
   const animatedStyle = useAnimatedStyle(() => ({
     transform: [{scale: scale.get()}],
   }))
+
+  if (colibri) {
+    return (
+      <View
+        style={[
+          a.absolute,
+          a.w_full,
+          a.z_10,
+          a.align_center,
+          {
+            bottom: bottomInset + 70,
+            pointerEvents: 'box-none',
+          },
+        ]}>
+        <Button
+          label={l`Jump to present`}
+          size="small"
+          color="primary"
+          style={[a.shadow_md]}
+          onPress={onPress}>
+          <ButtonText>
+            <Trans>Jump to present</Trans>
+          </ButtonText>
+          <ButtonIcon icon={ArrowDownIcon} />
+        </Button>
+      </View>
+    )
+  }
 
   return (
     <View

@@ -1,6 +1,7 @@
-import {memo, useEffect, useMemo} from 'react'
+import {memo, useEffect, useMemo, useState} from 'react'
 import {
   type GestureResponderEvent,
+  type PointerEvent,
   Pressable,
   type StyleProp,
   type TextStyle,
@@ -56,7 +57,11 @@ import * as ProfileCard from '#/components/ProfileCard'
 import * as Prompt from '#/components/Prompt'
 import {RichText} from '#/components/RichText'
 import {Text} from '#/components/Typography'
-import {useNameGradient, useNameStyle} from '#/features/avatarDecorations'
+import {
+  DecoratedName,
+  useNameGradient,
+  useNameStyle,
+} from '#/features/avatarDecorations'
 import {accentForeground} from '#/features/themes/accentForeground'
 import {app, chat} from '#/lexicons'
 import * as bsky from '#/types/bsky'
@@ -152,6 +157,7 @@ let MessageItem = ({
   const moderationOpts = useModerationOpts()
   const queryClient = useQueryClient()
   const avatarSize = colibri ? 36 : AVATAR_SIZE
+  const [hovered, setHovered] = useState(false)
 
   const {message} = item
   const profile = useMaybeProfileShadow(relatedProfiles.get(message.sender.did))
@@ -392,6 +398,33 @@ let MessageItem = ({
     [visibleReactions],
   )
 
+  const reactionCounts = useMemo(() => {
+    const counts = new Map<
+      string,
+      {value: string; count: number; self: boolean}
+    >()
+    for (const reaction of visibleReactions) {
+      const existing = counts.get(reaction.value)
+      if (existing) existing.count++
+      else {
+        counts.set(reaction.value, {
+          value: reaction.value,
+          count: 1,
+          self: reaction.sender.did === currentAccount?.did,
+        })
+      }
+    }
+    return [...counts.values()]
+  }, [visibleReactions, currentAccount?.did])
+
+  const onPointerOver = (event: PointerEvent) => {
+    if (!colibri) return
+    if (event.nativeEvent.pointerType !== 'mouse') return
+    // Menus are drawn elsewhere on the page, but their events arrive here too.
+    const row = event.currentTarget as unknown as Node
+    if (row.contains(event.target as unknown as Node)) setHovered(true)
+  }
+
   const reactions = visibleReactions
 
   const hasSelfReacted = reactions.some(
@@ -522,38 +555,86 @@ let MessageItem = ({
             keyboardNavigationScope: 'messages',
           },
         }}
+        onPointerEnter={colibri ? onPointerOver : undefined}
+        onPointerMove={colibri ? onPointerOver : undefined}
+        onPointerLeave={colibri ? () => setHovered(false) : undefined}
         style={[
           a.w_full,
           colibri
-            ? [a.px_md, isFirstInCluster ? a.pt_sm : a.pt_2xs, a.pb_2xs]
+            ? [
+                a.relative,
+                a.px_md,
+                isFirstInCluster ? a.pt_sm : a.pt_2xs,
+                a.pb_2xs,
+                a.flex_row,
+                a.gap_md,
+                hovered ? t.atoms.bg_contrast_25 : null,
+                hovered && {zIndex: 1},
+              ]
             : messageInset,
           !colibri &&
             (isFirstInCluster
               ? a.mt_md
               : {marginTop: CLUSTERED_MESSAGE_GAP}),
-          hasReactions && {paddingBottom: 26},
+          !colibri && hasReactions && {paddingBottom: 26},
         ]}>
-        <View style={[a.relative, a.w_full]}>
-          {showAvatar ? (
+        <View style={[a.relative, a.w_full, colibri && [a.flex_row, a.gap_md]]}>
+          {colibri ? (
             <View
               style={[
-                a.absolute,
-                a.z_50,
-                colibri ? {top: 0} : a.bottom_0,
+                {width: avatarSize},
+                isPending && a.pointer_events_none,
               ]}>
-              {avatar}
+              {showAvatar ? (
+                avatar
+              ) : isInCluster && hovered ? (
+                <ColibriMessageTime createdAt={message.sentAt} short />
+              ) : null}
             </View>
+          ) : showAvatar ? (
+            <View style={[a.absolute, a.z_50, a.bottom_0]}>{avatar}</View>
           ) : null}
           <View
             style={[
               a.relative,
-              colibri ? a.flex_1 : a.flex_grow,
-              colibri && a.w_full,
-              (colibri || (!isFromSelf && isGroupChat)) && {
-                paddingLeft: avatarSize + (colibri ? 8 : 0),
-              },
+              colibri ? [a.flex_1, a.gap_2xs] : a.flex_grow,
+              !colibri &&
+                !isFromSelf &&
+                isGroupChat && {paddingLeft: avatarSize},
             ]}>
-            {replyTo ? (
+            {colibri ? (
+              <>
+                {replyTo ? (
+                  <ColibriReplyPreview
+                    replyTo={replyTo}
+                    relatedProfiles={relatedProfiles}
+                    onPress={onPressReplyTo}
+                  />
+                ) : null}
+                {showDisplayName ? (
+                  <View
+                    style={[
+                      a.flex_row,
+                      a.align_center,
+                      a.gap_xs,
+                      a.flex_wrap,
+                    ]}>
+                    {displayName ? (
+                      <Text
+                        gradient={decoratedName ? nameGradient : undefined}
+                        style={[
+                          a.font_semi_bold,
+                          decoratedName && nameStyle,
+                        ]}
+                        emoji>
+                        {displayName}
+                      </Text>
+                    ) : null}
+                    <ColibriMessageTime createdAt={message.sentAt} />
+                  </View>
+                ) : null}
+              </>
+            ) : replyTo ? (
               <ReplyCaption
                 replyTo={replyTo}
                 isFromSelf={isFromSelf}
@@ -563,25 +644,6 @@ let MessageItem = ({
                 onPress={onPressReplyTo}
                 enableSquareButtons={!!enableSquareButtons}
               />
-            ) : colibri && showDisplayName ? (
-              <View
-                style={[a.flex_row, a.align_center, a.gap_xs, a.flex_wrap]}>
-                {displayName ? (
-                  <Text
-                    gradient={decoratedName ? nameGradient : undefined}
-                    style={[
-                      a.font_semi_bold,
-                      decoratedName && nameStyle,
-                    ]}
-                    emoji>
-                    {displayName}
-                  </Text>
-                ) : null}
-                <Text
-                  style={[a.text_xs, t.atoms.text_contrast_medium]}>
-                  {new Date(message.sentAt).toLocaleString()}
-                </Text>
-              </View>
             ) : displayName && showDisplayName ? (
               <Text
                 gradient={decoratedName ? nameGradient : undefined}
@@ -590,7 +652,7 @@ let MessageItem = ({
                   t.atoms.text_contrast_medium,
                   a.pt_xs,
                   a.pb_2xs,
-                  !colibri && {paddingLeft: displayNameInset},
+                  {paddingLeft: displayNameInset},
                   decoratedName && nameStyle,
                 ]}
                 emoji>
@@ -615,6 +677,7 @@ let MessageItem = ({
                       embed={message.embed}
                       isFromSelf={isFromSelf}
                       isGroupChat={isGroupChat}
+                      colibri={colibri}
                       squaredBottomCorner={
                         squaredBottomCorner || hasEmbedAndText
                       }
@@ -630,6 +693,7 @@ let MessageItem = ({
                       embed={message.embed}
                       isFromSelf={isFromSelf}
                       isGroupChat={isGroupChat}
+                      colibri={colibri}
                       squaredBottomCorner={
                         squaredBottomCorner || hasEmbedAndText
                       }
@@ -664,7 +728,7 @@ let MessageItem = ({
                                 highlightStyle,
                               ]),
                       ]}>
-                      {replyTo && !isEmojiOnly ? (
+                      {replyTo && !isEmojiOnly && !colibri ? (
                         <ReplyQuote
                           replyTo={replyTo}
                           isGroupChat={isGroupChat}
@@ -676,7 +740,7 @@ let MessageItem = ({
                       <RichText
                         value={rt}
                         style={[
-                          a.text_md,
+                          colibri ? [a.text_sm, a.leading_snug] : a.text_md,
                           isSelfAligned && {
                             color: accentForeground(t, t.palette.primary_500),
                           },
@@ -702,12 +766,72 @@ let MessageItem = ({
                     </Animated.View>
                   )}
                 </ActionsWrapper>
-                {appliedReactions}
+                {colibri ? (
+                  hasReactions ? (
+                    <View
+                      style={[
+                        a.flex_row,
+                        a.flex_wrap,
+                        a.align_center,
+                        a.gap_xs,
+                        a.mt_xs,
+                      ]}>
+                      {reactionCounts.map(group => {
+                        const accent = t.palette.primary_500
+                        const color = group.self
+                          ? accentForeground(t, accent)
+                          : t.atoms.text.color
+                        return (
+                          <Pressable
+                            key={group.value}
+                            accessibilityRole="button"
+                            accessibilityLabel={group.value}
+                            accessibilityHint=""
+                            accessibilityState={{selected: group.self}}
+                            onPress={
+                              isGroupChat
+                                ? () => openReactions(message)
+                                : undefined
+                            }
+                            style={[
+                              a.flex_row,
+                              a.align_center,
+                              a.gap_xs,
+                              a.px_sm,
+                              a.rounded_full,
+                              {height: 28},
+                              group.self
+                                ? {backgroundColor: accent}
+                                : t.atoms.bg_contrast_25,
+                            ]}>
+                            <Text style={{color}}>{group.value}</Text>
+                            <Text
+                              style={[
+                                a.text_xs,
+                                a.font_semi_bold,
+                                {color},
+                              ]}>
+                              {group.count}
+                            </Text>
+                          </Pressable>
+                        )
+                      })}
+                    </View>
+                  ) : null
+                ) : (
+                  appliedReactions
+                )}
               </View>
             )}
+            {colibri && isLastInCluster ? (
+              <MessageItemMetadata
+                item={item}
+                style={[a.text_left]}
+              />
+            ) : null}
           </View>
         </View>
-        {isLastInCluster && (
+        {!colibri && isLastInCluster && (
           <MessageItemMetadata
             item={item}
             style={[isSelfAligned ? a.text_right : a.text_left]}
@@ -719,6 +843,129 @@ let MessageItem = ({
 }
 MessageItem = memo(MessageItem)
 export {MessageItem}
+
+/** The time alone for today, with the date for anything older. */
+function ColibriMessageTime({
+  createdAt,
+  short = false,
+}: {
+  createdAt: string
+  /** Fits the space where the avatar would be. */
+  short?: boolean
+}) {
+  const {i18n} = useLingui()
+  const t = useTheme()
+  const date = new Date(createdAt)
+  const today = date.toDateString() === new Date().toDateString()
+  return (
+    <Text
+      numberOfLines={1}
+      title={i18n.date(date, {dateStyle: 'full', timeStyle: 'short'})}
+      style={[
+        t.atoms.text_contrast_medium,
+        short
+          ? [
+              a.text_center,
+              a.absolute,
+              /*
+               * Wider than the avatar, for times like "12:45 PM", and out of
+               * the layout, so that pointing at a message never resizes it.
+               */
+              {
+                top: 0,
+                left: -10,
+                width: 56,
+                maxWidth: 56,
+                fontSize: 10,
+                lineHeight: 18,
+              },
+            ]
+          : a.text_xs,
+      ]}>
+      {i18n.date(
+        date,
+        short || today
+          ? {timeStyle: 'short'}
+          : {dateStyle: 'medium', timeStyle: 'short'},
+      )}
+    </Text>
+  )
+}
+
+function ColibriReplyPreview({
+  replyTo,
+  relatedProfiles,
+  onPress,
+}: {
+  replyTo:
+    | chat.bsky.convo.defs.MessageView
+    | chat.bsky.convo.defs.DeletedMessageView
+    | chat.bsky.convo.defs.MessageBeforeUserJoinedGroupView
+  relatedProfiles: Map<string, chat.bsky.actor.defs.ProfileViewBasic>
+  onPress?: () => void
+}) {
+  const {t: l} = useLingui()
+  const t = useTheme()
+  const getReplyPreviewText = useReplyPreviewText()
+  const senderDid =
+    bsky.isType(chat.bsky.convo.defs.messageView, replyTo) ||
+    bsky.isType(chat.bsky.convo.defs.deletedMessageView, replyTo)
+      ? replyTo.sender.did
+      : undefined
+  const senderProfile = useMaybeProfileShadow(
+    senderDid ? relatedProfiles.get(senderDid) : undefined,
+  )
+  const unavailableLabel = useUnavailableProfileLabel(senderProfile)
+  const senderName = senderProfile
+    ? (unavailableLabel ?? createSanitizedDisplayName(senderProfile))
+    : undefined
+  let text: string
+  if (bsky.isType(chat.bsky.convo.defs.messageView, replyTo)) {
+    text = getReplyPreviewText(replyTo).text || l`Attachment`
+  } else if (
+    bsky.isType(chat.bsky.convo.defs.messageBeforeUserJoinedGroupView, replyTo)
+  ) {
+    text = l`(message sent before you joined)`
+  } else {
+    text = l`(deleted message)`
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={l`Go to the message this replies to`}
+      accessibilityHint=""
+      disabled={!onPress}
+      onPress={onPress}
+      style={[
+        a.flex_row,
+        a.align_center,
+        a.gap_xs,
+        a.pl_sm,
+        {borderLeftWidth: 2},
+        t.atoms.border_contrast_medium,
+      ]}>
+      {senderName && senderDid ? (
+        <DecoratedName
+          did={senderDid}
+          numberOfLines={1}
+          title={senderName}
+          style={[
+            a.text_xs,
+            a.font_semi_bold,
+            a.flex_shrink_0,
+            {maxWidth: '40%'},
+          ]}>
+          {senderName}
+        </DecoratedName>
+      ) : null}
+      <Text
+        numberOfLines={1}
+        style={[a.flex_1, a.text_xs, t.atoms.text_contrast_medium]}>
+        {text}
+      </Text>
+    </Pressable>
+  )
+}
 
 let MessageItemMetadata = ({
   item,

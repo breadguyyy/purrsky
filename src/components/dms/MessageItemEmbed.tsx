@@ -20,6 +20,7 @@ let MessageItemEmbed = ({
   embed,
   isFromSelf,
   isGroupChat,
+  colibri = false,
   squaredTopCorner,
   squaredBottomCorner,
   highlightSV,
@@ -27,6 +28,7 @@ let MessageItemEmbed = ({
   embed: $Typed<app.bsky.embed.record.View>
   isFromSelf: boolean
   isGroupChat: boolean
+  colibri?: boolean
   squaredTopCorner: boolean
   squaredBottomCorner: boolean
   highlightSV: SharedValue<number>
@@ -41,10 +43,16 @@ let MessageItemEmbed = ({
   )
   const borderRadius = getShapeRadius(enableSquareButtons, 4, 20)
 
-  const restingColor = isFromSelf ? t.palette.primary_50 : t.palette.contrast_50
-  const highlightColor = isFromSelf
-    ? t.palette.primary_300
-    : t.palette.primary_100
+  const restingColor = colibri
+    ? 'transparent'
+    : isFromSelf
+      ? t.palette.primary_50
+      : t.palette.contrast_50
+  const highlightColor = colibri
+    ? t.palette.contrast_50
+    : isFromSelf
+      ? t.palette.primary_300
+      : t.palette.primary_100
   const highlightStyle = useAnimatedStyle(() => ({
     backgroundColor: interpolateColor(
       highlightSV.get(),
@@ -53,8 +61,10 @@ let MessageItemEmbed = ({
     ),
   }))
 
-  const radiiStyle = isFromSelf
-    ? {
+  const radiiStyle = colibri
+    ? undefined
+    : isFromSelf
+      ? {
         borderBottomRightRadius: squaredBottomCorner
           ? squaredBorderRadius
           : borderRadius,
@@ -74,36 +84,52 @@ let MessageItemEmbed = ({
   return (
     <MessageContextProvider>
       <View
-        style={[
-          isFromSelf ? a.self_end : a.self_start,
-          !isFromSelf && isGroupChat && a.ml_sm,
-          native({
-            flexBasis: 0,
-            width: Math.min(screen.width, 600) / 1.4,
-          }),
-          web({
-            width: '100%',
-            minWidth: 280,
-            maxWidth: 360,
-          }),
-        ]}>
+        style={
+          colibri
+            ? [a.self_start, web({width: '100%', maxWidth: 396})]
+            : [
+                isFromSelf ? a.self_end : a.self_start,
+                !isFromSelf && isGroupChat && a.ml_sm,
+                native({
+                  flexBasis: 0,
+                  width: Math.min(screen.width, 600) / 1.4,
+                }),
+                web({
+                  width: '100%',
+                  minWidth: 280,
+                  maxWidth: 360,
+                }),
+              ]
+        }>
         <Animated.View
-          style={[
-            getShapeStyle(enableSquareButtons, a.rounded_sm, a.rounded_xl),
-            a.overflow_hidden,
-            radiiStyle,
-            highlightStyle,
-          ]}>
+          style={
+            colibri
+              ? [a.overflow_hidden, highlightStyle]
+              : [
+                  getShapeStyle(enableSquareButtons, a.rounded_sm, a.rounded_xl),
+                  a.overflow_hidden,
+                  radiiStyle,
+                  highlightStyle,
+                ]
+          }>
           <Embed
             embed={embed}
             allowNestedQuotes
             viewContext={PostEmbedViewContext.ChatMessage}
-            style={[
-              getShapeStyle(enableSquareButtons, a.rounded_sm, a.rounded_xl),
-              a.overflow_hidden,
-              a.border_0,
-              radiiStyle,
-            ]}
+            style={
+              colibri
+                ? [a.overflow_hidden, a.border_0]
+                : [
+                    getShapeStyle(
+                      enableSquareButtons,
+                      a.rounded_sm,
+                      a.rounded_xl,
+                    ),
+                    a.overflow_hidden,
+                    a.border_0,
+                    radiiStyle,
+                  ]
+            }
           />
         </Animated.View>
       </View>

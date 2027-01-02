@@ -43,7 +43,10 @@ import {useMessageReplies} from '#/components/dms/MessageReplies'
 import * as EmojiPicker from '#/components/EmojiPicker'
 import {EmojiArc_Stroke2_Corner0_Rounded as EmojiSmileIcon} from '#/components/icons/Emoji'
 import {Gif_Stroke2_Corner0_Rounded as GifIcon} from '#/components/icons/Gif'
-import {PaperPlaneVertical_Filled_Stroke2_Corner1_Rounded as PaperPlaneIcon} from '#/components/icons/PaperPlane'
+import {
+  PaperPlane_Stroke2_Corner0_Rounded as SendIcon,
+  PaperPlaneVertical_Filled_Stroke2_Corner1_Rounded as PaperPlaneIcon,
+} from '#/components/icons/PaperPlane'
 import {PlusLarge_Stroke2_Corner0_Rounded as PlusIcon} from '#/components/icons/Plus'
 import * as Toast from '#/components/Toast'
 import {Text} from '#/components/Typography'
@@ -53,6 +56,7 @@ import {
   ChatComposerIconButton,
 } from '#/features/colibri/components/ChatComposerBox'
 import {GifPickerDialog} from '#/features/gifPicker/GifPickerDialog'
+import {accentForeground} from '#/features/themes/accentForeground'
 import {type chat} from '#/lexicons'
 import {getMessageComposerHorizontalPadding} from './messageComposerLayout'
 import {type MessageEmbedState} from './MessageInputEmbed'
@@ -64,6 +68,7 @@ export function MessageComposer({
   setEmbed,
   children,
   loading = false,
+  colibri = false,
 }: {
   textInputId?: string
   onSendMessage: (
@@ -75,6 +80,7 @@ export function MessageComposer({
   setEmbed: (embedUrl: string | undefined) => void
   children?: React.ReactNode
   loading?: boolean
+  colibri?: boolean
 }) {
   const t = useTheme()
   const {t: l} = useLingui()
@@ -256,7 +262,7 @@ export function MessageComposer({
   }
 
   return (
-    <ComposerContainer>
+    <ComposerContainer colibri={colibri}>
       <View
         collapsable={false}
         ref={native(
@@ -272,11 +278,20 @@ export function MessageComposer({
             sendDisabled={submitDisabled}
             pending={loading}
             sendIcon={
-              <PaperPlaneIcon
-                size="md"
-                fill={t.palette.white}
-                style={[a.relative, a.z_10]}
-              />
+              colibri ? (
+                <SendIcon
+                  width={17}
+                  style={{
+                    color: accentForeground(t, t.palette.primary_500),
+                  }}
+                />
+              ) : (
+                <PaperPlaneIcon
+                  size="md"
+                  fill={t.palette.white}
+                  style={[a.relative, a.z_10]}
+                />
+              )
             }
             leading={
               <>
@@ -354,13 +369,24 @@ export function MessageComposer({
               editable={editable}
               maxRows={12}
               outerStyle={[a.flex_1]}
-              contentTextStyle={[a.text_md, a.leading_snug]}
-              contentPaddingStyle={{
-                paddingLeft: 16,
-                paddingTop: 10,
-                paddingBottom: 8,
-                paddingRight: 16,
-              }}
+              contentTextStyle={
+                colibri ? [a.leading_snug] : [a.text_md, a.leading_snug]
+              }
+              contentPaddingStyle={
+                colibri
+                  ? {
+                      paddingLeft: 12,
+                      paddingTop: 12,
+                      paddingBottom: 4,
+                      paddingRight: 12,
+                    }
+                  : {
+                      paddingLeft: 16,
+                      paddingTop: 10,
+                      paddingBottom: 8,
+                      paddingRight: 16,
+                    }
+              }
               onChange={handleChange}
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
@@ -442,7 +468,13 @@ export function MessageComposer({
   )
 }
 
-function ComposerContainer({children}: {children: React.ReactNode}) {
+function ComposerContainer({
+  children,
+  colibri = false,
+}: {
+  children: React.ReactNode
+  colibri?: boolean
+}) {
   const {bottom: bottomInset} = useSafeAreaInsets()
   const {progress} = useReanimatedKeyboardAnimation()
   const t = useTheme()
@@ -454,6 +486,22 @@ function ComposerContainer({children}: {children: React.ReactNode}) {
       extrapolateLeft: Extrapolation.CLAMP,
     }),
   }))
+
+  if (colibri) {
+    return (
+      <View
+        style={[
+          a.w_full,
+          a.gap_sm,
+          a.p_md,
+          {borderTopWidth: 1, paddingBottom: tokens.space.md + bottomInset},
+          t.atoms.border_contrast_low,
+          t.atoms.bg,
+        ]}>
+        {children}
+      </View>
+    )
+  }
 
   if (IS_LIQUID_GLASS) {
     return (

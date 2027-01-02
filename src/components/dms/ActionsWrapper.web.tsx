@@ -119,7 +119,7 @@ export function ActionsWrapper({
         a.flex_1,
         a.w_full,
         colibri
-          ? a.flex_row_reverse
+          ? null
           : isFromSelf
             ? a.flex_row
             : a.flex_row_reverse,
@@ -131,7 +131,20 @@ export function ActionsWrapper({
           a.flex_row,
           a.align_center,
           colibri
-            ? [a.ml_xs]
+            ? [
+                a.absolute,
+                a.gap_2xs,
+                a.p_2xs,
+                a.border,
+                a.rounded_full,
+                a.shadow_sm,
+                t.atoms.bg,
+                t.atoms.border_contrast_low,
+                {top: -16, right: 12, zIndex: 2},
+                showActions
+                  ? null
+                  : {opacity: 0, pointerEvents: 'none' as const},
+              ]
             : isFromSelf
               ? [a.mr_xs, {marginLeft: 'auto'}, a.flex_row_reverse]
               : [a.ml_xs, {marginRight: 'auto'}],
