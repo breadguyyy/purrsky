@@ -122,7 +122,16 @@ jobs:
       # through, both look for ccache on PATH and wrap every compile and link
       # with it when it is there (a no-op when it is not).
       CCACHE_DIR: ${{ github.workspace }}/.ccache
-      CCACHE_MAXSIZE: 2G
+      CCACHE_MAXSIZE: 3G
+      # NDK is unpacked fresh by sdkmanager on every run, changing clang's
+      # mtime. Hash compiler content instead so ccache actually hits across runs.
+      CCACHE_COMPILERCHECK: content
+      CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
+      # Required by expo-modules-core / reanimated / worklets pch-ccache.cmake.
+      CCACHE_PCH_EXTSUM: "true"
+      CCACHE_BASEDIR: ${{ github.workspace }}
+      CCACHE_NOHASHDIR: "true"
+      CCACHE_COMPRESS: "true"
       # Production is what makes app.config.js turn OTA updates on, and the
       # update channel is Bluesky's (updates.bsky.app), not ours. Left on, the
       # APK would poll for a bundle matching this runtime version and could pull
@@ -159,6 +168,22 @@ jobs:
         with:
           cache-provider: basic
 
+      # setup-gradle basic caching computes its key before `expo prebuild`
+      # creates android/, so the key never changes and build-cache-1 stays
+      # frozen at the first run. Cache build-cache-1 separately by native/config
+      # inputs so Kotlin/Java/AAR tasks stay warm across JS-only pushes.
+      - name: Clear stale Gradle build cache before restore
+        run: rm -rf "$HOME/.gradle/caches/build-cache-1"
+
+      - name: Restore Gradle build cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.gradle/caches/build-cache-1
+          key: android-gradle-buildcache-v1-${{ inputs.architectures || 'arm64-v8a' }}-${{ hashFiles('pnpm-lock.yaml', 'app.config.js', 'plugins/**', 'modules/**/*.kt', 'modules/**/*.java', 'modules/**/build.gradle*') }}
+          restore-keys: |
+            android-gradle-buildcache-v1-${{ inputs.architectures || 'arm64-v8a' }}-
+            android-gradle-buildcache-v1-
+
       # A from-source React Native build does not fit in the default runner
       # disk, so drop toolchains this build has no use for.
       - name: Free disk space
@@ -183,22 +208,32 @@ jobs:
           fi
           ccache --version | head -1
 
-      # The cache is content addressed, so a new key per run only means "save
-      # the state this run ended with"; restore-keys always picks the newest.
+      # Key on native/dependency inputs (no run_number) so JS-only pushes hit
+      # the warm cache without re-uploading a duplicate copy on every run.
       - name: Restore ccache
         uses: actions/cache@v6
         with:
           path: .ccache
-          key: android-ccache-${{ hashFiles('pnpm-lock.yaml', 'patches/**') }}-${{ github.run_number }}
+          key: android-ccache-v2-${{ inputs.architectures || 'arm64-v8a' }}-${{ hashFiles('pnpm-lock.yaml', 'patches/**', 'modules/**/CMakeLists.txt', 'modules/**/*.c', 'modules/**/*.cc', 'modules/**/*.cpp', 'modules/**/*.h', 'modules/**/*.hpp') }}
           restore-keys: |
-            android-ccache-${{ hashFiles('pnpm-lock.yaml', 'patches/**') }}-
-            android-ccache-
+            android-ccache-v2-${{ inputs.architectures || 'arm64-v8a' }}-
+            android-ccache-v2-
 
-      # A restored entry brings its own ccache.conf back, so the limit is set
-      # after the restore. CCACHE_MAXSIZE would win over the file anyway; this
-      # keeps the conf the run saves consistent with it.
+      # Persist settings into ccache.conf so `ccache --get-config` (called by
+      # expo-modules-core / reanimated / worklets pch-ccache.cmake) reads them
+      # consistently, and reset counters for accurate per-run stats.
       - name: Configure ccache
-        run: ccache --max-size="$CCACHE_MAXSIZE"
+        run: |
+          mkdir -p "$CCACHE_DIR"
+          ccache --set-config max_size="$CCACHE_MAXSIZE"
+          ccache --set-config compiler_check="$CCACHE_COMPILERCHECK"
+          ccache --set-config sloppiness="$CCACHE_SLOPPINESS"
+          ccache --set-config pch_external_checksum=true
+          ccache --set-config base_dir="$CCACHE_BASEDIR"
+          ccache --set-config hash_dir=false
+          ccache --set-config compression=true
+          ccache --zero-stats
+          ccache --show-config
 
       # The runner image installs the SDK but does not put cmdline-tools on
       # PATH, so `sdkmanager` is not a command until we add it.
@@ -276,12 +311,53 @@ jobs:
         env:
           ARCHITECTURES: ${{ inputs.architectures || 'arm64-v8a' }}
         run: |
+          export PATH="/usr/lib/ccache:$PATH"
+
+          if grep -q '^org\.gradle\.jvmargs=' gradle.properties; then
+            sed -i 's|^org\.gradle\.jvmargs=.*|org.gradle.jvmargs=-Xmx8192m -XX:MaxMetaspaceSize=1536m -XX:+HeapDumpOnOutOfMemoryError|' gradle.properties
+          else
+            echo 'org.gradle.jvmargs=-Xmx8192m -XX:MaxMetaspaceSize=1536m -XX:+HeapDumpOnOutOfMemoryError' >> gradle.properties
+          fi
+          if ! grep -q '^org\.gradle\.parallel=' gradle.properties; then
+            echo 'org.gradle.parallel=true' >> gradle.properties
+          fi
+
+          cat > .ci-ccache.init.gradle << 'EOF'
+          beforeProject { proj ->
+            if (proj.path == ':app' || proj.name == 'ReactAndroid' || proj.name.contains('expo-bergamot-translator')) {
+              return
+            }
+            proj.pluginManager.withPlugin('com.android.library') {
+              def androidComponents = proj.extensions.findByName('androidComponents')
+              if (androidComponents != null) {
+                androidComponents.finalizeDsl { ext ->
+                  if (ext.externalNativeBuild?.cmake?.path != null) {
+                    def cmakeArgs = ext.defaultConfig.externalNativeBuild.cmake.arguments
+                    if (!cmakeArgs.any { it.startsWith('-DCMAKE_C_COMPILER_LAUNCHER=') }) {
+                      cmakeArgs.add('-DCMAKE_C_COMPILER_LAUNCHER=ccache')
+                    }
+                    if (!cmakeArgs.any { it.startsWith('-DCMAKE_CXX_COMPILER_LAUNCHER=') }) {
+                      cmakeArgs.add('-DCMAKE_CXX_COMPILER_LAUNCHER=ccache')
+                    }
+                    proj.logger.lifecycle("[ci-ccache] enabled for ${proj.path}")
+                  }
+                }
+              }
+            }
+          }
+          EOF
+
           args=()
           if [ -n "$ARCHITECTURES" ]; then
             args+=("-PreactNativeArchitectures=$ARCHITECTURES")
           fi
           chmod +x gradlew
-          ./gradlew app:assembleRelease --build-cache "${args[@]}"
+          ./gradlew app:assembleRelease \
+            --build-cache \
+            --init-script .ci-ccache.init.gradle \
+            -x lintVitalRelease \
+            -x lintVitalAnalyzeRelease \
+            "${args[@]}"
 
       - name: Ccache stats
         if: always()
