@@ -48,6 +48,8 @@ export function MessageScroller<Row extends {key: string}>({
       renderItem={({item}) => <>{renderRow(item)}</>}
       onEndReached={onNearStart}
       onEndReachedThreshold={0.5}
+      keyboardDismissMode="interactive"
+      keyboardShouldPersistTaps="handled"
       onScroll={event => {
         const next = event.nativeEvent.contentOffset.y > AWAY_PX
         if (next === away.current) return
