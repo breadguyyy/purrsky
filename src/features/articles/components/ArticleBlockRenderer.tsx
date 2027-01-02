@@ -6,6 +6,11 @@ import {useLingui} from '@lingui/react/macro'
 
 import {useOpenLink} from '#/lib/hooks/useOpenLink'
 import {SHARP_CORNERS} from '#/lib/shapes'
+import {
+  hasEmojiShortcodeCandidate,
+  replaceEmojiShortcodes,
+  useEmojiShortcodeData,
+} from '#/lib/strings/emoji-shortcodes'
 import {toNiceDomain} from '#/lib/strings/url-helpers'
 import {useEnableSquareButtons} from '#/state/preferences/enable-square-buttons'
 import {usePostQuery} from '#/state/queries/post'
@@ -36,6 +41,18 @@ function InlineSpans({
 }) {
   const t = useTheme()
   const openLink = useOpenLink()
+  const hasCandidate = useMemo(
+    () =>
+      spans.some(
+        span =>
+          !span.link &&
+          !span.mentionDid &&
+          !span.marks?.includes('code') &&
+          hasEmojiShortcodeCandidate(span.text),
+      ),
+    [spans],
+  )
+  const emojiData = useEmojiShortcodeData(hasCandidate)
 
   return (
     <Text selectable style={baseStyle}>
@@ -86,9 +103,12 @@ function InlineSpans({
             </Link>
           )
         }
+        const renderedText = marks.has('code')
+          ? span.text
+          : replaceEmojiShortcodes(span.text, emojiData)
         return (
           <Text key={idx} style={spanStyle}>
-            {span.text}
+            {renderedText}
           </Text>
         )
       })}
@@ -345,7 +365,12 @@ export function ArticleBlockRenderer({
             <InlineSpans
               key={index}
               spans={block.spans}
-              baseStyle={[a.text_md, a.leading_normal, t.atoms.text]}
+              baseStyle={[
+                a.text_md,
+                a.leading_normal,
+                t.atoms.text,
+                {fontSize: 16.5, lineHeight: 26},
+              ]}
             />
           )
         }
@@ -356,8 +381,15 @@ export function ArticleBlockRenderer({
               key={index}
               style={[
                 a.pl_md,
-                a.py_xs,
-                {borderLeftWidth: 3, borderLeftColor: t.palette.contrast_300},
+                a.pr_md,
+                a.py_sm,
+                t.atoms.bg_contrast_25,
+                {
+                  borderLeftWidth: 3,
+                  borderLeftColor: t.palette.primary_400,
+                  borderTopRightRadius: 8,
+                  borderBottomRightRadius: 8,
+                },
               ]}>
               <InlineSpans
                 spans={block.spans}
@@ -451,14 +483,16 @@ export function ArticleBlockRenderer({
 
         if (block.kind === 'hr') {
           return (
-            <View
-              key={index}
-              style={[
-                a.my_sm,
-                a.border_b,
-                t.atoms.border_contrast_low,
-              ]}
-            />
+            <View key={index} style={[a.py_sm, a.align_center]}>
+              <Text
+                style={[
+                  a.text_sm,
+                  t.atoms.text_contrast_low,
+                  {letterSpacing: 8},
+                ]}>
+                •••
+              </Text>
+            </View>
           )
         }
 

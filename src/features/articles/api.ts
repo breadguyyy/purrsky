@@ -397,6 +397,7 @@ export async function publishStandardDocument(
     targetFormat: StandardFormat
     path?: string
     coverBlob?: Record<string, unknown>
+    inlineBlobs?: Record<string, Record<string, unknown>>
     crossPostToBsky?: boolean
     publishedAt?: string
   },
@@ -406,7 +407,15 @@ export async function publishStandardDocument(
   issues: ConversionIssue[]
   bskyPostUri?: string
 }> {
-  const blocks = markdownToBlocks(input.bodyMarkdown)
+  const rawBlocks = markdownToBlocks(input.bodyMarkdown)
+  const blocks =
+    input.inlineBlobs && input.targetFormat !== 'markpub'
+      ? rawBlocks.map(block =>
+          block.kind === 'image' && input.inlineBlobs?.[block.src]
+            ? {...block, blob: input.inlineBlobs[block.src]}
+            : block,
+        )
+      : rawBlocks
   const {content, issues} = emitStandardContent(blocks, input.targetFormat)
   const textContent = blocksToPlaintext(blocks)
   const now = new Date().toISOString()

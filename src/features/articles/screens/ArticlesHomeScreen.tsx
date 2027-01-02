@@ -1,4 +1,4 @@
-import {useCallback, useMemo, useState} from 'react'
+import {useCallback, useMemo, useRef, useState} from 'react'
 import {Pressable, View} from 'react-native'
 import {Image} from 'expo-image'
 import {Trans, useLingui} from '@lingui/react/macro'
@@ -12,11 +12,12 @@ import {
 import {SHARP_CORNERS} from '#/lib/shapes'
 import {useEnableSquareButtons} from '#/state/preferences/enable-square-buttons'
 import {useSession} from '#/state/session'
+import {Pager, type PagerRef} from '#/view/com/pager/Pager'
+import {TabBar} from '#/view/com/pager/TabBar'
 import {List} from '#/view/com/util/List'
-import {atoms as a, useTheme} from '#/alf'
+import {atoms as a, useTheme, web} from '#/alf'
 import {Admonition} from '#/components/Admonition'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
-import * as SegmentedControl from '#/components/forms/SegmentedControl'
 import * as TextField from '#/components/forms/TextField'
 import {Leaflet as LeafletIcon} from '#/components/icons/community/Leaflet'
 import {Offprint as OffprintIcon} from '#/components/icons/community/Offprint'
@@ -36,12 +37,11 @@ import {
   useSubscribedArticlesQuery,
   useSyncAtmosphereStandardSiteQueries,
 } from '../state/queries'
-import {useArticlesStore} from '../state/store'
+import {clearArticleDraft, useArticlesStore} from '../state/store'
 import {type StandardDocument, type StandardFormat} from '../types'
 import {formatDisplayName, parseAtRecordUri} from '../url'
 
 type Props = NativeStackScreenProps<CommonNavigatorParams, 'Articles'>
-type ArticlesTab = 'reading' | 'writing'
 
 function PlatformIcon({format}: {format: StandardFormat}) {
   const t = useTheme()
@@ -61,9 +61,10 @@ export function ArticlesHomeScreen({}: Props) {
   const t = useTheme()
   const {t: l} = useLingui()
   const navigation = useNavigation<NavigationProp>()
-  const {hasSession} = useSession()
+  const {hasSession, currentAccount} = useSession()
   const shapePreference = useEnableSquareButtons()
   const sharp = shapePreference === 'sharp' && SHARP_CORNERS
+  const pagerRef = useRef<PagerRef>(null)
 
   useSyncAtmosphereStandardSiteQueries()
   const draft = useArticlesStore(state => state.draft)
@@ -73,7 +74,6 @@ export function ArticlesHomeScreen({}: Props) {
   const myDocsQuery = useMyDocumentsQuery()
   const createPub = useCreatePublicationMutation()
 
-  const [tab, setTab] = useState<ArticlesTab>('reading')
   const [lookupInput, setLookupInput] = useState('')
   const [lookupLoading, setLookupLoading] = useState(false)
   const [lookupError, setLookupError] = useState<string | undefined>()
@@ -99,7 +99,7 @@ export function ArticlesHomeScreen({}: Props) {
   const handleLookup = useCallback(async () => {
     const raw = lookupInput.trim()
     if (!raw) {
-      setLookupError(l`Enter a handle (e.g. pckt.blog) or at:// URI`)
+      setLookupError(l`Enter a handle or at:// URI`)
       return
     }
     setLookupError(undefined)
@@ -126,7 +126,7 @@ export function ArticlesHomeScreen({}: Props) {
       setLookupLabel(raw.replace(/^@/, ''))
       setLookupDocs(docs)
       if (docs.length === 0) {
-        setLookupError(l`No standard.site articles found on that account.`)
+        setLookupError(l`No articles found.`)
       }
     } catch (err) {
       setLookupDocs(null)
@@ -138,23 +138,33 @@ export function ArticlesHomeScreen({}: Props) {
     }
   }, [lookupInput, navigation, l])
 
+  const defaultPubUrl = currentAccount?.handle
+    ? `https://${currentAccount.handle}`
+    : ''
+
   const handleCreatePublication = useCallback(async () => {
-    if (!pubName.trim() || !pubUrl.trim()) return
+    const finalUrl = pubUrl.trim() || defaultPubUrl
+    if (!pubName.trim() || !finalUrl) return
     await createPub.mutateAsync({
       name: pubName,
-      url: pubUrl,
+      url: finalUrl,
       description: pubDesc,
     })
     setPubName('')
     setPubUrl('')
     setPubDesc('')
     setShowNewPub(false)
-  }, [pubName, pubUrl, pubDesc, createPub])
+  }, [pubName, pubUrl, defaultPubUrl, pubDesc, createPub])
 
   const activeReadingDocs = useMemo(
     () => (lookupDocs !== null ? lookupDocs : feedQuery.data ?? []),
     [lookupDocs, feedQuery.data],
   )
+
+  const draftWordCount = useMemo(() => {
+    if (!draft?.bodyMarkdown) return 0
+    return draft.bodyMarkdown.trim().split(/\s+/).filter(Boolean).length
+  }, [draft?.bodyMarkdown])
 
   const renderArticleRow = ({
     item,
@@ -169,19 +179,20 @@ export function ArticlesHomeScreen({}: Props) {
           day: 'numeric',
         })
       : ''
+    const hasPubName = Boolean(item.publication?.name)
     return (
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={item.title}
         onPress={() => openArticle(item)}
-        style={[
+        style={({pressed}) => [
           a.flex_row,
           a.gap_md,
           a.px_lg,
           a.py_md,
           a.border_b,
           t.atoms.border_contrast_low,
-          t.atoms.bg,
+          pressed ? t.atoms.bg_contrast_25 : t.atoms.bg,
         ]}>
         <View style={[a.flex_1, a.gap_xs]}>
           <View style={[a.flex_row, a.align_center, a.gap_xs]}>
@@ -190,28 +201,37 @@ export function ArticlesHomeScreen({}: Props) {
                 source={{uri: item.publication.icon}}
                 accessibilityIgnoresInvertColors
                 contentFit="cover"
-                style={[{width: 16, height: 16, borderRadius: 4}]}
+                style={[{width: 18, height: 18, borderRadius: 4}]}
               />
             ) : (
               <PlatformIcon format={item.format} />
             )}
             <Text
               numberOfLines={1}
-              style={[a.text_xs, a.font_semi_bold, t.atoms.text_contrast_medium, a.flex_shrink]}>
+              style={[
+                a.text_xs,
+                a.font_semi_bold,
+                t.atoms.text_contrast_medium,
+                a.flex_shrink,
+              ]}>
               {item.publication?.name ?? formatDisplayName(item.format)}
             </Text>
-            <Text style={[a.text_xs, t.atoms.text_contrast_low]}>·</Text>
-            <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
-              {formatDisplayName(item.format)}
-            </Text>
+            {hasPubName ? (
+              <>
+                <Text style={[a.text_xs, t.atoms.text_contrast_low]}>·</Text>
+                <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
+                  {formatDisplayName(item.format)}
+                </Text>
+              </>
+            ) : null}
           </View>
-          <Text numberOfLines={2} style={[a.text_md, a.font_bold, a.leading_snug]}>
+          <Text numberOfLines={2} style={[a.text_lg, a.font_bold, a.leading_snug]}>
             {item.title}
           </Text>
           {item.description ? (
             <Text
               numberOfLines={2}
-              style={[a.text_sm, a.leading_snug, t.atoms.text_contrast_high]}>
+              style={[a.text_sm, a.leading_snug, t.atoms.text_contrast_medium]}>
               {item.description}
             </Text>
           ) : null}
@@ -245,87 +265,78 @@ export function ArticlesHomeScreen({}: Props) {
             source={{uri: item.coverUrl}}
             accessibilityIgnoresInvertColors
             contentFit="cover"
-            style={[{width: 84, height: 84, borderRadius: 10}, sharp]}
+            style={[
+              a.rounded_md,
+              a.border,
+              t.atoms.border_contrast_low,
+              {width: 92, height: 72},
+              sharp,
+            ]}
           />
         ) : null}
       </Pressable>
     )
   }
 
-  const renderTabBar = () => (
-    <View style={[a.px_lg, a.py_sm, a.border_b, t.atoms.border_contrast_low, t.atoms.bg]}>
-      <SegmentedControl.Root
-        label={l`Articles view`}
-        type="tabs"
-        size="small"
-        value={tab}
-        onChange={setTab}>
-        <SegmentedControl.Item value="reading" label={l`Reading`}>
-          <SegmentedControl.ItemText>
-            <Trans>Reading</Trans>
-          </SegmentedControl.ItemText>
-        </SegmentedControl.Item>
-        <SegmentedControl.Item value="writing" label={l`My writing`}>
-          <SegmentedControl.ItemText>
-            <Trans>My writing</Trans>
-          </SegmentedControl.ItemText>
-        </SegmentedControl.Item>
-      </SegmentedControl.Root>
-    </View>
-  )
-
   return (
     <Layout.Screen testID="articlesHomeScreen">
-      <Layout.Header.Outer noBottomBorder>
-        <Layout.Header.BackButton />
-        <Layout.Header.Content align="left">
-          <Layout.Header.TitleText>
-            <Trans>Articles</Trans>
-          </Layout.Header.TitleText>
-        </Layout.Header.Content>
-        <Button
-          label={l`Write article`}
-          size="small"
-          color="primary"
-          onPress={() => navigation.navigate('ArticleComposer')}>
-          <ButtonIcon icon={WriteIcon} />
-          <ButtonText>
-            <Trans>Write</Trans>
-          </ButtonText>
-        </Button>
-      </Layout.Header.Outer>
-
-      {tab === 'reading' ? (
-        <List
-          data={activeReadingDocs}
-          keyExtractor={item => item.uri}
-          sideBorders
-          refreshing={feedQuery.isRefetching}
-          onRefresh={() => {
-            if (lookupDocs === null) void feedQuery.refetch()
-          }}
-          contentContainerStyle={{paddingBottom: 96}}
-          ListHeaderComponent={
-            <View>
-              {renderTabBar()}
+      <Pager
+        ref={pagerRef}
+        testID="articlesPager"
+        initialPage={0}
+        renderTabBar={props => (
+          <Layout.Center style={[a.z_10, web([a.sticky, {top: 0}])]}>
+            <Layout.Header.Outer noBottomBorder>
+              <Layout.Header.BackButton />
+              <Layout.Header.Content align="left">
+                <Layout.Header.TitleText>
+                  <Trans>Articles</Trans>
+                </Layout.Header.TitleText>
+              </Layout.Header.Content>
+              <Button
+                label={l`Write article`}
+                size="small"
+                color="primary"
+                onPress={() => navigation.navigate('ArticleComposer')}>
+                <ButtonIcon icon={WriteIcon} />
+                <ButtonText>
+                  <Trans>Write</Trans>
+                </ButtonText>
+              </Button>
+            </Layout.Header.Outer>
+            <TabBar
+              testID="articlesTabBar"
+              items={[l`Reading`, l`Writing`]}
+              {...props}
+            />
+          </Layout.Center>
+        )}>
+        <View key="reading" style={a.flex_1}>
+          <List
+            data={activeReadingDocs}
+            keyExtractor={item => item.uri}
+            sideBorders
+            refreshing={feedQuery.isRefetching}
+            onRefresh={() => {
+              if (lookupDocs === null) void feedQuery.refetch()
+            }}
+            contentContainerStyle={{paddingBottom: 96}}
+            ListHeaderComponent={
               <View
                 style={[
                   a.px_lg,
-                  a.py_md,
+                  a.py_sm,
                   a.gap_xs,
                   a.border_b,
                   t.atoms.border_contrast_low,
                   t.atoms.bg,
                 ]}>
-                <Text style={[a.text_xs, a.font_semi_bold, t.atoms.text_contrast_medium]}>
-                  <Trans>Open blog by handle or at:// URI</Trans>
-                </Text>
                 <View style={[a.flex_row, a.align_center, a.gap_sm]}>
                   <View style={[a.flex_1]}>
                     <TextField.Root isInvalid={Boolean(lookupError)}>
                       <TextField.Input
                         label={l`Blog handle or AT-URI`}
-                        placeholder="pckt.blog"
+                        placeholder={l`Handle or at:// URI (e.g. pckt.blog)`}
                         value={lookupInput}
                         onChangeText={val => {
                           setLookupInput(val)
@@ -355,8 +366,19 @@ export function ArticlesHomeScreen({}: Props) {
                   </Text>
                 ) : null}
                 {lookupDocs !== null ? (
-                  <View style={[a.flex_row, a.align_center, a.justify_between, a.pt_2xs]}>
-                    <Text style={[a.text_xs, a.font_semi_bold, t.atoms.text_contrast_medium]}>
+                  <View
+                    style={[
+                      a.flex_row,
+                      a.align_center,
+                      a.justify_between,
+                      a.pt_2xs,
+                    ]}>
+                    <Text
+                      style={[
+                        a.text_xs,
+                        a.font_semi_bold,
+                        t.atoms.text_contrast_medium,
+                      ]}>
                       {l`Showing ${lookupLabel ?? ''}`}
                     </Text>
                     <Button
@@ -369,75 +391,64 @@ export function ArticlesHomeScreen({}: Props) {
                         setLookupInput('')
                       }}>
                       <ButtonText>
-                        <Trans>Back to subscriptions</Trans>
+                        <Trans>Clear</Trans>
                       </ButtonText>
                     </Button>
                   </View>
                 ) : null}
               </View>
-            </View>
-          }
-          renderItem={({item}) => renderArticleRow({item})}
-          ListEmptyComponent={
-            <View style={[a.px_xl, a.py_3xl, a.align_center, a.gap_md]}>
-              {lookupLoading || subsQuery.isLoading || feedQuery.isLoading ? (
-                <Loader size="lg" />
-              ) : lookupDocs !== null ? (
-                <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
-                  <Trans>No articles published on this account.</Trans>
-                </Text>
-              ) : !hasSession ? (
-                <Text style={[a.text_sm, a.text_center, t.atoms.text_contrast_medium]}>
-                  <Trans>
-                    Look up any Leaflet, pckt, Offprint, or Standard.site blog
-                    above, or sign in to view your subscriptions.
-                  </Trans>
-                </Text>
-              ) : (subsQuery.data?.length ?? 0) === 0 ? (
-                <Text style={[a.text_sm, a.text_center, t.atoms.text_contrast_medium]}>
-                  <Trans>
-                    No publication subscriptions yet. Open a blog above (try
-                    pckt.blog) or tap any Standard.site article in your feed to
-                    subscribe!
-                  </Trans>
-                </Text>
-              ) : (
-                <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
-                  <Trans>No recent articles from your subscriptions.</Trans>
-                </Text>
-              )}
-            </View>
-          }
-        />
-      ) : (
-        <List
-          data={myDocsQuery.data ?? []}
-          keyExtractor={item => item.uri}
-          sideBorders
-          refreshing={myDocsQuery.isRefetching || myPubsQuery.isRefetching}
-          onRefresh={() => {
-            void myPubsQuery.refetch()
-            void myDocsQuery.refetch()
-          }}
-          contentContainerStyle={{paddingBottom: 96}}
-          ListHeaderComponent={
-            <View>
-              {renderTabBar()}
-              {!hasSession ? (
+            }
+            renderItem={({item}) => renderArticleRow({item})}
+            ListEmptyComponent={
+              <View style={[a.px_xl, a.py_3xl, a.align_center, a.gap_md]}>
+                {lookupLoading || subsQuery.isLoading || feedQuery.isLoading ? (
+                  <Loader size="lg" />
+                ) : lookupDocs !== null ? (
+                  <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
+                    <Trans>No articles found.</Trans>
+                  </Text>
+                ) : !hasSession ? (
+                  <Text
+                    style={[a.text_sm, a.text_center, t.atoms.text_contrast_medium]}>
+                    <Trans>Sign in for subscriptions or search above.</Trans>
+                  </Text>
+                ) : (subsQuery.data?.length ?? 0) === 0 ? (
+                  <Text
+                    style={[a.text_sm, a.text_center, t.atoms.text_contrast_medium]}>
+                    <Trans>No subscriptions yet.</Trans>
+                  </Text>
+                ) : (
+                  <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
+                    <Trans>No recent articles.</Trans>
+                  </Text>
+                )}
+              </View>
+            }
+          />
+        </View>
+
+        <View key="writing" style={a.flex_1}>
+          <List
+            data={myDocsQuery.data ?? []}
+            keyExtractor={item => item.uri}
+            sideBorders
+            refreshing={myDocsQuery.isRefetching || myPubsQuery.isRefetching}
+            onRefresh={() => {
+              void myPubsQuery.refetch()
+              void myDocsQuery.refetch()
+            }}
+            contentContainerStyle={{paddingBottom: 96}}
+            ListHeaderComponent={
+              !hasSession ? (
                 <View style={[a.p_lg]}>
                   <Admonition type="info">
-                    <Trans>
-                      Sign in to manage your Standard.site publications and
-                      articles.
-                    </Trans>
+                    <Trans>Sign in to publish articles.</Trans>
                   </Admonition>
                 </View>
               ) : (
                 <View style={[a.gap_sm]}>
                   {draft ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      onPress={() => navigation.navigate('ArticleComposer')}
+                    <View
                       style={[
                         a.mx_lg,
                         a.mt_md,
@@ -446,15 +457,39 @@ export function ArticlesHomeScreen({}: Props) {
                         a.border,
                         t.atoms.border_contrast_low,
                         {backgroundColor: t.palette.primary_25},
+                        a.flex_row,
+                        a.align_center,
+                        a.gap_sm,
                         sharp,
                       ]}>
-                      <Text style={[a.text_xs, a.font_bold, {color: t.palette.primary_600}]}>
-                        <Trans>Resume saved draft</Trans>
-                      </Text>
-                      <Text numberOfLines={1} style={[a.text_md, a.font_bold]}>
-                        {draft.title || l`Untitled draft`}
-                      </Text>
-                    </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => navigation.navigate('ArticleComposer')}
+                        style={[a.flex_1, a.gap_2xs]}>
+                        <Text
+                          style={[
+                            a.text_xs,
+                            a.font_bold,
+                            {color: t.palette.primary_600},
+                          ]}>
+                          {draftWordCount > 0
+                            ? l`Draft · ${draftWordCount} words`
+                            : l`Saved draft`}
+                        </Text>
+                        <Text numberOfLines={1} style={[a.text_md, a.font_bold]}>
+                          {draft.title || l`Untitled draft`}
+                        </Text>
+                      </Pressable>
+                      <Button
+                        label={l`Discard draft`}
+                        size="tiny"
+                        color="secondary"
+                        onPress={() => clearArticleDraft()}>
+                        <ButtonText>
+                          <Trans>Discard</Trans>
+                        </ButtonText>
+                      </Button>
+                    </View>
                   ) : null}
 
                   <View
@@ -467,7 +502,12 @@ export function ArticlesHomeScreen({}: Props) {
                       t.atoms.bg,
                     ]}>
                     <View style={[a.flex_row, a.align_center, a.justify_between]}>
-                      <Text style={[a.text_xs, a.font_bold, t.atoms.text_contrast_medium]}>
+                      <Text
+                        style={[
+                          a.text_sm,
+                          a.font_bold,
+                          t.atoms.text_contrast_medium,
+                        ]}>
                         <Trans>Publications</Trans>
                       </Text>
                       <Button
@@ -495,7 +535,11 @@ export function ArticlesHomeScreen({}: Props) {
                         <TextField.Root>
                           <TextField.Input
                             label={l`Publication URL`}
-                            placeholder="https://example.com"
+                            placeholder={
+                              defaultPubUrl
+                                ? l`Optional (${defaultPubUrl})`
+                                : 'https://example.com'
+                            }
                             autoCapitalize="none"
                             autoCorrect={false}
                             value={pubUrl}
@@ -505,6 +549,7 @@ export function ArticlesHomeScreen({}: Props) {
                         <TextField.Root>
                           <TextField.Input
                             label={l`Description (optional)`}
+                            placeholder={l`Description (optional)`}
                             value={pubDesc}
                             onChangeText={setPubDesc}
                           />
@@ -523,7 +568,7 @@ export function ArticlesHomeScreen({}: Props) {
                           disabled={
                             createPub.isPending ||
                             !pubName.trim() ||
-                            !pubUrl.trim()
+                            !(pubUrl.trim() || defaultPubUrl)
                           }
                           onPress={() => void handleCreatePublication()}>
                           <ButtonText>
@@ -548,13 +593,16 @@ export function ArticlesHomeScreen({}: Props) {
                           t.atoms.bg_contrast_25,
                           sharp,
                         ]}>
-                        <View style={[a.flex_row, a.align_center, a.gap_sm, a.flex_1]}>
+                        <View
+                          style={[a.flex_row, a.align_center, a.gap_sm, a.flex_1]}>
                           <PlatformIcon format={pub.format} />
                           <View style={[a.flex_1]}>
                             <Text numberOfLines={1} style={[a.text_sm, a.font_bold]}>
                               {pub.name}
                             </Text>
-                            <Text numberOfLines={1} style={[a.text_xs, t.atoms.text_contrast_medium]}>
+                            <Text
+                              numberOfLines={1}
+                              style={[a.text_xs, t.atoms.text_contrast_medium]}>
                               {formatDisplayName(pub.format)} · {pub.url}
                             </Text>
                           </View>
@@ -579,35 +627,40 @@ export function ArticlesHomeScreen({}: Props) {
                   <View
                     style={[
                       a.px_lg,
-                      a.py_xs,
+                      a.py_sm,
                       t.atoms.bg_contrast_25,
                       a.border_b,
                       t.atoms.border_contrast_low,
                     ]}>
-                    <Text style={[a.text_xs, a.font_bold, t.atoms.text_contrast_medium]}>
-                      <Trans>Published documents</Trans>
+                    <Text
+                      style={[
+                        a.text_sm,
+                        a.font_bold,
+                        t.atoms.text_contrast_medium,
+                      ]}>
+                      <Trans>Published</Trans>
                     </Text>
                   </View>
                 </View>
-              )}
-            </View>
-          }
-          renderItem={({item}) => renderArticleRow({item, showEdit: true})}
-          ListEmptyComponent={
-            hasSession ? (
-              <View style={[a.px_xl, a.py_2xl, a.align_center, a.gap_md]}>
-                {myDocsQuery.isLoading ? (
-                  <Loader size="lg" />
-                ) : (
-                  <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
-                    <Trans>You have not published any articles yet.</Trans>
-                  </Text>
-                )}
-              </View>
-            ) : undefined
-          }
-        />
-      )}
+              )
+            }
+            renderItem={({item}) => renderArticleRow({item, showEdit: true})}
+            ListEmptyComponent={
+              hasSession ? (
+                <View style={[a.px_xl, a.py_2xl, a.align_center, a.gap_md]}>
+                  {myDocsQuery.isLoading ? (
+                    <Loader size="lg" />
+                  ) : (
+                    <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
+                      <Trans>No published articles yet.</Trans>
+                    </Text>
+                  )}
+                </View>
+              ) : undefined
+            }
+          />
+        </View>
+      </Pager>
     </Layout.Screen>
   )
 }

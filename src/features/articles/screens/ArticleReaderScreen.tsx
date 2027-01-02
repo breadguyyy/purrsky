@@ -16,13 +16,10 @@ import {SHARP_CORNERS} from '#/lib/shapes'
 import {useEnableSquareButtons} from '#/state/preferences/enable-square-buttons'
 import {useSession} from '#/state/session'
 import {UserAvatar} from '#/view/com/util/UserAvatar'
-import {atoms as a, useTheme} from '#/alf'
+import {atoms as a, useTheme, utils} from '#/alf'
 import {Admonition} from '#/components/Admonition'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
-import {
-  ArrowOutOfBox_Stroke2_Corner0_Rounded as ShareIcon,
-  ArrowTopRight_Stroke2_Corner0_Rounded as ExternalIcon,
-} from '#/components/icons/Arrow'
+import {ArrowOutOfBox_Stroke2_Corner0_Rounded as ShareIcon} from '#/components/icons/Arrow'
 import {
   Bubble_Stroke2_Corner2_Rounded as CommentIcon,
   Bubbles_Stroke2_Corner2_Rounded as ForumsIcon,
@@ -35,6 +32,7 @@ import {
   Heart2_Filled_Stroke2_Corner0_Rounded as HeartFilledIcon,
   Heart2_Stroke2_Corner0_Rounded as HeartIcon,
 } from '#/components/icons/Heart2'
+import {SquareArrowTopRight_Stroke2_Corner0_Rounded as ExternalIcon} from '#/components/icons/Square'
 import * as Layout from '#/components/Layout'
 import {useLightboxControls} from '#/components/Lightbox/state'
 import {Link} from '#/components/Link'
@@ -83,6 +81,7 @@ export function ArticleReaderScreen({route}: Props) {
   const shapePreference = useEnableSquareButtons()
   const sharp = shapePreference === 'sharp' && SHARP_CORNERS
   const [showForumPicker, setShowForumPicker] = useState(false)
+  const [readProgress, setReadProgress] = useState(0)
 
   useSyncAtmosphereStandardSiteQueries()
   const savedCommunities = useForumsStore(state => state.savedCommunities)
@@ -146,6 +145,17 @@ export function ArticleReaderScreen({route}: Props) {
           </Layout.Header.Slot>
         ) : null}
       </Layout.Header.Outer>
+      {doc ? (
+        <View style={[a.w_full, {height: 2}, t.atoms.bg_contrast_25]}>
+          <View
+            style={{
+              height: 2,
+              width: `${Math.round(readProgress * 100)}%`,
+              backgroundColor: t.palette.primary_500,
+            }}
+          />
+        </View>
+      ) : null}
 
       {!doc ? (
         <Layout.Center style={[a.flex_1, a.px_xl, a.py_3xl, a.align_center, a.gap_md]}>
@@ -185,11 +195,20 @@ export function ArticleReaderScreen({route}: Props) {
         </Layout.Center>
       ) : (
         <Layout.Content
+          scrollEventThrottle={32}
+          onScroll={e => {
+            const {contentOffset, contentSize, layoutMeasurement} = e.nativeEvent
+            const denom = Math.max(1, contentSize.height - layoutMeasurement.height)
+            const next = Math.min(1, Math.max(0, contentOffset.y / denom))
+            if (Math.abs(next - readProgress) >= 0.01 || next === 0 || next === 1) {
+              setReadProgress(next)
+            }
+          }}
           contentContainerStyle={[
             a.px_lg,
             a.py_lg,
             a.gap_lg,
-            {paddingBottom: 96, maxWidth: 680, width: '100%', alignSelf: 'center'},
+            {paddingBottom: 96, maxWidth: 660, width: '100%', alignSelf: 'center'},
           ]}>
           {/* Publication masthead */}
           {doc.publication ? (
@@ -203,7 +222,7 @@ export function ArticleReaderScreen({route}: Props) {
                 a.rounded_md,
                 a.border,
                 t.atoms.border_contrast_low,
-                t.atoms.bg_contrast_25,
+                {backgroundColor: utils.alpha(t.palette.primary_500, 0.06)},
                 sharp,
               ]}>
               <View style={[a.flex_row, a.align_center, a.gap_sm, a.flex_1]}>
@@ -369,10 +388,7 @@ export function ArticleReaderScreen({route}: Props) {
             <ArticleBlockRenderer blocks={doc.blocks} />
           ) : (
             <Admonition type="info">
-              <Trans>
-                This article stores its body outside the ATProto record. Open
-                the original page to read it.
-              </Trans>
+              <Trans>Body stored externally.</Trans>
             </Admonition>
           )}
 
@@ -464,7 +480,7 @@ export function ArticleReaderScreen({route}: Props) {
                   sharp,
                 ]}>
                 <Text style={[a.text_xs, a.font_semi_bold, t.atoms.text_contrast_medium]}>
-                  <Trans>Pick a forum community to share this article</Trans>
+                  <Trans>Share to a forum community</Trans>
                 </Text>
                 {(() => {
                   const shareArticle = {
