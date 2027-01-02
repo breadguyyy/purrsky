@@ -10,6 +10,11 @@ import {useLingui} from '@lingui/react/macro'
 
 import {type HtmlSegment, segmentsToText} from '#/lib/strings/bridged-html'
 import {
+  hasEmojiShortcodeCandidate,
+  replaceEmojiShortcodes,
+  useEmojiShortcodeData,
+} from '#/lib/strings/emoji-shortcodes'
+import {
   type CodeBlock,
   codeBlocksIn,
   type Kind,
@@ -179,7 +184,11 @@ export function RichText({
       }
     : WORD_WRAP
   const blocks = htmlSegments ? [] : codeBlocksIn(text)
-  const emojiOnly = !htmlSegments && isOnlyEmojiRichText(richText)
+  const hasShortcodes = hasEmojiShortcodeCandidate(text)
+  const emojiData = useEmojiShortcodeData(hasShortcodes)
+  const convertShortcodes = (s: string) =>
+    emojiData ? replaceEmojiShortcodes(s, emojiData) : s
+  const emojiOnly = !htmlSegments && isOnlyEmojiRichText(richText, emojiData)
   const fontSize =
     (flatten(style).fontSize ?? a.text_sm.fontSize) *
     (emojiOnly ? emojiMultiplier : 1)
@@ -212,7 +221,9 @@ export function RichText({
         onLayout={onLayout}
         onTextLayout={onTextLayout}
         dataSet={dataset}>
-        {effectText(text, 0, ranges)}
+        {ranges?.length
+          ? effectText(text, 0, ranges)
+          : effectText(convertShortcodes(text), 0, ranges)}
         {suffix ? NBSP : null}
         {suffix}
       </Text>
@@ -245,11 +256,15 @@ export function RichText({
     }
     let effectOffset = 0
     for (const segment of htmlSegments) {
-      let content: React.ReactNode = effectText(
-        segment.text,
-        effectOffset,
-        ranges,
-      )
+      const canConvertShortcodes =
+        !segment.link &&
+        !segment.mention &&
+        !segment.tag &&
+        !segment.code &&
+        !ranges?.length
+      let content: React.ReactNode = canConvertShortcodes
+        ? effectText(convertShortcodes(segment.text), effectOffset, ranges)
+        : effectText(segment.text, effectOffset, ranges)
       if (
         !segment.link &&
         !segment.mention &&
@@ -263,7 +278,10 @@ export function RichText({
         for (const match of matches) {
           const emoji = bridgedEmoji.get(match[0])
           if (!emoji) continue
-          children.push(segment.text.slice(offset, match.index))
+          const before = segment.text.slice(offset, match.index)
+          children.push(
+            canConvertShortcodes ? convertShortcodes(before) : before,
+          )
           children.push(
             <InlineBluemoji
               key={match.index}
@@ -282,7 +300,8 @@ export function RichText({
           offset = match.index + match[0].length
         }
         if (children.length) {
-          children.push(segment.text.slice(offset))
+          const after = segment.text.slice(offset)
+          children.push(canConvertShortcodes ? convertShortcodes(after) : after)
           content = children
         }
       }
@@ -501,7 +520,9 @@ export function RichText({
                     key={piece.start}
                     emoji
                     style={[plainStyles, formatStyles(piece.kinds)]}>
-                    {piece.text}
+                    {piece.kinds.includes('code')
+                      ? piece.text
+                      : convertShortcodes(piece.text)}
                   </Text>
                 ))}
               </Text>
@@ -631,7 +652,14 @@ export function RichText({
           />,
         )
       } else {
-        const effected = effectText(segment.text, segment.start, ranges)
+        const effected =
+          !segment.kinds.includes('code') && !ranges?.length
+            ? effectText(
+                convertShortcodes(segment.text),
+                segment.start,
+                ranges,
+              )
+            : effectText(segment.text, segment.start, ranges)
         els.push(
           segment.kinds.length ? (
             <Text
