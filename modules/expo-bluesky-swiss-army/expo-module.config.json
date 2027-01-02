@@ -10,7 +10,8 @@
       "ExpoBlueskyNotificationSettingsModule",
       "ExpoComposerEmojiLayoutModule",
       "ExpoBlueskyWidgetInfoModule",
-      "ExpoBlueskyInstagramStoryModule"
+      "ExpoBlueskyInstagramStoryModule",
+      "ExpoBlueskyPixelArtImageModule"
     ],
     "appDelegateSubscribers": ["EmojiFallbackAppDelegateSubscriber"]
   },
@@ -24,7 +25,8 @@
       "expo.modules.blueskyswissarmy.share.ExpoBlueskyShareModule",
       "expo.modules.blueskyswissarmy.composeremoji.ExpoComposerEmojiLayoutModule",
       "expo.modules.blueskyswissarmy.widgetinfo.ExpoBlueskyWidgetInfoModule",
-      "expo.modules.blueskyswissarmy.instagramstory.ExpoBlueskyInstagramStoryModule"
+      "expo.modules.blueskyswissarmy.instagramstory.ExpoBlueskyInstagramStoryModule",
+      "expo.modules.blueskyswissarmy.pixelartimage.ExpoBlueskyPixelArtImageModule"
     ]
   }
 }
