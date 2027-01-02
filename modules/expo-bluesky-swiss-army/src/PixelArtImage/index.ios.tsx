@@ -42,7 +42,7 @@ export function PixelArtImage({
   if (!NativeView) {
     return (
       <ExpoImage
-        source={source}
+        source={source as ImageProps['source']}
         contentFit="fill"
         style={style}
         accessibilityIgnoresInvertColors={accessibilityIgnoresInvertColors}

@@ -2,7 +2,7 @@ import {useCallback, useEffect, useMemo, useRef, useState} from 'react'
 import {
   Pressable,
   ScrollView,
-  type TextInput as RNTextInput,
+  TextInput,
   View,
 } from 'react-native'
 import {Trans, useLingui} from '@lingui/react/macro'
@@ -117,7 +117,7 @@ function ArticleComposerInner({route}: Props) {
   const [uploadingInlineImage, setUploadingInlineImage] = useState(false)
   const [loadedEdit, setLoadedEdit] = useState(false)
   const [selection, setSelection] = useState({start: 0, end: 0})
-  const bodyInputRef = useRef<RNTextInput>(null)
+  const bodyInputRef = useRef<React.ComponentRef<typeof TextInput>>(null)
   const autoSelectedPubRef = useRef(false)
   const inlineBlobsRef = useRef<Record<string, Record<string, unknown>>>({})
 
