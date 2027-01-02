@@ -29,6 +29,13 @@ const appRouter = new Router<AllNavigatableRoutes>({
   Drive: '/drive',
   DriveEditor: '/drive/new',
   DriveItem: '/:name/drive/:rkey',
+  /*
+   * Agnostic forums prototype: thread path comes before community path so
+   * `:author/:rkey` segments are matched cleanly.
+   */
+  Forums: '/forums',
+  ForumThread: '/forums/:provider/c/:community/:author/:rkey',
+  ForumCommunity: '/forums/:provider/c/:community',
   NewsFeed: '/news',
   NewsSettings: '/news/settings',
   /*

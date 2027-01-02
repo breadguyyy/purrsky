@@ -97,6 +97,10 @@ import {
   Folder_Stroke2_Corner0_Rounded as DriveIcon,
 } from '#/components/icons/Folder'
 import {
+  Bubble_Filled_Stroke2_Corner2_Rounded as ForumsFilledIcon,
+  Bubbles_Stroke2_Corner2_Rounded as ForumsIcon,
+} from '#/components/icons/Bubble'
+import {
   Hashtag_Filled_Corner0_Rounded as HashtagFilledIcon,
   Hashtag_Stroke2_Corner0_Rounded as HashtagIcon,
 } from '#/components/icons/Hashtag'
@@ -569,6 +573,8 @@ interface NavItemProps {
 const APPS_ROUTES = ['Apps', 'TileApp']
 /** The Drive list, the paste editor and an item's own page. */
 const DRIVE_ROUTES = ['Drive', 'DriveItem', 'DriveEditor']
+/** The Forums home, community pages, and thread detail pages. */
+const FORUM_ROUTES = ['Forums', 'ForumCommunity', 'ForumThread']
 /** Every Colibri route, so Chat stays selected across Spaces and channels. */
 const COLIBRI_ROUTES = [
   'ColibriHome',
@@ -1034,6 +1040,20 @@ export function DesktopLeftNav({
             icons={{
               inactive: DriveIcon,
               active: DriveFilledIcon,
+            }}
+          />
+          <NavItem
+            label={l({
+              message: 'Forums',
+              context: 'link to ATProto community forums',
+            })}
+            href="/forums"
+            navItem="forums"
+            relatedRoutes={FORUM_ROUTES}
+            minimal={leftNavMinimal}
+            icons={{
+              inactive: ForumsIcon,
+              active: ForumsFilledIcon,
             }}
           />
           <NavItem

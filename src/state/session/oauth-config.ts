@@ -112,6 +112,8 @@ export const OPTIONAL_OAUTH_SCOPES = {
   drive: `space:${DRIVE_SPACE_TYPE}?manage=create`,
   /** Public dislike records, read by Constellation and written to the PDS. */
   dislikes: 'repo:net.bisks.dislike?action=create&action=delete',
+  /** Redth.at / at.redth.forum Spaces participation (posts, comments, votes). */
+  forums: 'include:at.redth.authParticipate',
   /** Colibri Spaces: Spaces, messaging, emoji, notifications, push, voice. */
   colibri: COLIBRI_OAUTH_SCOPE_TOKENS.join(' '),
 } as const
@@ -120,6 +122,13 @@ export type OAuthPermission = keyof typeof OPTIONAL_OAUTH_SCOPES
 /** Servers may normalize positional parameters or percent encoding. */
 export function hasOAuthPermission(scope: string, permission: OAuthPermission) {
   const scopes = scope.split(' ')
+  if (permission === 'forums') {
+    return scopes.some(
+      value =>
+        value === 'include:at.redth.authParticipate' ||
+        value.startsWith('space:at.redth.forum'),
+    )
+  }
   if (permission === 'dislikes') {
     return scopes.some(value => {
       const [resource, query] = value.split('?')

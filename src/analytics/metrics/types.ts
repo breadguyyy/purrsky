@@ -226,6 +226,7 @@ export type Events = {
       | 'lists'
       | 'apps'
       | 'drive'
+      | 'forums'
       | 'news'
       | 'saved'
       | 'settings'
