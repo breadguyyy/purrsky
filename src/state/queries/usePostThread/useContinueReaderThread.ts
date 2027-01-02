@@ -2,8 +2,8 @@ import {type AtUriString} from '@atproto/syntax'
 import {useMutation, useQueryClient} from '@tanstack/react-query'
 
 import {
-  LINEAR_VIEW_BF,
   READER_VIEW_BELOW,
+  READER_VIEW_BF,
 } from '#/state/queries/usePostThread/const'
 import {usePostThreadContext} from '#/state/queries/usePostThread/context'
 import {extendSelfThreadChain} from '#/state/queries/usePostThread/selfThreadChain'
@@ -31,8 +31,8 @@ export function useContinueReaderThread() {
             anchor: anchorUri as AtUriString,
             above: false,
             below: READER_VIEW_BELOW,
-            branchingFactor: LINEAR_VIEW_BF,
-            sort: queryKey[1].sort,
+            branchingFactor: READER_VIEW_BF,
+            sort: 'oldest',
           })
           return data.thread || []
         },

@@ -597,7 +597,7 @@ export function PostThread({
 
   const replySort = usePersonalizedReplySort(
     thread.data.items,
-    thread.state.sort,
+    thread.state.view === 'reader' ? 'oldest' : thread.state.sort,
   )
 
   /*
@@ -608,11 +608,12 @@ export function PostThread({
   const renderBridgedHtml = !!useRenderBridgedHtml()
   const reader = useMemo(() => {
     return thread.state.view === 'reader'
-      ? buildReaderThread(replySort.items, {
+      ? buildReaderThread(thread.data.items, {
           isPlainText: item => isPlainTextPart(item, renderBridgedHtml),
+          preferredUri: uri,
         })
       : null
-  }, [thread.state.view, replySort.items, renderBridgedHtml])
+  }, [thread.state.view, thread.data.items, renderBridgedHtml, uri])
   const sourceItems = reader?.items ?? replySort.items
   const readerParts = reader?.parts ?? NO_PARTS
   const readerTotal = getReaderThreadCount(readerParts)
@@ -802,7 +803,13 @@ export function PostThread({
         return (
           <ThreadItemReadMore
             item={item}
-            view={thread.state.view === 'tree' ? 'tree' : 'linear'}
+            view={
+              readerParts.length > 0
+                ? 'reader'
+                : thread.state.view === 'tree'
+                  ? 'tree'
+                  : 'linear'
+            }
           />
         )
       } else if (item.type === 'readMoreUp') {

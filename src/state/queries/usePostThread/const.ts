@@ -36,6 +36,12 @@ export const TREE_VIEW_BELOW_DESKTOP = 6
 export const READER_VIEW_BELOW = 20
 
 /**
+ * Branching factor for reader view so self-threads starting in replies aren't
+ * dropped when another author's reply ranks first.
+ */
+export const READER_VIEW_BF = 10
+
+/**
  * Upper bound on continuation fetches when extending an OP self-thread past
  * the server's depth cap, i.e. at most `(SELF_THREAD_CHAIN_MAX_FETCHES + 1) *
  * <server depth cap>` chain posts load per view. The appview currently

@@ -261,4 +261,25 @@ describe('extendSelfThreadChain', () => {
     expect(rkeys(result)).toEqual(['a', 'b', 'c', 'd', 'e', 'z'])
     expect(depths(result)).toEqual([0, 1, 2, 3, 4, 1])
   })
+
+  it('extends downwards when a non-author reply is hydrated under tip with moreReplies > 0', async () => {
+    const thread = [
+      post({rkey: 'a', depth: 0, replyCount: 1}),
+      post({rkey: 'b', depth: 1, replyCount: 1}),
+      post({rkey: 'c', depth: 2, replyCount: 2, moreReplies: 1}),
+      post({rkey: 'x', depth: 3, did: 'did:plc:other', opThread: false}),
+    ]
+    const fetchBelow = jest
+      .fn()
+      .mockResolvedValue([
+        post({rkey: 'c', depth: 0, replyCount: 2, moreReplies: 0}),
+        post({rkey: 'd', depth: 1, replyCount: 0, moreReplies: 0}),
+      ])
+    const result = await extendSelfThreadChain({thread, fetchBelow})
+
+    expect(fetchBelow).toHaveBeenCalledTimes(1)
+    expect(fetchBelow).toHaveBeenCalledWith(thread[2].uri)
+    expect(rkeys(result)).toEqual(['a', 'b', 'c', 'd', 'x'])
+    expect(depths(result)).toEqual([0, 1, 2, 3, 3])
+  })
 })
