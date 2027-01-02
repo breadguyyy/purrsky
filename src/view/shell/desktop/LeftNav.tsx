@@ -70,6 +70,7 @@ import {
 import {BetaTag} from '#/components/BetaTag'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {type DialogControlProps} from '#/components/Dialog'
+import {Divider} from '#/components/Divider'
 import {
   Apps_Filled_Corner0_Rounded as AppsFilledIcon,
   Apps_Stroke2_Corner0_Rounded as AppsIcon,
@@ -999,6 +1000,7 @@ export function DesktopLeftNav({
               active: HomeFilledIcon,
             }}
           />
+          <Divider style={[a.my_xs, !leftNavMinimal && a.mx_md]} />
           <NavItem
             label={l`News`}
             href={NEWS_V2_ENABLED ? '/news/explore' : '/news'}
@@ -1069,6 +1071,7 @@ export function DesktopLeftNav({
               active: ArticlesIcon,
             }}
           />
+          <Divider style={[a.my_xs, !leftNavMinimal && a.mx_md]} />
           <NavItem
             label={l`Explore`}
             href="/search"

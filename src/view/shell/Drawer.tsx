@@ -553,11 +553,24 @@ let DrawerContent = ({
           <>
             <SearchMenuItem isActive={isAtSearch} onPress={onPressSearch} />
             <HomeMenuItem isActive={isAtHome} onPress={onPressHome} />
+            <Divider style={[a.mx_xl, a.my_xs]} />
+            <Text
+              style={[
+                a.px_xl,
+                a.pt_xs,
+                a.pb_2xs,
+                a.text_xs,
+                a.font_semi_bold,
+                t.atoms.text_contrast_low,
+              ]}>
+              <Trans>ATProto</Trans>
+            </Text>
             {TILES_AVAILABLE && <AppsMenuItem onPress={onPressApps} />}
             <DriveMenuItem onPress={onPressDrive} />
             <ForumsMenuItem onPress={onPressForums} />
             <ArticlesMenuItem onPress={onPressArticles} />
             <NewsMenuItem onPress={onPressNews} />
+            <Divider style={[a.mx_xl, a.my_xs]} />
             <ChatMenuItem isActive={isAtMessages} onPress={onPressMessages} />
             <NotificationsMenuItem
               isActive={isAtNotifications}

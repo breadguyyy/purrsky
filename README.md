@@ -13,10 +13,11 @@ alt="Get it on Obtainium" height="54" /></a>
 
 ## Added in `breadguyyy/purrsky`
 
-- **Distribution & CI**: Obtainium link, `purrskyyy` release naming, `app.witchsky.bread` Android package ID (side-by-side with upstream Purrsky, seamless in-place updates from earlier `purrsky-bread-fork` builds), `arm64-v8a` Android-only push builds, and gated web deploys.
+- **Distribution & CI**: Obtainium link, `purrskyyy` release naming, `app.witchsky.bread` Android package ID (side-by-side with upstream Purrsky, seamless in-place updates from earlier `purrsky-bread-fork` builds), `arm64-v8a` Android-only push builds, doc-only `paths-ignore`, `cancel-in-progress` concurrency, and gated web deploys.
 - **Hosted native OAuth**: GitHub Pages workflow publishing native/web client metadata (`io.github.breadguyyy:/auth/callback`) with optional permission scopes for `forums` (`include:at.redth.authParticipate`) and `standard` (`site.standard.*`, `blob:image/*`).
-- **Agnostic ATProto Forums** (read-only prototype): pluggable provider architecture with initial `redth.at` (`at.redth.forum`) support, community/thread views, Drawer & LeftNav entries, and feed embed routing.
-- **Native `standard.site` blogging (`src/features/articles`)**: native reader and publication-aware composer supporting **Leaflet**, **pckt**, **Offprint**, and **Markpub** Markdown. Includes live conversion-issue warnings, PDS subscriptions & recommendations, MMKV drafts, cover image upload, Bluesky cross-posting with `associatedRefs`, and direct routing from Bluesky `StandardSiteEmbed` cards and forum article previews.
+- **Agnostic ATProto Forums**: pluggable provider architecture with `redth.at` (`at.redth.forum`) support, community/thread views, feed embed routing, interactive ATProto Space voting/nested replies/post composer (gated behind `OAuthPermissionGate` with graceful Spaces-unavailable notices), and Bluesky/article cross-sharing.
+- **Native `standard.site` blogging (`src/features/articles`)**: native reader and publication-aware composer supporting **Leaflet**, **pckt**, **Offprint**, and **Markpub** Markdown. Includes shared PDS/PLC resolution, syntax-highlighted code blocks, live inline Bluesky post previews, Profile **Articles** tab, live conversion-issue warnings, PDS subscriptions & recommendations synced with Atmosphere cards, MMKV drafts, cover image upload, Bluesky cross-posting with `associatedRefs`, and direct routing from Bluesky `StandardSiteEmbed`, Atmosphere `Document`, and forum article cards.
+- **Grouped ecosystem navigation**: visually separates ATProto apps (`Minis`, `Drive`, `Forums`, `Articles`, `News`) in the Drawer and LeftNav.
 - **Nuclear-block thread recovery**: recovers blocked ancestors and detached replies in thread views directly from PDS/records.
 - **Chat tab cleanup**: removes the Colibri unread dot from the Chat tab so only the ping/DM counter is shown.
 - **Performance & fixes**:
