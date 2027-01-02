@@ -2,9 +2,6 @@
 
 Opinionated personal fork of [uwx/purrsky](https://github.com/uwx/purrsky) → [Witchsky](https://tangled.org/jollywhoppers.com/witchsky.app) → [social.daniela.lol / deer-social](https://github.com/kittibytess/deer-social) → [bluesky-social/social-app](https://github.com/bluesky-social/social-app), focused on pulling together ATProto ecosystem apps and standards into one client.
 
-- **Android APK (`purrskyyy`)**: installs side-by-side as `app.witchsky.bread` (built `arm64-v8a` only via GitHub Actions; upgrades in-place over earlier `purrsky-bread-fork` builds).
-- **Hosted OAuth metadata**: [`https://breadguyyy.github.io/purrsky/oauth-client-metadata-native.json`](https://breadguyyy.github.io/purrsky/oauth-client-metadata-native.json)
-
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/breadguyyy/purrsky">
 <img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png"
 alt="Get it on Obtainium" height="54" /></a>
@@ -13,7 +10,6 @@ alt="Get it on Obtainium" height="54" /></a>
 
 ## Added in `breadguyyy/purrsky`
 
-- **Distribution & CI**: Obtainium link, `purrskyyy` release naming, `app.witchsky.bread` Android package ID (side-by-side with upstream Purrsky, seamless in-place updates from earlier `purrsky-bread-fork` builds), `arm64-v8a` Android-only push builds, doc-only `paths-ignore`, `cancel-in-progress` concurrency, and gated web deploys.
 - **Hosted native OAuth**: GitHub Pages workflow publishing native/web client metadata (`io.github.breadguyyy:/auth/callback`) with optional permission scopes for `forums` (`include:at.redth.authParticipate`) and `standard` (`site.standard.*`, `blob:image/*`).
 - **Agnostic ATProto Forums**: pluggable provider architecture with `redth.at` (`at.redth.forum`) support, community/thread views, feed embed routing, interactive ATProto Space voting/nested replies/post composer (gated behind `OAuthPermissionGate` with graceful Spaces-unavailable notices), and Bluesky/article cross-sharing.
 - **Native `standard.site` blogging (`src/features/articles`)**: native reader and publication-aware composer supporting **Leaflet**, **pckt**, **Offprint**, and **Markpub** Markdown. Includes shared PDS/PLC resolution, syntax-highlighted code blocks, live inline Bluesky post previews, Profile **Articles** tab, live conversion-issue warnings, PDS subscriptions & recommendations synced with Atmosphere cards, MMKV drafts, cover image upload, Bluesky cross-posting with `associatedRefs`, and direct routing from Bluesky `StandardSiteEmbed`, Atmosphere `Document`, and forum article cards.
