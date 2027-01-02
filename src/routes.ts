@@ -42,6 +42,11 @@ const appRouter = new Router<AllNavigatableRoutes>({
   Articles: '/articles',
   ArticleComposer: '/articles/new',
   ArticleReader: '/articles/doc/:did/:rkey',
+  /*
+   * Native foryou.club hub and settings: static settings route before hub.
+   */
+  ForYouSettings: '/for-you/settings',
+  ForYou: '/for-you',
   NewsFeed: '/news',
   NewsSettings: '/news/settings',
   /*
@@ -83,6 +88,8 @@ const appRouter = new Router<AllNavigatableRoutes>({
   PostQuoteChain: '/profile/:name/post/:rkey/quote-chain',
   PostImage: '/profile/:name/post/:rkey/image',
   PostEditHistory: '/profile/:name/post/:rkey/edit-history',
+  ForYouPostExplain: '/profile/:name/post/:rkey/explain',
+  ForYouPostContext: '/profile/:name/post/:rkey/context',
   CustomFeed: '/profile/:name/feed/:rkey',
   CustomFeedLikedBy: '/profile/:name/feed/:rkey/liked-by',
   ProfileLabelerLikedBy: '/profile/:name/labeler/liked-by',

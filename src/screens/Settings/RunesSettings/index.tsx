@@ -11,6 +11,7 @@ import {Earth_Stroke2_Corner2_Rounded as EarthIcon} from '#/components/icons/Glo
 import {Lab_Stroke2_Corner0_Rounded as BeakerIcon} from '#/components/icons/Lab'
 import {PaintRoller_Stroke2_Corner2_Rounded as PaintRollerIcon} from '#/components/icons/PaintRoller'
 import {Pet_Stroke as PetIcon} from '#/components/icons/Pet'
+import {Sparkle_Stroke2_Corner0_Rounded as SparkleIcon} from '#/components/icons/Sparkle'
 import {Verified_Stroke2_Corner2_Rounded as VerifiedIcon} from '#/components/icons/Verified'
 import {IS_WEB} from '#/env'
 import {RunesScreenLayout} from './components/RunesScreenLayout'
@@ -67,6 +68,12 @@ export function RunesSettingsScreen({}: Props) {
 
       <SettingsList.Divider />
 
+      <SettingsList.LinkItem to="/for-you/settings" label={l`For You`}>
+        <SettingsList.ItemIcon icon={SparkleIcon} />
+        <SettingsList.ItemText>
+          <Trans>For You</Trans>
+        </SettingsList.ItemText>
+      </SettingsList.LinkItem>
       <SettingsList.LinkItem
         to="/settings/runes/infrastructure"
         label={l`Infrastructure`}>

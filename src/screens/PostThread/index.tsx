@@ -107,6 +107,10 @@ import {
   feedItemFromPostSource,
   usePostSource,
 } from '#/features/feedFeedback/postSource'
+import {
+  ForYouReplySortProvider,
+  usePersonalizedReplySort,
+} from '#/features/foryou/state/queries'
 import {pollPostParts} from '#/features/pollblue/parse'
 import {getTileRef} from '#/features/tiles/record'
 
@@ -591,6 +595,11 @@ export function PostThread({
     }
   }
 
+  const replySort = usePersonalizedReplySort(
+    thread.data.items,
+    thread.state.sort,
+  )
+
   /*
    * In reader view, the anchor and the author's self-thread below it become
    * blocks of post bodies before pagination slicing. Plain text posts merge
@@ -599,12 +608,12 @@ export function PostThread({
   const renderBridgedHtml = !!useRenderBridgedHtml()
   const reader = useMemo(() => {
     return thread.state.view === 'reader'
-      ? buildReaderThread(thread.data.items, {
+      ? buildReaderThread(replySort.items, {
           isPlainText: item => isPlainTextPart(item, renderBridgedHtml),
         })
       : null
-  }, [thread.state.view, thread.data.items, renderBridgedHtml])
-  const sourceItems = reader?.items ?? thread.data.items
+  }, [thread.state.view, replySort.items, renderBridgedHtml])
+  const sourceItems = reader?.items ?? replySort.items
   const readerParts = reader?.parts ?? NO_PARTS
   const readerTotal = getReaderThreadCount(readerParts)
 
@@ -957,6 +966,7 @@ export function PostThread({
 
   return (
     <PostThreadContextProvider context={thread.context}>
+      <ForYouReplySortProvider value={replySort.contextValue}>
       <Layout.Header.Outer headerRef={headerRef}>
         {!embedded && <Layout.Header.BackButton />}
         <Layout.Header.Content>
@@ -1126,6 +1136,7 @@ export function PostThread({
           onPostSuccess={optimisticOnPostReply}
         />
       )}
+      </ForYouReplySortProvider>
     </PostThreadContextProvider>
   )
 }

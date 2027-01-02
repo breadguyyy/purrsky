@@ -76,6 +76,7 @@ import {BulletList_Stroke2_Corner0_Rounded as ListIcon} from '#/components/icons
 import {Earth_Stroke2_Corner0_Rounded as EarthIcon} from '#/components/icons/Earth'
 import {Folder_Stroke2_Corner0_Rounded as DriveIcon} from '#/components/icons/Folder'
 import {PageText_Stroke2_Corner0_Rounded as ArticlesIcon} from '#/components/icons/PageText'
+import {Sparkle_Stroke2_Corner0_Rounded as ForYouIcon} from '#/components/icons/Sparkle'
 import {
   Hashtag_Filled_Corner0_Rounded as HashtagFilledIcon,
   Hashtag_Stroke2_Corner0_Rounded as HashtagIcon,
@@ -465,6 +466,17 @@ let DrawerContent = ({
     setDrawerOpen(false)
   }, [navigation, setDrawerOpen, ax])
 
+  const onPressForYou = useCallback(() => {
+    ax.metric('nav:click', {item: 'foryou', surface: 'drawer'})
+    navigation.dispatch(
+      getCommonNavigationAction(
+        {name: 'ForYou', params: undefined},
+        navigation.getState(),
+      ),
+    )
+    setDrawerOpen(false)
+  }, [navigation, setDrawerOpen, ax])
+
   const onPressNews = useCallback(() => {
     ax.metric('nav:click', {item: 'news', surface: 'drawer'})
     navigation.dispatch(
@@ -569,6 +581,7 @@ let DrawerContent = ({
             <DriveMenuItem onPress={onPressDrive} />
             <ForumsMenuItem onPress={onPressForums} />
             <ArticlesMenuItem onPress={onPressArticles} />
+            <ForYouMenuItem onPress={onPressForYou} />
             <NewsMenuItem onPress={onPressNews} />
             <Divider style={[a.mx_xl, a.my_xs]} />
             <ChatMenuItem isActive={isAtMessages} onPress={onPressMessages} />
@@ -936,6 +949,23 @@ let ArticlesMenuItem = ({onPress}: {onPress: () => void}): React.ReactNode => {
   )
 }
 ArticlesMenuItem = memo(ArticlesMenuItem)
+
+let ForYouMenuItem = ({onPress}: {onPress: () => void}): React.ReactNode => {
+  const {t: l} = useLingui()
+  const t = useTheme()
+
+  return (
+    <MenuItem
+      icon={<ForYouIcon style={[t.atoms.text]} width={iconWidth} />}
+      label={l({
+        message: 'For You',
+        context: 'link to native foryou.club hub',
+      })}
+      onPress={onPress}
+    />
+  )
+}
+ForYouMenuItem = memo(ForYouMenuItem)
 
 let NewsMenuItem = ({onPress}: {onPress: () => void}): React.ReactNode => {
   const {t: l} = useLingui()

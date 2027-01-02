@@ -7,6 +7,7 @@ import {Button, ButtonIcon} from '#/components/Button'
 import {SettingsSliderVertical_Stroke2_Corner0_Rounded as SettingsSlider} from '#/components/icons/SettingsSlider'
 import * as InlineMenu from '#/components/InlineMenu'
 import {useAnalytics} from '#/analytics'
+import {ForYouReplySortMenuSection} from '#/features/foryou/components/ForYouReplySortMenuSection'
 
 export function HeaderDropdown({
   sort,
@@ -86,6 +87,7 @@ export function HeaderDropdown({
           <InlineMenu.ItemRadio selected={sort === 'newest'} />
           <InlineMenu.ItemText>{l`Newest replies first`}</InlineMenu.ItemText>
         </InlineMenu.Item>
+        <ForYouReplySortMenuSection sort={sort} setSort={setSort} />
       </InlineMenu.Outer>
     </InlineMenu.Root>
   )

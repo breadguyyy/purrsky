@@ -72,6 +72,11 @@ export function RunesDisplayAlsoLikedSettingsScreen() {
           </Trans>
         </Admonition>
       </SettingsList.Item>
+      <SettingsList.LinkItem to="/for-you/settings" label={l`For You settings`}>
+        <SettingsList.ItemText>
+          <Trans>All For You settings & tools</Trans>
+        </SettingsList.ItemText>
+      </SettingsList.LinkItem>
     </RunesScreenLayout>
   )
 }

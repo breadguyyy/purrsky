@@ -176,6 +176,12 @@ import {DriveScreen} from '#/features/drive/screens/DriveScreen'
 import {ArticleComposerScreen} from '#/features/articles/screens/ArticleComposerScreen'
 import {ArticleReaderScreen} from '#/features/articles/screens/ArticleReaderScreen'
 import {ArticlesHomeScreen} from '#/features/articles/screens/ArticlesHomeScreen'
+import {ForYouHubScreen} from '#/features/foryou/screens/ForYouHubScreen'
+import {
+  ForYouPostContextScreen,
+  ForYouPostExplainScreen,
+} from '#/features/foryou/screens/ForYouPostInspectScreens'
+import {ForYouSettingsScreen} from '#/features/foryou/screens/ForYouSettingsScreen'
 import {ForumCommunityScreen} from '#/features/forums/screens/ForumCommunityScreen'
 import {ForumsHomeScreen} from '#/features/forums/screens/ForumsHomeScreen'
 import {ForumThreadScreen} from '#/features/forums/screens/ForumThreadScreen'
@@ -573,6 +579,26 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         name="ArticleReader"
         getComponent={() => ArticleReaderScreen}
         options={{title: title(msg`Article`)}}
+      />
+      <Stack.Screen
+        name="ForYou"
+        getComponent={() => ForYouHubScreen}
+        options={{title: title(msg`For You`)}}
+      />
+      <Stack.Screen
+        name="ForYouSettings"
+        getComponent={() => ForYouSettingsScreen}
+        options={{title: title(msg`For You settings`)}}
+      />
+      <Stack.Screen
+        name="ForYouPostExplain"
+        getComponent={() => ForYouPostExplainScreen}
+        options={{title: title(msg`Why recommended`)}}
+      />
+      <Stack.Screen
+        name="ForYouPostContext"
+        getComponent={() => ForYouPostContextScreen}
+        options={{title: title(msg`Find context`)}}
       />
       <Stack.Screen
         name="EmojiPack"

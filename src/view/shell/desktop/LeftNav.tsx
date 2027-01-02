@@ -77,6 +77,10 @@ import {
 } from '#/components/icons/Apps'
 import {ArrowBoxLeft_Stroke2_Corner0_Rounded as LeaveIcon} from '#/components/icons/Arrow'
 import {
+  Sparkle_Stroke2_Corner0_Rounded as ForYouIcon,
+  Sparkle_Stroke2_Corner0_Rounded_Filled as ForYouFilledIcon,
+} from '#/components/icons/Sparkle'
+import {
   Bell_Filled_Corner0_Rounded as BellFilledIcon,
   Bell_Stroke2_Corner0_Rounded as BellIcon,
 } from '#/components/icons/Bell'
@@ -576,6 +580,13 @@ const DRIVE_ROUTES = ['Drive', 'DriveItem', 'DriveEditor']
 const FORUM_ROUTES = ['Forums', 'ForumCommunity', 'ForumThread']
 /** The Articles home, composer, and native reader pages. */
 const ARTICLE_ROUTES = ['Articles', 'ArticleComposer', 'ArticleReader']
+/** The For You hub, settings, explain, and context screens. */
+const FORYOU_ROUTES = [
+  'ForYou',
+  'ForYouSettings',
+  'ForYouPostExplain',
+  'ForYouPostContext',
+]
 /** Every Colibri route, so Chat stays selected across Spaces and channels. */
 const COLIBRI_ROUTES = [
   'ColibriHome',
@@ -1069,6 +1080,20 @@ export function DesktopLeftNav({
             icons={{
               inactive: ArticlesIcon,
               active: ArticlesIcon,
+            }}
+          />
+          <NavItem
+            label={l({
+              message: 'For You',
+              context: 'link to native foryou.club hub',
+            })}
+            href="/for-you"
+            navItem="foryou"
+            relatedRoutes={FORYOU_ROUTES}
+            minimal={leftNavMinimal}
+            icons={{
+              inactive: ForYouIcon,
+              active: ForYouFilledIcon,
             }}
           />
           <Divider style={[a.my_xs, !leftNavMinimal && a.mx_md]} />

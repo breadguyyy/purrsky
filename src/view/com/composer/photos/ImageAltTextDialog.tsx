@@ -34,6 +34,7 @@ import {PageText_Stroke2_Corner0_Rounded as PageTextIcon} from '#/components/ico
 import {Sparkle_Stroke2_Corner0_Rounded as SparkleIcon} from '#/components/icons/Sparkle'
 import {Text} from '#/components/Typography'
 import {IS_WEB} from '#/env'
+import {ForYouGenerateAltTextButton} from '#/features/foryou/components/ForYouGenerateAltTextButton'
 
 type Props = {
   control: Dialog.DialogOuterProps['control']
@@ -371,6 +372,16 @@ const ImageAltTextInner = ({
             </ButtonText>
           </Button>
         )}
+
+        <ForYouGenerateAltTextButton
+          imagePath={(image.transformed ?? image.source).path}
+          disabled={isGenerating || isGeneratingLocal || isReadingText}
+          onGenerated={text => {
+            const limited = enforceLen(text, MAX_ALT_TEXT, true)
+            setAltText(limited)
+            onChangeText(limited)
+          }}
+        />
 
         {localEnabled && (
           <View style={[a.flex_row, a.gap_sm]}>

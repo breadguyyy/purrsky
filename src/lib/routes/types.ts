@@ -79,6 +79,11 @@ export type CommonNavigatorParams = {
   Articles: undefined
   ArticleComposer: {publicationUri?: string; editRkey?: string} | undefined
   ArticleReader: {did: string; rkey: string; url?: string}
+  /** Native foryou.club integration (`features/foryou`). */
+  ForYou: undefined
+  ForYouSettings: undefined
+  ForYouPostExplain: {name: string; rkey: string}
+  ForYouPostContext: {name: string; rkey: string}
   NewsFeed: undefined
   NewsSettings: undefined
   Frontpage: {name?: string; view?: 'conversation'}

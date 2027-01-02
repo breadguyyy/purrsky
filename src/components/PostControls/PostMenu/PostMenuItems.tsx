@@ -132,6 +132,7 @@ import {
   useEditPostMenuItemLabel,
 } from '#/features/editPost/EditPostMenuItem'
 import {useEditPostState} from '#/features/editPost/useEditPostState'
+import {ForYouPostMenuItems} from '#/features/foryou/components/ForYouPostMenuItems'
 
 let PostMenuItems = ({
   post,
@@ -1052,6 +1053,16 @@ let PostMenuItems = ({
             </Menu.Group>
           </>
         )}
+
+        <ForYouPostMenuItems
+          postUri={postUri}
+          authorDid={postAuthor.did}
+          authorHandle={postAuthor.handle}
+          postText={record.text}
+          isAuthor={isAuthor}
+          isLiked={Boolean(post.viewer?.like)}
+          isReply={isReply}
+        />
 
         {isDiscoverDebugUser && (
           <>
