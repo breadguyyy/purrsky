@@ -1,5 +1,5 @@
 import {useState} from 'react'
-import {Pressable, ScrollView, View} from 'react-native'
+import {Pressable, View} from 'react-native'
 import {Image} from 'expo-image'
 import {Trans, useLingui} from '@lingui/react/macro'
 import {useNavigation} from '@react-navigation/native'
@@ -148,7 +148,7 @@ export function ArticleReaderScreen({route}: Props) {
       </Layout.Header.Outer>
 
       {!doc ? (
-        <View style={[a.flex_1, a.px_xl, a.py_3xl, a.align_center, a.gap_md]}>
+        <Layout.Center style={[a.flex_1, a.px_xl, a.py_3xl, a.align_center, a.gap_md]}>
           {docQuery.isLoading ? (
             <Loader size="lg" />
           ) : (
@@ -182,9 +182,9 @@ export function ArticleReaderScreen({route}: Props) {
               </View>
             </>
           )}
-        </View>
+        </Layout.Center>
       ) : (
-        <ScrollView
+        <Layout.Content
           contentContainerStyle={[
             a.px_lg,
             a.py_lg,
@@ -542,7 +542,7 @@ export function ArticleReaderScreen({route}: Props) {
               </View>
             ) : null}
           </View>
-        </ScrollView>
+        </Layout.Content>
       )}
     </Layout.Screen>
   )

@@ -1,5 +1,5 @@
 import {useState} from 'react'
-import {Pressable, ScrollView, View} from 'react-native'
+import {Pressable, View} from 'react-native'
 import {Trans, useLingui} from '@lingui/react/macro'
 import {type NativeStackScreenProps} from '@react-navigation/native-stack'
 
@@ -73,7 +73,7 @@ export function ForYouPostExplainScreen({
         <Layout.Header.Slot />
       </Layout.Header.Outer>
 
-      <ScrollView>
+      <Layout.Content>
         {!hasSession ? (
           <View style={[a.p_lg]}>
             <Admonition type="info">
@@ -181,7 +181,7 @@ export function ForYouPostExplainScreen({
             )}
           </>
         ) : null}
-      </ScrollView>
+      </Layout.Content>
     </Layout.Screen>
   )
 }
@@ -220,7 +220,7 @@ export function ForYouPostContextScreen({
         <Layout.Header.Slot />
       </Layout.Header.Outer>
 
-      <ScrollView>
+      <Layout.Content>
         {!hasSession ? (
           <View style={[a.p_lg]}>
             <Admonition type="info">
@@ -380,7 +380,7 @@ export function ForYouPostContextScreen({
             </View>
           ))
         )}
-      </ScrollView>
+      </Layout.Content>
     </Layout.Screen>
   )
 }

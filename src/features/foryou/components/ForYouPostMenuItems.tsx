@@ -1,7 +1,8 @@
-import {useCallback} from 'react'
-import {Alert} from 'react-native'
+import {useCallback, useMemo, useState} from 'react'
+import {View} from 'react-native'
+import * as Clipboard from 'expo-clipboard'
 import {AtUri} from '@atproto/syntax'
-import {useLingui} from '@lingui/react/macro'
+import {Trans, useLingui} from '@lingui/react/macro'
 import {useNavigation} from '@react-navigation/native'
 
 import {useOpenLink} from '#/lib/hooks/useOpenLink'
@@ -9,6 +10,9 @@ import {type NavigationProp} from '#/lib/routes/types'
 import {useLanguagePrefs} from '#/state/preferences'
 import {usePdsClient, useSession} from '#/state/session'
 import * as Toast from '#/view/com/util/Toast'
+import {atoms as a, useTheme, web} from '#/alf'
+import {Button, ButtonText} from '#/components/Button'
+import * as Dialog from '#/components/Dialog'
 import {CircleQuestion_Stroke2_Corner2_Rounded as QuestionIcon} from '#/components/icons/CircleQuestion'
 import {Clock_Stroke2_Corner0_Rounded as ClockIcon} from '#/components/icons/Clock'
 import {EmojiSad_Stroke2_Corner0_Rounded as DislikeIcon} from '#/components/icons/Emoji'
@@ -16,7 +20,8 @@ import {Heart2_Stroke2_Corner0_Rounded as HeartIcon} from '#/components/icons/He
 import {Mute_Stroke2_Corner0_Rounded as MuteIcon} from '#/components/icons/Mute'
 import {Sparkle_Stroke2_Corner0_Rounded as SparkleIcon} from '#/components/icons/Sparkle'
 import * as Menu from '#/components/Menu'
-import {IS_NATIVE} from '#/env'
+import * as Prompt from '#/components/Prompt'
+import {Text} from '#/components/Typography'
 import {
   ForYouApiError,
   fyDislikeReply,
@@ -28,6 +33,132 @@ import {FORYOU_ORIGIN} from '../pure'
 import {useForYouReplySortContext} from '../state/queries'
 import {recordMutedForYouAuthor, useForYouStore} from '../state/store'
 
+export type ForYouPostMenuDialogsHandle = {
+  translationControl: Dialog.DialogControlProps
+  turboControl: Dialog.DialogControlProps
+  translation: string
+  turbo: {message: string; url: string} | null
+  showTranslation: (text: string) => void
+  showTurboRequired: (message: string, url: string) => void
+}
+
+export function useForYouPostMenuDialogs(): ForYouPostMenuDialogsHandle {
+  const translationControl = Dialog.useDialogControl()
+  const turboControl = Dialog.useDialogControl()
+  const [translation, setTranslation] = useState('')
+  const [turbo, setTurbo] = useState<{message: string; url: string} | null>(null)
+
+  const showTranslation = useCallback(
+    (text: string) => {
+      setTranslation(text)
+      translationControl.open()
+    },
+    [translationControl],
+  )
+
+  const showTurboRequired = useCallback(
+    (message: string, url: string) => {
+      setTurbo({message, url})
+      turboControl.open()
+    },
+    [turboControl],
+  )
+
+  return useMemo(
+    () => ({
+      translationControl,
+      turboControl,
+      translation,
+      turbo,
+      showTranslation,
+      showTurboRequired,
+    }),
+    [
+      translationControl,
+      turboControl,
+      translation,
+      turbo,
+      showTranslation,
+      showTurboRequired,
+    ],
+  )
+}
+
+export function ForYouPostMenuDialogs({
+  dialogs,
+}: {
+  dialogs: ForYouPostMenuDialogsHandle
+}) {
+  const {t: l} = useLingui()
+  const t = useTheme()
+  const openLink = useOpenLink()
+
+  const onCopyTranslation = useCallback(() => {
+    void Clipboard.setStringAsync(dialogs.translation)
+    Toast.show(l`Copied translation`)
+  }, [dialogs.translation, l])
+
+  return (
+    <>
+      <Dialog.Outer
+        control={dialogs.translationControl}
+        nativeOptions={{preventExpansion: true}}
+        webOptions={{alignCenter: true}}>
+        <Dialog.Handle />
+        <Dialog.ScrollableInner
+          label={l`For You AI translation`}
+          style={web({maxWidth: 460})}>
+          <View style={[a.gap_md]}>
+            <Text style={[a.text_xl, a.font_semi_bold, t.atoms.text]}>
+              <Trans>For You AI translation</Trans>
+            </Text>
+            <Text selectable style={[a.text_md, a.leading_snug, t.atoms.text]}>
+              {dialogs.translation}
+            </Text>
+            <View style={[a.flex_row, a.justify_end, a.gap_sm, a.pt_sm]}>
+              <Button
+                label={l`Copy translation`}
+                size="small"
+                color="secondary"
+                variant="solid"
+                onPress={onCopyTranslation}>
+                <ButtonText>
+                  <Trans>Copy</Trans>
+                </ButtonText>
+              </Button>
+              <Button
+                label={l`Close`}
+                size="small"
+                color="primary"
+                variant="solid"
+                onPress={() => dialogs.translationControl.close()}>
+                <ButtonText>
+                  <Trans>Close</Trans>
+                </ButtonText>
+              </Button>
+            </View>
+          </View>
+          <Dialog.Close />
+        </Dialog.ScrollableInner>
+      </Dialog.Outer>
+
+      <Prompt.Basic
+        control={dialogs.turboControl}
+        title={l`For You Turbo required`}
+        description={
+          dialogs.turbo?.message ||
+          l`For You Turbo is required to use AI translation.`
+        }
+        confirmButtonCta={l`Open Turbo`}
+        onConfirm={() => {
+          const url = dialogs.turbo?.url || `${FORYOU_ORIGIN}/turbo`
+          void openLink(url)
+        }}
+      />
+    </>
+  )
+}
+
 export function ForYouPostMenuItems({
   postUri,
   authorDid,
@@ -36,6 +167,7 @@ export function ForYouPostMenuItems({
   isAuthor,
   isLiked,
   isReply,
+  dialogs,
 }: {
   postUri: string
   authorDid: string
@@ -44,12 +176,12 @@ export function ForYouPostMenuItems({
   isAuthor: boolean
   isLiked: boolean
   isReply: boolean
+  dialogs?: ForYouPostMenuDialogsHandle
 }) {
   const {t: l} = useLingui()
   const {hasSession} = useSession()
   const pdsClient = usePdsClient()
   const navigation = useNavigation<NavigationProp>()
-  const openLink = useOpenLink()
   const langPrefs = useLanguagePrefs()
   const store = useForYouStore()
   const replySortCtx = useForYouReplySortContext()
@@ -80,8 +212,8 @@ export function ForYouPostMenuItems({
         text: postText,
         targetLang,
       })
-      if (IS_NATIVE) {
-        Alert.alert(l`For You AI translation`, res.translatedText)
+      if (dialogs) {
+        dialogs.showTranslation(res.translatedText)
       } else {
         Toast.show(res.translatedText)
       }
@@ -91,11 +223,8 @@ export function ForYouPostMenuItems({
         err.code === 'TurboSubscriptionRequired'
       ) {
         const url = err.subscribeUrl || `${FORYOU_ORIGIN}/turbo`
-        if (IS_NATIVE) {
-          Alert.alert(l`For You Turbo required`, err.message, [
-            {text: l`Close`, style: 'cancel'},
-            {text: l`Open Turbo`, onPress: () => void openLink(url)},
-          ])
+        if (dialogs) {
+          dialogs.showTurboRequired(err.message, url)
         } else {
           Toast.show(err.message, 'exclamation-circle')
         }
@@ -106,7 +235,7 @@ export function ForYouPostMenuItems({
         'exclamation-circle',
       )
     }
-  }, [pdsClient, postUri, postText, langPrefs.primaryLanguage, openLink, l])
+  }, [pdsClient, postUri, postText, langPrefs.primaryLanguage, dialogs, l])
 
   const onPressDislikeReply = useCallback(async () => {
     const nextDisliked = !isDisliked

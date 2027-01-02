@@ -189,11 +189,11 @@ function AtmosphereTab() {
 
   if (!hasSession) {
     return (
-      <View style={[a.p_lg]}>
+      <Layout.Center style={[a.p_lg]}>
         <Admonition type="info">
           <Trans>Sign in to browse your personalized Atmosphere feed.</Trans>
         </Admonition>
-      </View>
+      </Layout.Center>
     )
   }
 
@@ -369,16 +369,16 @@ function StatsTab() {
 
   if (!hasSession) {
     return (
-      <View style={[a.p_lg]}>
+      <Layout.Center style={[a.p_lg]}>
         <Admonition type="info">
           <Trans>Sign in to view your For You stats.</Trans>
         </Admonition>
-      </View>
+      </Layout.Center>
     )
   }
 
   return (
-    <ScrollView contentContainerStyle={[a.p_lg, a.gap_lg]}>
+    <Layout.Content contentContainerStyle={[a.p_lg, a.gap_lg]}>
       <View style={[a.flex_row, a.gap_xs]}>
         {STATS_DAYS_OPTIONS.map(opt => {
           const active = days === opt
@@ -548,7 +548,7 @@ function StatsTab() {
           </View>
         </>
       ) : null}
-    </ScrollView>
+    </Layout.Content>
   )
 }
 
@@ -608,7 +608,7 @@ function FeedsTab() {
   )
 
   return (
-    <ScrollView>
+    <Layout.Content>
       {FORYOU_FEED_CATALOG.map(feed => {
         const pinned = pinnedUris.has(feed.uri)
         return (
@@ -672,7 +672,7 @@ function FeedsTab() {
           </View>
         )
       })}
-    </ScrollView>
+    </Layout.Content>
   )
 }
 
@@ -704,7 +704,7 @@ export function ForYouHubScreen(_props: Props) {
         </Layout.Header.Slot>
       </Layout.Header.Outer>
 
-      <View
+      <Layout.Center
         style={[
           a.flex_row,
           a.border_b,
@@ -745,7 +745,7 @@ export function ForYouHubScreen(_props: Props) {
             </Pressable>
           )
         })}
-      </View>
+      </Layout.Center>
 
       <View style={[a.flex_1]}>
         {tab === 'atmosphere' ? (

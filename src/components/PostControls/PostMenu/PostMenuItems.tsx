@@ -132,7 +132,11 @@ import {
   useEditPostMenuItemLabel,
 } from '#/features/editPost/EditPostMenuItem'
 import {useEditPostState} from '#/features/editPost/useEditPostState'
-import {ForYouPostMenuItems} from '#/features/foryou/components/ForYouPostMenuItems'
+import {
+  ForYouPostMenuDialogs,
+  ForYouPostMenuItems,
+  useForYouPostMenuDialogs,
+} from '#/features/foryou/components/ForYouPostMenuItems'
 
 let PostMenuItems = ({
   post,
@@ -198,6 +202,7 @@ let PostMenuItems = ({
   const quotePostDetachConfirmControl = useDialogControl()
   const hideReplyConfirmControl = useDialogControl()
   const redraftPromptControl = useDialogControl()
+  const forYouDialogs = useForYouPostMenuDialogs()
   const {mutateAsync: toggleReplyVisibility} =
     useToggleReplyVisibilityMutation()
 
@@ -1062,6 +1067,7 @@ let PostMenuItems = ({
           isAuthor={isAuthor}
           isLiked={Boolean(post.viewer?.like)}
           isReply={isReply}
+          dialogs={forYouDialogs}
         />
 
         {isDiscoverDebugUser && (
@@ -1295,6 +1301,7 @@ let PostMenuItems = ({
           </>
         )}
       </Menu.Outer>
+      <ForYouPostMenuDialogs dialogs={forYouDialogs} />
       <Prompt.Basic
         control={deletePromptControl}
         title={l`Delete this post?`}

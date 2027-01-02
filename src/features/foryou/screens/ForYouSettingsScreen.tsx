@@ -1,5 +1,5 @@
 import {useCallback, useMemo, useState} from 'react'
-import {Pressable, ScrollView, View} from 'react-native'
+import {Pressable, View} from 'react-native'
 import {Trans, useLingui} from '@lingui/react/macro'
 import {type NativeStackScreenProps} from '@react-navigation/native-stack'
 
@@ -147,7 +147,7 @@ export function ForYouSettingsScreen(_props: Props) {
         <Layout.Header.Slot />
       </Layout.Header.Outer>
 
-      <ScrollView>
+      <Layout.Content>
         <SettingsList.Container>
           <SectionHeading>
             <Trans>Also liked</Trans>
@@ -511,7 +511,7 @@ export function ForYouSettingsScreen(_props: Props) {
             </SettingsList.ItemText>
           </SettingsList.LinkItem>
         </SettingsList.Container>
-      </ScrollView>
+      </Layout.Content>
     </Layout.Screen>
   )
 }

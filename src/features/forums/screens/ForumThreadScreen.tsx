@@ -271,7 +271,7 @@ export function ForumThreadScreen({route}: Props) {
       </Layout.Header.Outer>
 
       {!post ? (
-        <View style={[a.flex_1, a.px_xl, a.py_3xl, a.align_center, a.gap_md]}>
+        <Layout.Center style={[a.flex_1, a.px_xl, a.py_3xl, a.align_center, a.gap_md]}>
           {!provider ? (
             <Text style={[a.text_sm, t.atoms.text_contrast_medium]}>
               <Trans>Unsupported forum provider.</Trans>
@@ -296,7 +296,7 @@ export function ForumThreadScreen({route}: Props) {
               </Button>
             </>
           )}
-        </View>
+        </Layout.Center>
       ) : (
         <List
           data={visibleComments}

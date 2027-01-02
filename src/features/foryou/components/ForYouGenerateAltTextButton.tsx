@@ -1,7 +1,7 @@
 import {useCallback, useState} from 'react'
 import {ActivityIndicator, View} from 'react-native'
-import {EncodingType, readAsStringAsync} from 'expo-file-system/legacy'
 import {Trans, useLingui} from '@lingui/react/macro'
+import {fromByteArray} from 'base64-js'
 
 import {useLanguagePrefs} from '#/state/preferences'
 import {usePdsClient, useSession} from '#/state/session'
@@ -12,6 +12,7 @@ import {Sparkle_Stroke2_Corner0_Rounded as SparkleIcon} from '#/components/icons
 import {SimpleInlineLinkText} from '#/components/Link'
 import {Text} from '#/components/Typography'
 import {IS_WEB} from '#/env'
+import {readFileBytes} from '#/features/drive/transfer'
 import {ForYouApiError, fyGenerateAltText} from '../api'
 import {FORYOU_ORIGIN} from '../pure'
 import {useForYouStore} from '../state/store'
@@ -49,16 +50,10 @@ export function ForYouGenerateAltTextButton({
         const blob = await response.blob()
         mimeType = blob.type || 'image/jpeg'
         const buffer = await blob.arrayBuffer()
-        const bytes = new Uint8Array(buffer)
-        let binary = ''
-        for (let i = 0; i < bytes.length; i++) {
-          binary += String.fromCharCode(bytes[i])
-        }
-        base64 = btoa(binary)
+        base64 = fromByteArray(new Uint8Array(buffer))
       } else {
-        base64 = await readAsStringAsync(imagePath, {
-          encoding: EncodingType.Base64,
-        })
+        const bytes = await readFileBytes(imagePath)
+        base64 = fromByteArray(bytes)
         const ext = imagePath.split('.').pop()?.toLowerCase()
         mimeType =
           ext === 'png'

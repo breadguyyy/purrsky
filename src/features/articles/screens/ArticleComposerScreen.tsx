@@ -271,11 +271,11 @@ function ArticleComposerInner({route}: Props) {
       </Layout.Header.Outer>
 
       {editRkey && editQuery.isLoading ? (
-        <View style={[a.flex_1, a.align_center, a.justify_center]}>
+        <Layout.Center style={[a.flex_1, a.align_center, a.justify_center]}>
           <Loader size="lg" />
-        </View>
+        </Layout.Center>
       ) : (
-        <ScrollView
+        <Layout.Content
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[
             a.px_lg,
@@ -558,7 +558,7 @@ function ArticleComposerInner({route}: Props) {
               </ButtonText>
             </Button>
           ) : null}
-        </ScrollView>
+        </Layout.Content>
       )}
     </Layout.Screen>
   )
@@ -578,11 +578,11 @@ export function ArticleComposerScreen(props: Props) {
             </Layout.Header.TitleText>
           </Layout.Header.Content>
         </Layout.Header.Outer>
-        <View style={[a.p_lg]}>
+        <Layout.Center style={[a.p_lg]}>
           <Admonition type="info">
             <Trans>Sign in to write and publish Standard.site articles.</Trans>
           </Admonition>
-        </View>
+        </Layout.Center>
       </Layout.Screen>
     )
   }
