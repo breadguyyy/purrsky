@@ -1,20 +1,12 @@
 import {type OAuthSession} from '@atproto/oauth-client-browser'
 
 import {getWebOAuthClient} from './oauth-web-client'
+import {createRetryingOAuthTransport} from './oauth-session-guard'
 
 const restoreChains = new Map<string, Promise<unknown>>()
 
 export function createOAuthTransport(session: OAuthSession) {
-  return {
-    did: session.did,
-    async fetchHandler(...args: Parameters<OAuthSession['fetchHandler']>) {
-      // Another tab's authorization replaces both tokens and the DPoP key.
-      // A retained OAuthSession reads the new tokens but signs with its old
-      // key; its attempted refresh can then invalidate the shared session.
-      const current = await restoreOAuthSession(session.did, false)
-      return current.fetchHandler(...args)
-    },
-  }
+  return createRetryingOAuthTransport(session, restoreOAuthSession)
 }
 
 export function restoreOAuthSession(

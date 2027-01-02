@@ -9,6 +9,7 @@ import {
   nativeRedirectUri,
 } from './oauth-config'
 import {getOAuthAudiences} from './oauth-scopes'
+import {guardOAuthClient} from './oauth-session-guard'
 
 export const NATIVE_OAUTH_BASE_URL =
   process.env.EXPO_PUBLIC_OAUTH_NATIVE_BASE_URL || DEFAULT_NATIVE_OAUTH_BASE_URL
@@ -32,10 +33,12 @@ export function getNativeOAuthClient(
   })
   let client = clients.get(metadata.client_id)
   if (!client) {
-    client = new ExpoOAuthClient({
-      clientMetadata: metadata,
-      identityResolver: createIdentityResolver(),
-    })
+    client = guardOAuthClient(
+      new ExpoOAuthClient({
+        clientMetadata: metadata,
+        identityResolver: createIdentityResolver(),
+      }),
+    )
     clients.set(metadata.client_id, client)
   }
   return client

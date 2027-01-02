@@ -14,7 +14,7 @@ import {
   useHostingProvider,
 } from '#/state/queries/pds-detection'
 import {useSession, useSessionApi} from '#/state/session'
-import {getOAuthScope} from '#/state/session/oauth-scopes'
+import {getOAuthScopeForIdentifier} from '#/state/session/oauth-remembered-permissions'
 import {getWebOAuthClient} from '#/state/session/oauth-web-client'
 import {saveOAuthReturnUrl} from '#/state/session/oauth-web-return-url'
 import {useLoggedOutViewControls} from '#/state/shell/logged-out'
@@ -213,7 +213,9 @@ function OAuthLoginFields({
       }
       saveOAuthReturnUrl()
       const client = getWebOAuthClient()
-      await client.signIn(identifier, {scope: getOAuthScope()})
+      await client.signIn(identifier, {
+        scope: getOAuthScopeForIdentifier(identifier),
+      })
       // Browser will redirect to authorization server
     } catch (e: unknown) {
       const errMsg = String(e)

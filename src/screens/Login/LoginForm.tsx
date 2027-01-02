@@ -17,6 +17,7 @@ import {
 } from '#/state/queries/pds-detection'
 import {useSession, useSessionApi} from '#/state/session'
 import {signInNative} from '#/state/session/oauth-native-sign-in'
+import {getOAuthScopeForIdentifier} from '#/state/session/oauth-remembered-permissions'
 import {useLoggedOutViewControls} from '#/state/shell/logged-out'
 import {atoms as a, native, useBreakpoints, useTheme} from '#/alf'
 import * as Admonition from '#/components/Admonition'
@@ -219,6 +220,7 @@ function OAuthLoginFields({
       }
       const session = await signInNative(identifier, {
         signal: abortController.signal,
+        scope: getOAuthScopeForIdentifier(identifier),
       })
       await login(
         {

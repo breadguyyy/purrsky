@@ -3,6 +3,7 @@ import {BrowserOAuthClient} from '@atproto/oauth-client-browser'
 import {createIdentityResolver} from './identity-resolver'
 import {createOAuthMetadata, DEFAULT_OAUTH_BASE_URL} from './oauth-config'
 import {getOAuthAudiences} from './oauth-scopes'
+import {guardOAuthClient} from './oauth-session-guard'
 
 const clients = new Map<string, BrowserOAuthClient>()
 
@@ -27,10 +28,12 @@ export function getWebOAuthClient(
   }
   let client = clients.get(metadata.client_id)
   if (!client) {
-    client = new BrowserOAuthClient({
-      clientMetadata: metadata,
-      identityResolver: createIdentityResolver(),
-    })
+    client = guardOAuthClient(
+      new BrowserOAuthClient({
+        clientMetadata: metadata,
+        identityResolver: createIdentityResolver(),
+      }),
+    )
     clients.set(metadata.client_id, client)
   }
   return client

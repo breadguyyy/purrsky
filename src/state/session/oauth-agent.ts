@@ -12,6 +12,7 @@ import {sessionAccountToSession} from './agent'
 import {configureModerationForAccount} from './moderation'
 import {createOAuthTransport, restoreOAuthSession} from './oauth-client-adapter'
 import {hasOAuthAppViewScope} from './oauth-config'
+import {rememberOAuthPermissions} from './oauth-remembered-permissions'
 import {type SessionAccount} from './types'
 
 export async function oauthCreateAgent(session: OAuthSession) {
@@ -99,6 +100,9 @@ export async function oauthAgentAndSessionToSessionAccount(
       ),
     ])
     aud = tokenInfo.aud
+    if (tokenInfo.scope) {
+      rememberOAuthPermissions(session.did, tokenInfo.scope)
+    }
   } catch (e: any) {
     logger.error('oauthAgentAndSessionToSessionAccount: getTokenInfo failed', e)
     return undefined

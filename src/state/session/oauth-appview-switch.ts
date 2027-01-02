@@ -4,6 +4,7 @@ import {type OAuthSession} from '@atproto/oauth-client-browser'
 import {device} from '#/storage'
 import {restoreOAuthSession} from './oauth-client-adapter'
 import {buildOAuthScope, hasOAuthAppViewScope} from './oauth-config'
+import {getRememberedOAuthPermissions} from './oauth-remembered-permissions'
 import {getOAuthAudiences} from './oauth-scopes'
 import {getWebOAuthClient} from './oauth-web-client'
 import {getWebOAuthDisplay} from './oauth-web-display'
@@ -62,7 +63,11 @@ export async function startAppViewSwitch(
   window.sessionStorage.setItem(KEY, JSON.stringify(pending))
   try {
     const session = await getWebOAuthClient(audiences).signIn(account, {
-      scope: buildOAuthScope(audiences.appview, audiences.chat),
+      scope: buildOAuthScope(
+        audiences.appview,
+        audiences.chat,
+        getRememberedOAuthPermissions(account),
+      ),
       display,
       ...(display === 'page' ? {state: pending.state} : {}),
       ...(signal ? {signal} : {}),
