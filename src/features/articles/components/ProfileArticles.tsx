@@ -232,7 +232,7 @@ export function ProfileArticles({
                 </View>
               ))}
             </View>
-          ) : null
+          ) : undefined
         }
         ListEmptyComponent={
           data ? (

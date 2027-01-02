@@ -8,6 +8,7 @@ import {
 } from '#/state/queries/see-through-blocks'
 import {APP_NAME} from '#/env'
 import {app} from '#/lexicons'
+import * as bsky from '#/types/bsky'
 
 type ThreadItems = app.bsky.unspecced.getPostThreadV2.ThreadItem[]
 type PostView = app.bsky.feed.defs.PostView
@@ -90,14 +91,17 @@ export async function fetchSeveredParents({
     const anchorIdx = subThread?.findIndex(item => item.depth === 0) ?? -1
     const anchorItem = anchorIdx >= 0 ? subThread![anchorIdx] : undefined
 
-    if (anchorItem && anchorItem.value.$type === POST) {
+    if (
+      anchorItem &&
+      bsky.isType(app.bsky.unspecced.defs.threadItemPost, anchorItem.value)
+    ) {
       let blockedUri: string | undefined
       let highestCollected: PostView | undefined
       let lastMoreParents = false
 
       for (let i = anchorIdx; i >= 0; i--) {
         const item = subThread![i]
-        if (item.value.$type === POST) {
+        if (bsky.isType(app.bsky.unspecced.defs.threadItemPost, item.value)) {
           if (i !== anchorIdx && visited.has(item.uri)) {
             lastMoreParents = false
             break

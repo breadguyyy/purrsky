@@ -37,6 +37,8 @@ describe('articles url helpers', () => {
     expect(parseAtRecordUri('https://example.com/a/b')).toBeUndefined()
     expect(parseAtRecordUri('at://did:plc:abc/only-two')).toBeUndefined()
     expect(parseAtRecordUri('at://did:plc:abc//rkey')).toBeUndefined()
+    expect(parseAtRecordUri(undefined)).toBeUndefined()
+    expect(parseAtRecordUri('')).toBeUndefined()
   })
 
   it('detects Big 3 publication formats by host and falls back to markpub', () => {

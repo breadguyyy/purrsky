@@ -667,7 +667,7 @@ export function ForumCommunityScreen({route}: Props) {
             <View style={[a.py_lg, a.align_center]}>
               <Loader size="md" />
             </View>
-          ) : null
+          ) : undefined
         }
       />
     </Layout.Screen>

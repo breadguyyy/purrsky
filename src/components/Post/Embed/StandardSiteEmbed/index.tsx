@@ -141,7 +141,7 @@ export const StandardSiteEmbed = ({
   }
 
   const docRef = view.associatedRefs?.find(ref =>
-    isStandardSiteDocumentUri(ref.uri),
+    isStandardSiteDocumentUri(ref),
   )
   const docParts = docRef ? parseAtRecordUri(docRef.uri) : undefined
   const readerTo = docParts

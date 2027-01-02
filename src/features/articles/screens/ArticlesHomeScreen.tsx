@@ -604,7 +604,7 @@ export function ArticlesHomeScreen({}: Props) {
                   </Text>
                 )}
               </View>
-            ) : null
+            ) : undefined
           }
         />
       )}

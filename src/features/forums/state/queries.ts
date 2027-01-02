@@ -1,4 +1,5 @@
 import {
+  type InfiniteData,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -14,7 +15,18 @@ import {
   type ForumVoteDirection,
 } from '../api/write'
 import {getForumProvider} from '../providers/registry'
-import {type ForumCommentSort, type ForumSort} from '../types'
+import {
+  type ForumCommentSort,
+  type ForumCommunity,
+  type ForumPost,
+  type ForumSort,
+} from '../types'
+
+type ForumPostPage = {
+  posts: ForumPost[]
+  community?: ForumCommunity
+  cursor?: string
+}
 
 const STALE_COMMUNITIES_MS = 5 * 60_000
 const STALE_POSTS_MS = 60_000
@@ -114,7 +126,13 @@ export function useForumPostsInfiniteQuery({
   enabled?: boolean
 }) {
   const provider = getForumProvider(providerId, host)
-  return useInfiniteQuery({
+  return useInfiniteQuery<
+    ForumPostPage,
+    Error,
+    InfiniteData<ForumPostPage>,
+    ReturnType<typeof forumKeys.posts>,
+    string | undefined
+  >({
     queryKey: forumKeys.posts(
       providerId,
       host,

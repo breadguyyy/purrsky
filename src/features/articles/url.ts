@@ -10,8 +10,10 @@ export type AtRecordUriParts = {
  * Pure URL and AT-URI helpers with zero React Native / storage imports so
  * feed embeds and forum cards can import safely in Jest tests.
  */
-export function parseAtRecordUri(uri: string): AtRecordUriParts | undefined {
-  if (!uri.startsWith('at://')) return undefined
+export function parseAtRecordUri(
+  uri: string | undefined,
+): AtRecordUriParts | undefined {
+  if (typeof uri !== 'string' || !uri.startsWith('at://')) return undefined
   const parts = uri.slice('at://'.length).split('/')
   if (parts.length !== 3) return undefined
   const [did, collection, rkey] = parts

@@ -166,8 +166,10 @@ export function makeForumThreadLink({
  * Parse an ATProto Space record URI:
  * `at:space/<communityDid>/<spaceType>/<skey>/<authorDid>/<collection>/<rkey>`
  */
-export function parseSpacePostUri(uri: string): SpacePostUriParts | undefined {
-  if (!uri.startsWith('at:space/')) return undefined
+export function parseSpacePostUri(
+  uri: string | undefined,
+): SpacePostUriParts | undefined {
+  if (typeof uri !== 'string' || !uri.startsWith('at:space/')) return undefined
   const rest = uri.slice('at:space/'.length)
   const parts = rest.split('/')
   if (parts.length !== 6) return undefined
@@ -196,7 +198,7 @@ export function buildRedthSpacePostUri(
 export const REDTH_FORUM_SPACE_TYPE = 'at.redth.forum'
 
 export function forumSpaceRef(communityDid: string): string {
-  if (!communityDid.startsWith('did:')) {
+  if (typeof communityDid !== 'string' || !communityDid.startsWith('did:')) {
     throw new Error(`Invalid community DID: ${communityDid}`)
   }
   return `at:space/${communityDid}/${REDTH_FORUM_SPACE_TYPE}/self`

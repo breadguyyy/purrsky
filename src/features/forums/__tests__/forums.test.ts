@@ -343,5 +343,7 @@ describe('forum Space URI helpers', () => {
       ),
     ).toBe('did:plc:bob:3k9cmt')
     expect(forumVoteRkey('https://redth.at/c/meta')).toBeUndefined()
+    expect(parseSpacePostUri(undefined)).toBeUndefined()
+    expect(parseSpacePostUri('')).toBeUndefined()
   })
 })
