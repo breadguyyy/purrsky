@@ -173,6 +173,9 @@ import {ColibriThreadScreen} from '#/features/colibri/screens/ColibriThreadScree
 import {DriveEditorScreen} from '#/features/drive/screens/DriveEditorScreen'
 import {DriveItemScreen} from '#/features/drive/screens/DriveItemScreen'
 import {DriveScreen} from '#/features/drive/screens/DriveScreen'
+import {ArticleComposerScreen} from '#/features/articles/screens/ArticleComposerScreen'
+import {ArticleReaderScreen} from '#/features/articles/screens/ArticleReaderScreen'
+import {ArticlesHomeScreen} from '#/features/articles/screens/ArticlesHomeScreen'
 import {HomeScreen} from '#/features/followingV2/home'
 import {OutletDirectoryScreen} from '#/features/frontpages/directory'
 import {FrontpageScreen} from '#/features/frontpages/FrontpageScreen'
@@ -537,6 +540,21 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         name="DriveItem"
         getComponent={() => DriveItemScreen}
         options={{title: title(msg`File`)}}
+      />
+      <Stack.Screen
+        name="Articles"
+        getComponent={() => ArticlesHomeScreen}
+        options={{title: title(msg`Articles`)}}
+      />
+      <Stack.Screen
+        name="ArticleComposer"
+        getComponent={() => ArticleComposerScreen}
+        options={{title: title(msg`Write article`)}}
+      />
+      <Stack.Screen
+        name="ArticleReader"
+        getComponent={() => ArticleReaderScreen}
+        options={{title: title(msg`Article`)}}
       />
       <Stack.Screen
         name="EmojiPack"

@@ -121,6 +121,16 @@ type LikeShadow = {
 
 const shadows = new Map<string, LikeShadow>()
 const emitter = new EventEmitter()
+const mutationListeners = new Set<(kind: AtmosphereLikeKind) => void>()
+
+export function onAtmosphereLikeMutation(
+  listener: (kind: AtmosphereLikeKind) => void,
+) {
+  mutationListeners.add(listener)
+  return () => {
+    mutationListeners.delete(listener)
+  }
+}
 
 function updateShadow(
   key: string,
@@ -214,6 +224,7 @@ export function useAtmosphereLike(
     },
     onSuccess(finalUri) {
       if (key) updateShadow(key, finalUri, view)
+      for (const listener of mutationListeners) listener(kind)
     },
   })
 

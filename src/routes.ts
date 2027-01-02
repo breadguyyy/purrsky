@@ -29,6 +29,12 @@ const appRouter = new Router<AllNavigatableRoutes>({
   Drive: '/drive',
   DriveEditor: '/drive/new',
   DriveItem: '/:name/drive/:rkey',
+  /*
+   * Native standard.site articles: static `/articles/new` before dynamic doc route.
+   */
+  Articles: '/articles',
+  ArticleComposer: '/articles/new',
+  ArticleReader: '/articles/doc/:did/:rkey',
   NewsFeed: '/news',
   NewsSettings: '/news/settings',
   /*

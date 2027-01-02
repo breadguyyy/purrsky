@@ -96,6 +96,7 @@ import {
   Folder_Filled_Corner0_Rounded as DriveFilledIcon,
   Folder_Stroke2_Corner0_Rounded as DriveIcon,
 } from '#/components/icons/Folder'
+import {PageText_Stroke2_Corner0_Rounded as ArticlesIcon} from '#/components/icons/PageText'
 import {
   Hashtag_Filled_Corner0_Rounded as HashtagFilledIcon,
   Hashtag_Stroke2_Corner0_Rounded as HashtagIcon,
@@ -569,6 +570,8 @@ interface NavItemProps {
 const APPS_ROUTES = ['Apps', 'TileApp']
 /** The Drive list, the paste editor and an item's own page. */
 const DRIVE_ROUTES = ['Drive', 'DriveItem', 'DriveEditor']
+/** The Articles home, composer, and native reader pages. */
+const ARTICLE_ROUTES = ['Articles', 'ArticleComposer', 'ArticleReader']
 /** Every Colibri route, so Chat stays selected across Spaces and channels. */
 const COLIBRI_ROUTES = [
   'ColibriHome',
@@ -1034,6 +1037,20 @@ export function DesktopLeftNav({
             icons={{
               inactive: DriveIcon,
               active: DriveFilledIcon,
+            }}
+          />
+          <NavItem
+            label={l({
+              message: 'Articles',
+              context: 'link to standard.site articles and blog composer',
+            })}
+            href="/articles"
+            navItem="articles"
+            relatedRoutes={ARTICLE_ROUTES}
+            minimal={leftNavMinimal}
+            icons={{
+              inactive: ArticlesIcon,
+              active: ArticlesIcon,
             }}
           />
           <NavItem

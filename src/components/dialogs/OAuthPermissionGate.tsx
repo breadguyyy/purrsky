@@ -142,9 +142,11 @@ export function OAuthPermissionGate({
           ? l`Allow ${APP_NAME} to change your handle to continue.`
           : permission === 'drive'
             ? l`Allow ${APP_NAME} to store private files in your private Drive space.`
-            : permission === 'colibri'
-              ? l`Allow ${APP_NAME} to connect to Colibri Spaces with your account. This grants access to your Colibri profile, Spaces, messages, notifications, custom emoji, and live/voice channels.`
-              : l`Allow ${APP_NAME} to view and verify your email address to continue.`}
+            : permission === 'standard'
+              ? l`Allow ${APP_NAME} to create and edit Standard.site publications, articles, subscriptions, and recommendations.`
+              : permission === 'colibri'
+                ? l`Allow ${APP_NAME} to connect to Colibri Spaces with your account. This grants access to your Colibri profile, Spaces, messages, notifications, custom emoji, and live/voice channels.`
+                : l`Allow ${APP_NAME} to view and verify your email address to continue.`}
       </Text>
       {error ? <Admonition type="error">{error}</Admonition> : null}
       {isOauth && !granted && !error ? (

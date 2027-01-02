@@ -53,6 +53,10 @@ export type CommonNavigatorParams = {
    * of the author's repos holds it: the space's, or the public one.
    */
   DriveItem: {name: string; rkey: string; private?: boolean | '1'}
+  /** Native standard.site blogging reader & writer (`features/articles`). */
+  Articles: undefined
+  ArticleComposer: {publicationUri?: string; editRkey?: string} | undefined
+  ArticleReader: {did: string; rkey: string; url?: string}
   NewsFeed: undefined
   NewsSettings: undefined
   Frontpage: {name?: string; view?: 'conversation'}

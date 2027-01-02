@@ -38,6 +38,10 @@ import {Link} from '#/components/Link'
 import * as Menu from '#/components/Menu'
 import {Text} from '#/components/Typography'
 import {IS_NATIVE} from '#/env'
+import {
+  makeArticleReaderLink,
+  parseAtRecordUri,
+} from '#/features/articles/url'
 import {type app, site} from '#/lexicons'
 
 const ACTION_ROW_PADDING = [a.px_lg, a.py_md]
@@ -138,6 +142,18 @@ export function Document({
     .filter(Boolean)
     .join(', ')
 
+  const docRef = view.associatedRefs?.find(
+    ref => parseAtRecordUri(ref.uri)?.collection === 'site.standard.document',
+  )
+  const docParts = docRef ? parseAtRecordUri(docRef.uri) : undefined
+  const readerTo = docParts
+    ? makeArticleReaderLink({
+        did: docParts.did,
+        rkey: docParts.rkey,
+        webUrl: view.uri,
+      })
+    : undefined
+
   return (
     <View
       testID="document"
@@ -155,8 +171,8 @@ export function Document({
       <CardBackgroundTint />
       <Link
         testID="documentLink"
-        to={view.uri}
-        shouldProxy
+        to={readerTo ?? view.uri}
+        shouldProxy={!readerTo}
         label={label}
         accessibilityHint=""
         onPress={() => {
