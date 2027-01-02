@@ -75,8 +75,18 @@ const closeWhere = async matches => {
   }
 }
 
+const subtitleOf = data => {
+  const space = text(data.spaceName)
+  const channel = text(data.channelName)
+  if (space && channel) return `${space} · #${channel}`
+  const subtitle = text(data.subtitle)
+  if (subtitle) return subtitle
+  if (channel) return `#${channel}`
+  return space
+}
+
 const notificationOptions = (data, overrides) => ({
-  body: [text(data.subtitle), text(data.body) || '']
+  body: [subtitleOf(data), text(data.body) || '']
     .filter(line => line !== undefined)
     .join('\n'),
   tag: tagOf(data),

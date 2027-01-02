@@ -15,6 +15,7 @@ export function ActionsWrapper({
   moderationOpts,
   children,
   colibri = false,
+  forceShowActions: _forceShowActions = false,
 }: {
   message: chat.bsky.convo.defs.MessageView
   isFromSelf: boolean
@@ -22,6 +23,7 @@ export function ActionsWrapper({
   moderationOpts: ModerationOpts | undefined
   children: React.ReactNode
   colibri?: boolean
+  forceShowActions?: boolean
 }) {
   const {t: l} = useLingui()
   const {setReply} = useMessageReplies()

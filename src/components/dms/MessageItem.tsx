@@ -669,6 +669,7 @@ let MessageItem = ({
                 <ActionsWrapper
                   isFromSelf={isFromSelf}
                   colibri={colibri}
+                  forceShowActions={hovered}
                   message={message}
                   senderProfile={profile}
                   moderationOpts={moderationOpts}>

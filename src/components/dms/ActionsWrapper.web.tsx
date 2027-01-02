@@ -32,6 +32,7 @@ export function ActionsWrapper({
   moderationOpts,
   children,
   colibri = false,
+  forceShowActions = false,
 }: {
   message: chat.bsky.convo.defs.MessageView
   isFromSelf: boolean
@@ -39,6 +40,8 @@ export function ActionsWrapper({
   moderationOpts: ModerationOpts | undefined
   children: React.ReactNode
   colibri?: boolean
+  /** Set while the whole message row is hovered, not just this content. */
+  forceShowActions?: boolean
 }) {
   const viewRef = useRef(null)
   const t = useTheme()
@@ -71,6 +74,8 @@ export function ActionsWrapper({
     if (e.nativeEvent.relatedTarget == null) return
     setShowActions(true)
   }, [])
+
+  const actionsVisible = colibri && (showActions || forceShowActions)
 
   const onEmojiSelect = useCallback(
     (emoji: string) => {
@@ -126,6 +131,7 @@ export function ActionsWrapper({
       ]}
       ref={viewRef}>
       <View
+        pointerEvents={colibri && !actionsVisible ? 'none' : undefined}
         style={[
           a.justify_center,
           a.flex_row,
@@ -141,9 +147,7 @@ export function ActionsWrapper({
                 t.atoms.bg,
                 t.atoms.border_contrast_low,
                 {top: -16, right: 12, zIndex: 2},
-                showActions
-                  ? null
-                  : {opacity: 0, pointerEvents: 'none' as const},
+                actionsVisible ? null : {opacity: 0},
               ]
             : isFromSelf
               ? [a.mr_xs, {marginLeft: 'auto'}, a.flex_row_reverse]

@@ -21,6 +21,7 @@ import {type Preferences} from '@colibri-social/sdk/preferences'
 import {useInfiniteQuery, useQuery} from '@tanstack/react-query'
 
 import {STALE} from '#/state/queries/index'
+import {type ColibriRuntime} from '../runtime/createColibriRuntime'
 import {useColibriRuntime} from '../runtime/provider'
 import {colibriKeys} from './keys'
 
@@ -72,12 +73,13 @@ export function useColibriCommunitiesQuery() {
   })
 }
 
-export function useColibriSpaceLayoutQuery(space: string | undefined) {
-  const {runtime} = useColibriRuntime()
-  return useQuery({
-    queryKey: colibriKeys.spaceLayout(space ?? ''),
+export function colibriSpaceLayoutQueryOptions(
+  runtime: ColibriRuntime,
+  space: string,
+) {
+  return {
+    queryKey: colibriKeys.spaceLayout(space),
     queryFn: async (): Promise<ColibriSpaceLayout> => {
-      if (!runtime || !space) throw new Error('No Colibri Space selected')
       const communityDid = asDid(space)
       const [
         community,
@@ -110,9 +112,23 @@ export function useColibriSpaceLayoutQuery(space: string | undefined) {
         unread: unread.statuses,
       }
     },
-    enabled: !!runtime && !!space,
     // Live events keep it current, and it is a lot to load again.
     staleTime: STALE.MINUTES.FIVE,
+  }
+}
+
+export function useColibriSpaceLayoutQuery(space: string | undefined) {
+  const {runtime} = useColibriRuntime()
+  return useQuery({
+    ...(runtime && space
+      ? colibriSpaceLayoutQueryOptions(runtime, space)
+      : {
+          queryKey: colibriKeys.spaceLayout(space ?? ''),
+          queryFn: (): Promise<ColibriSpaceLayout> => {
+            throw new Error('No Colibri Space selected')
+          },
+        }),
+    enabled: !!runtime && !!space,
   })
 }
 

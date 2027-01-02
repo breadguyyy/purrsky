@@ -1,15 +1,18 @@
 import {useEffect, useRef} from 'react'
 import {AppState, Platform} from 'react-native'
 import * as Notifications from 'expo-notifications'
+import {spaceAuthority, spaceSkey} from '@colibri-social/lib'
 import {type NotificationView} from '@colibri-social/sdk'
 import {type Preferences} from '@colibri-social/sdk/preferences'
 import {useLingui} from '@lingui/react/macro'
+import {useQueryClient} from '@tanstack/react-query'
 
 import {openColibriNotification} from '../navigation'
 import {useColibriRuntime} from '../runtime/provider'
 import {useColibriDeviceSettings} from '../state/deviceSettings'
 import {colibriLocalStore} from '../state/localStore'
 import {
+  colibriSpaceLayoutQueryOptions,
   useColibriPreferencesQuery,
   useColibriViewerQuery,
 } from '../state/queries'
@@ -108,6 +111,7 @@ function describeNotification(notification: NotificationView) {
 export function useColibriInAppAlerts() {
   const {t: l} = useLingui()
   const {runtime} = useColibriRuntime()
+  const queryClient = useQueryClient()
   const preferences = useColibriPreferencesQuery()
   const viewer = useColibriViewerQuery()
   const {showMessagePreviews, desktopNotifications} = useColibriDeviceSettings()
@@ -116,6 +120,7 @@ export function useColibriInAppAlerts() {
 
   useEffect(() => {
     if (!runtime) return
+    let active = true
     const remember = (key: string) => {
       const now = Date.now()
       for (const [entry, at] of seen.current) {
@@ -153,37 +158,71 @@ export function useColibriInAppAlerts() {
       ) {
         return
       }
-      const {title, body} = describeNotification(notification)
-      const data = {
-        colibri: true as const,
-        channelUri: notification.channel,
-        threadUri: notification.thread,
-        messageUri: notification.message?.uri,
-        type: 'message',
-      }
-      if (Platform.OS === 'web') {
-        showDesktopNotification({
-          title,
-          body: showMessagePreviews ? body : hiddenText,
-          icon: notification.author.avatar,
-          // Every open tab gets here, and the same tag only alerts once.
-          tag: key,
-          onOpen: () => openColibriNotification(data),
-        })
-      } else {
-        void Notifications.scheduleNotificationAsync({
-          content: {
+      const show = async () => {
+        const {title, body} = describeNotification(notification)
+        const space =
+          spaceAuthority(notification.channel) ?? notification.community
+        const channel = spaceSkey(notification.channel)
+        let place: string | undefined
+        if (space && channel) {
+          try {
+            const layout = await queryClient.ensureQueryData(
+              colibriSpaceLayoutQueryOptions(runtime, space),
+            )
+            const spaceName = layout.community.name
+            const channelName = layout.channels.find(
+              entry => entry.space === notification.channel,
+            )?.name
+            if (spaceName && channelName) {
+              place = `${spaceName} · #${channelName}`
+            } else if (spaceName) {
+              place = spaceName
+            } else if (channelName) {
+              place = `#${channelName}`
+            }
+          } catch {
+            // Names are a nicety; still show the message.
+          }
+        }
+        if (!active) return
+        const preview = showMessagePreviews ? body : hiddenText
+        const text = place ? `${place}\n${preview}` : preview
+        const data = {
+          colibri: true as const,
+          channelUri: notification.channel,
+          threadUri: notification.thread,
+          messageUri: notification.message?.uri,
+          type: 'message',
+        }
+        if (Platform.OS === 'web') {
+          showDesktopNotification({
             title,
-            body: showMessagePreviews ? body : hiddenText,
-            data,
-          },
-          trigger: null,
-        })
+            body: text,
+            icon: notification.author.avatar,
+            // Every open tab gets here, and the same tag only alerts once.
+            tag: key,
+            onOpen: () => openColibriNotification(data),
+          })
+        } else {
+          void Notifications.scheduleNotificationAsync({
+            content: {
+              title,
+              body: text,
+              data,
+            },
+            trigger: null,
+          })
+        }
       }
+      void show()
     })
-    return stop
+    return () => {
+      active = false
+      stop()
+    }
   }, [
     runtime,
+    queryClient,
     preferences.data,
     viewer.data,
     showMessagePreviews,
