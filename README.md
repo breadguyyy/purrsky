@@ -6,6 +6,8 @@ Opinionated personal fork of [uwx/purrsky](https://github.com/uwx/purrsky) → [
 <img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png"
 alt="Get it on Obtainium" height="54" /></a>
 
+> **Push notifications:** Because fork builds don't use Bluesky's proprietary push backend, pair Purrskyyy with [Courier](https://courier.social) ([source](https://tangled.org/courier.selfhosted.social/courier)) for real-time push notifications across Bluesky, Colibri, and the wider ATmosphere (supports UnifiedPush on de-Googled Android, FCM, and APNs; private Bluesky DMs aren't supported).
+
 ---
 
 ## Added in `breadguyyy/purrsky`
