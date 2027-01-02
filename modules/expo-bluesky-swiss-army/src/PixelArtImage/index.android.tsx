@@ -1,12 +1,33 @@
 import {Image, type StyleProp, type ViewStyle} from 'react-native'
-import {type ImageProps} from 'expo-image'
+import {Image as ExpoImage, type ImageProps} from 'expo-image'
 import {requireNativeViewManager} from 'expo-modules-core'
 
-const NativeView: React.ComponentType<{
+type NativePixelArtProps = {
   uri: string
   style?: StyleProp<ViewStyle>
   accessibilityIgnoresInvertColors?: boolean
-}> = requireNativeViewManager('ExpoBlueskyPixelArtImage')
+}
+
+let cachedNativeView: React.ComponentType<NativePixelArtProps> | null | undefined
+
+function getNativePixelArtView(): React.ComponentType<NativePixelArtProps> | null {
+  if (cachedNativeView !== undefined) return cachedNativeView
+  const getViewConfig = (
+    globalThis as {expo?: {getViewConfig?: (name: string) => unknown}}
+  ).expo?.getViewConfig
+  if (
+    typeof getViewConfig !== 'function' ||
+    !getViewConfig('ExpoBlueskyPixelArtImage')
+  ) {
+    return null
+  }
+  try {
+    cachedNativeView = requireNativeViewManager('ExpoBlueskyPixelArtImage')
+  } catch {
+    cachedNativeView = null
+  }
+  return cachedNativeView ?? null
+}
 
 /** Bundled sprite sheets rendered without Android image interpolation. */
 export function PixelArtImage({
@@ -17,6 +38,17 @@ export function PixelArtImage({
   source: Parameters<typeof Image.resolveAssetSource>[0]
   contentFit?: 'fill'
 }) {
+  const NativeView = getNativePixelArtView()
+  if (!NativeView) {
+    return (
+      <ExpoImage
+        source={source as ImageProps['source']}
+        contentFit="fill"
+        style={style}
+        accessibilityIgnoresInvertColors={accessibilityIgnoresInvertColors}
+      />
+    )
+  }
   const asset = Image.resolveAssetSource(source)
   return (
     <NativeView

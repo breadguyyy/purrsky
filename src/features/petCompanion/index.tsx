@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react'
+import {Component, type ErrorInfo, useEffect, useRef, useState} from 'react'
 import {Pressable, useWindowDimensions, View} from 'react-native'
 import Animated, {
   cancelAnimation,
@@ -11,6 +11,7 @@ import Animated, {
 import {useLingui} from '@lingui/react/macro'
 
 import {useHaptics} from '#/lib/haptics'
+import {logger} from '#/logger'
 import {usePetCompanion} from '#/state/preferences/pet-companion'
 import {useSession} from '#/state/session'
 import {useShellLayout} from '#/state/shell/shell-layout'
@@ -20,6 +21,29 @@ import {useAtmochiSpecies} from './atmochi/useAtmochiPet'
 import {PetSprite} from './PetSprite'
 import {getSpecies, resolveVariant} from './registry'
 import {type Species} from './types'
+
+class PetCompanionErrorBoundary extends Component<
+  {children: React.ReactNode},
+  {hasError: boolean}
+> {
+  state = {hasError: false}
+
+  static getDerivedStateFromError() {
+    return {hasError: true}
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    logger.error('PetCompanion crashed', {
+      message: error.message,
+      componentStack: info.componentStack,
+    })
+  }
+
+  render() {
+    if (this.state.hasError) return null
+    return this.props.children
+  }
+}
 
 // Horizontal padding kept clear of the screen edges while wandering.
 const EDGE_MARGIN = 6
@@ -54,11 +78,13 @@ export function PetCompanion() {
   return (
     // Remount when the species changes so the director restarts cleanly with
     // the new behaviour/geometry. Variant changes don't need a remount.
-    <PetCompanionInner
-      key={species.id}
-      species={species}
-      variant={resolveVariant(species, variant)}
-    />
+    <PetCompanionErrorBoundary>
+      <PetCompanionInner
+        key={species.id}
+        species={species}
+        variant={resolveVariant(species, variant)}
+      />
+    </PetCompanionErrorBoundary>
   )
 }
 
