@@ -36,9 +36,8 @@ export function RunesSectionHeader({
   label: string
 }) {
   return (
-    <SettingsList.Item style={[a.py_xs]}>
-      <SettingsList.ItemIcon icon={icon} />
-      <SettingsList.ItemText>{label}</SettingsList.ItemText>
-    </SettingsList.Item>
+    <SettingsList.SectionHeading icon={icon}>
+      {label}
+    </SettingsList.SectionHeading>
   )
 }

@@ -1,4 +1,3 @@
-import {type ComponentProps} from 'react'
 import {TextInput, View} from 'react-native'
 import {Trans, useLingui} from '@lingui/react/macro'
 
@@ -52,7 +51,10 @@ import {Person_Stroke2_Corner0_Rounded as PersonIcon} from '#/components/icons/P
 import {Reply_Stroke2_Corner0_Rounded as ReplyIcon} from '#/components/icons/Reply'
 import {Text} from '#/components/Typography'
 import {IS_WEB} from '#/env'
-import {RunesScreenLayout} from './components/RunesScreenLayout'
+import {
+  RunesScreenLayout,
+  RunesSectionHeader,
+} from './components/RunesScreenLayout'
 
 type MetricsDisplayMode = CountsMetricsDisplay
 
@@ -95,7 +97,7 @@ export function RunesImpressionsSettingsScreen() {
 
   return (
     <RunesScreenLayout titleText={l`Impressions`}>
-      <ImpressionsSectionHeader icon={ReplyIcon} label={l`Posts`} />
+      <RunesSectionHeader icon={ReplyIcon} label={l`Posts`} />
       <MetricRow
         name={l`Likes`}
         value={likesMetricsDisplay}
@@ -128,7 +130,7 @@ export function RunesImpressionsSettingsScreen() {
       />
 
       <SettingsList.Divider style={[a.mt_0]} />
-      <ImpressionsSectionHeader icon={PersonIcon} label={l`Profiles`} />
+      <RunesSectionHeader icon={PersonIcon} label={l`Profiles`} />
       <MetricRow
         name={l`Followers`}
         value={followersMetricsDisplay}
@@ -176,7 +178,7 @@ export function RunesImpressionsSettingsScreen() {
         </Toggle.LabelText>
       </Toggle.Item>
       <SettingsList.Divider style={[a.mt_0]} />
-      <ImpressionsSectionHeader icon={BellIcon} label={l`Badges`} />
+      <RunesSectionHeader icon={BellIcon} label={l`Badges`} />
       {IS_WEB && (
         <View style={[a.px_lg, a.py_lg, a.gap_sm]}>
           <Text style={[a.font_semi_bold]}>
@@ -331,21 +333,6 @@ function TabBadgeRow({
         </>
       )}
     </View>
-  )
-}
-
-function ImpressionsSectionHeader({
-  icon,
-  label,
-}: {
-  icon: ComponentProps<typeof SettingsList.ItemIcon>['icon']
-  label: string
-}) {
-  return (
-    <SettingsList.Item style={[a.py_xs]}>
-      <SettingsList.ItemIcon icon={icon} />
-      <SettingsList.ItemText>{label}</SettingsList.ItemText>
-    </SettingsList.Item>
   )
 }
 
