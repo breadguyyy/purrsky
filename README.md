@@ -1,270 +1,88 @@
-# Witchsky Social App 🧙 (alpha)
+# Purrsky Bread
 
-Hey, witches! This is the codebase for the Witchsky app, based on [social.daniela.lol](https://github.com/kittibytess/deer-social) and prior [Bluesky](https://github.com/bluesky-social/social-app) forks.
+Opinionated personal fork of [uwx/purrsky](https://github.com/uwx/purrsky) → [Witchsky](https://tangled.org/jollywhoppers.com/witchsky.app) → [social.daniela.lol / deer-social](https://github.com/kittibytess/deer-social) → [bluesky-social/social-app](https://github.com/bluesky-social/social-app), focused on pulling together ATProto ecosystem apps and standards into one client.
 
-Get the app itself:
-
-- **Web: [witchsky.app](https://witchsky.app)**
-- **iOS: App Store [Soon™](https://cat-bounce.com/)? (Altstore source in the future?)**
-- **Android: Play Store Soon! ([F-Droid repo](https://app.jolly.you/fdroid/repo) in the future?)**
+- **Android APK (`purrsky-bread-fork`)**: installs side-by-side as `app.witchsky.bread` (built `arm64-v8a` only via GitHub Actions).
+- **Hosted OAuth metadata**: [`https://breadguyyy.github.io/purrsky/oauth-client-metadata-native.json`](https://breadguyyy.github.io/purrsky/oauth-client-metadata-native.json)
 
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/breadguyyy/purrsky">
 <img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png"
 alt="Get it on Obtainium" height="54" /></a>
 
-## Improvements on upstream Witchsky
+---
 
-Everything below is in this fork in addition to upstream Witchsky:
+## Added in `breadguyyy/purrsky`
 
-### Writing and posts
+- **Distribution & CI**: Obtainium link, `purrsky-bread-fork` release naming, side-by-side Android package ID (`app.witchsky.bread`), `arm64-v8a` Android-only push builds, and gated web deploys.
+- **Hosted native OAuth**: GitHub Pages workflow publishing native/web client metadata (`io.github.breadguyyy:/auth/callback`) with optional permission scopes for `forums` (`include:at.redth.authParticipate`) and `standard` (`site.standard.*`, `blob:image/*`).
+- **Agnostic ATProto Forums** (read-only prototype): pluggable provider architecture with initial `redth.at` (`at.redth.forum`) support, community/thread views, Drawer & LeftNav entries, and feed embed routing.
+- **Native `standard.site` blogging (`src/features/articles`)**: native reader and publication-aware composer supporting **Leaflet**, **pckt**, **Offprint**, and **Markpub** Markdown. Includes live conversion-issue warnings, PDS subscriptions & recommendations, MMKV drafts, cover image upload, Bluesky cross-posting with `associatedRefs`, and direct routing from Bluesky `StandardSiteEmbed` cards and forum article previews.
+- **Nuclear-block thread recovery**: recovers blocked ancestors and detached replies in thread views directly from PDS/records.
+- **Chat tab cleanup**: removes the Colibri unread dot from the Chat tab so only the ping/DM counter is shown.
+- **Performance & fixes**:
+  - Cherrypicked `bluesky-social/social-app#12845` (stop lists re-measuring every row when one mounts).
+  - Native numeric count caching (`cachedFormat`), skipped redundant decoration re-renders, and memoized Colibri muted set.
+  - Android lightbox black-screen fix (merged upstream as `uwx/purrsky#4` and opened as `bluesky-social/social-app#12897`).
 
-- **Parfait and blog.pckt rich text**: `**bold**`, `*italic*`, `~~strikethrough~~`, inline code, `||spoilers||`, `__underline__`, `==highlight==`, and language-aware fenced code blocks with syntax highlighting. The composer highlights and previews the source.
-- **Masked links and facets**: `[label](url)` links, `[label](@handle)` / `[label](did:...)` mentions, `[label](:emoji:)` custom emoji, and **hashtag masking** with `[label](#tag)` or `[label]($TICKER)`. Masked facets survive redrafting and editing.
-- **Custom emoji (Bluemoji)**: verified inline emoji read from their owner's PDS, picker and composer shortcode autocomplete, animated emoji, custom emoji reactions (reaction strip, dialog and notifications), packs (create, edit, share, copy with licence checks), bulk upload, and a configurable Bluemoji AppView.
-- **Post decoration workbench**: composer stickers and sticker packs (including animated GeoCities, pixel and 3D GIF packs), colors, inline text effects and post skins across views; installable viewer-local sticker packs and a searchable sticker catalog.
-- **Post interactions**: interoperable dislikes and counts with consent, a dislike button and a Constellation-backed dislike inbox; optional Wafrn-style bite, explode and atpoke actions; optional post **Muffin button**.
-- **TOKIMEKI bookmark lists**: bookmarks and editable bookmark lists through the TOKIMEKI AppView, with list pages and a configurable AppView.
-- **Games as tiles**: attach Flash (Ruffle), VNDS and TIC-80 games in the composer and publish them as tiles.
-- **Thread reader**: "Read as one post" thread view with reader brackets and seams, inline reply reveal, a thread action bar, keyboard navigation and reader-specific shortcuts.
-- **Thread post numbers**: numbered labels on same-author thread posts.
-- **Seen posts**: hide posts you have already seen from feeds and review them on a Seen posts screen.
-- **Drive**: public and passphrase-encrypted files and pastes; upload and download files, write Markdown or syntax-highlighted pastes, age/zlib encryption, private atproto Space storage and shareable links.
-- **On-device alt text and OCR**: generate alt text locally without uploading images (WebGPU/WASM or native local engines), including Indra OCR, plus custom prompts and hosted providers.
-- **MyMemory translation**: automatic post translation with MyMemory and a configurable contact email.
+---
 
-### Profiles, themes, and personalization
+## From Purrsky (`uwx/purrsky`) & Cherrypicks
 
-- **Profile decorations**: avatar frames, avatar shapes (circle, square, squircle, hexagon), animated avatars, display-name gradients and colors, Google Fonts, name outlines and profile themes, read from the shared `social.mu.deco.settings` record. Viewers can ignore custom name styles or profile themes.
-- **Theme library and profile themes**: create, edit, publish, save, remix and share themes; theme gallery and shareable collection pages; update checks; built-in Purrsky and **Mu** light/dark themes (Mu includes Pink, Blue, Orange, Green and Purple variants); set a custom theme as a profile theme.
-- **Fictionkin badge**: choose character labels and show a Fictionkin profile badge, with an option to hide your own badge from yourself.
-- **PVP badge**: PVP self-label profile badge.
-- **Profile links**: custom link icons and drag-to-reorder profile links.
-- **MDNI badge**: optional 🔞 badge for accounts asking minors not to interact.
-- **Oneko cat**: optional web-only cursor-chasing cat with coat, size, speed, hue, opacity, behavior, thoughts, sound, keyboard-perch, seasonal-hat, treat and accessibility settings.
-- **Pet companion**: bottom-screen pet with species and variants, shared Atmochi pets, and pet settings.
-- **Other display options**: blur hidden attachments instead of collapsing them, and rich text tag gradients for bridged Wafrn posts.
+Includes merges and feature integrations inspired by or cherrypicked from **`chaos-social`**, **`ceesky`**, **Eurosky / `mu.social`**, **Colibri (`colibri.social`)**, **TOKIMEKI**, **Bluemoji**, **Wafrn**, **`teal.fm`**, **Smoke Signal**, **`poll.blue`**, and **`atfile` / `atpaste`**.
 
-### Reading, media, and navigation
+### Writing & posts
+- **Parfait & `blog.pckt` rich text**: `**bold**`, `*italic*`, `~~strike~~`, inline code, `||spoilers||`, `__underline__`, `==highlight==`, syntax-highlighted fenced code blocks, and live composer preview.
+- **Masked facets**: `[label](url)` links, `@handle`/`did:` mentions, `:emoji:` custom emoji, and `#tag`/`$TICKER` masked hashtags that survive editing/redrafting.
+- **Bluemoji**: verified PDS-backed custom emoji, animated emoji, picker & autocomplete, reactions (strip, dialog, notifications), shareable packs with bulk upload & licence checks, configurable AppView.
+- **Post decoration workbench**: composer stickers & packs (GeoCities, pixel, 3D GIFs), colors, inline text effects, post skins, viewer-local sticker packs, and searchable catalog.
+- **Interactions**: interoperable dislikes with Constellation-backed inbox, optional Wafrn bite/explode/atpoke actions, and optional **Muffin button**.
+- **TOKIMEKI bookmarks**: bookmarks, editable bookmark lists, list pages, and configurable AppView.
+- **Games as tiles**: attach Flash (Ruffle), VNDS, and TIC-80 games as DASL tiles.
+- **Reading helpers**: "Read as one post" thread reader (brackets, inline reply reveal, keyboard nav), same-author thread post numbers, and **Seen posts** filtering/history.
+- **Drive**: public and passphrase-encrypted (`age`/`zlib`) files and Markdown/syntax-highlighted pastes, private ATProto Space storage, shareable links.
+- **On-device AI & translation**: local alt text generation and OCR (WebGPU/WASM/native, Indra OCR, custom prompts/hosted providers); automatic translation via Mozilla on-device (default) or MyMemory.
 
-- **Deck layout**: one independently scrolling column per pinned feed on desktop/web.
-- **Media grid and masonry viewer**: media-only grid view for feeds and profiles, and a full-screen swipeable multi-image viewer with desktop thread and replies beside the image.
-- **Desktop notification inbox**: unread activity quick view in the desktop sidebar, account-wide mark as read, and improved quick-view links.
-- **Now playing**: optional teal.fm song status on profiles, showing what a user is listening to and linking to teal.fm.
-- **Moderation and visibility**: see through blocked quote cards anonymously, show messages from blocked accounts in group chats, show hidden lists, hide custom emoji reactions, and a 200-labeler cap.
+### Profiles, themes & personalization
+- **Profile decorations (`social.mu.deco.settings`)**: avatar frames, shapes (circle/square/squircle/hexagon), animated avatars, display-name gradients/colors/outlines, Google Fonts, and profile themes, with viewer ignore toggles.
+- **Theme library**: create, edit, publish, save, remix, and share themes; gallery, update checks, built-in Purrsky & **Mu** light/dark variants (Pink, Blue, Orange, Green, Purple).
+- **Badges & links**: Fictionkin, PVP, and MDNI (🔞) badges; custom link icons and drag-to-reorder profile links.
+- **Companions & extras**: optional web-only Oneko cat, bottom-screen pet companion (shared Atmochi pets), blur hidden attachments, and rich-text tag gradients for bridged Wafrn posts.
 
-### News, mini-apps, and infrastructure
+### Reading, media, Colibri & moderation
+- **Colibri chat**: Spaces, channels, threads, DMs, voice participant views, and invite links.
+- **Desktop & media**: multi-column Deck layout, media-only grid, masonry/swipeable lightbox with desktop replies beside image, desktop notification inbox with mark-all-read, and optional `teal.fm` now-playing status.
+- **Moderation & visibility**: anonymous see-through blocked quotes, blocked accounts' messages in group chats, hidden lists, hide custom emoji reactions, and a 200-labeler cap.
 
-- **News hub v2** (build-flag opt-in): interest-shaped news page with clustered stories, sections and topics, outlets, regions, languages and article pages with coverage and discussion; Dutch news backend; editorial **frontpages** stored on-protocol with a live editor; **supplements**/dossiers; outlet directory; RSS fallback; and the news feed.
-- **Topics** (build-flag opt-in): add one topic per new thread in the composer, show it after the author, and browse its topic page and feed.
-- **DASL tiles and mini-apps**: embed web tiles in posts, play them inline on web and native, browse, install and uninstall, post a tile, verify tile authors, catalogue and recommend tiles, and open the Apps tab.
-- **Worlds**: create, publish and open 3D worlds, scenes and avatars with a Bevy runtime, physics, scripting, MToon avatars, XR, meshlet HZB rendering and distributed iroh P2P networking with hybrid ECDSA P-384 and ML-DSA-65 envelopes.
-- **Trust default Eurosky verifiers**: optional rune that trusts Eurosky's public verifier list (its creator and members), alongside custom trusted verifiers and AppView verification.
-- **Service configuration**: Eurosky AppView preset, custom Bluemoji AppView, custom TOKIMEKI AppView and a configurable tag-search server.
+### News, mini-apps & infrastructure
+- **News hub v2** *(build-flag opt-in)*: clustered stories, Dutch news backend, editorial on-protocol frontpages, supplements/dossiers, outlet directory, and RSS fallback.
+- **Topics** *(build-flag opt-in)*: single topic per new thread with topic pages and feeds.
+- **DASL tiles & mini-apps**: inline web tiles, Apps tab, install/uninstall, author verification, and catalogue/recommendations.
+- **3D Worlds**: Bevy runtime, physics, scripting, MToon avatars, XR, meshlet HZB rendering, and iroh P2P with hybrid ECDSA P-384 / ML-DSA-65 envelopes.
+- **Service config**: default Eurosky verifier trust option, Eurosky AppView preset, custom Bluemoji/TOKIMEKI AppViews, and configurable tag-search server.
 
-## Improvements on Bluesky
+---
 
-- Cooler name (and kawaii logo)
-- Themes, hue slider, and Material You support
-- OAuth login option
-- Sort/filter accounts in account switchers
-- Hold/right click on interaction buttons to use another account
-- You can change "post" to any phrase you want in the UI
-- Choose between sharing witchsky.app or bsky.app links
-- Embed player works with [stream.place](https://stream.place/) links!
-- Open posts in a configurable ATProto explorer, Skythread, and original bridged fedi instances
-- You can delete and redraft (basically edit!) posts
-- Better defaults (alt text required 😉 autoplay off 🫨)
-- Read your chat threads with deleted/deactivated accounts
-- Unique repost icons in notifications
-- Repost carousels in following feed
-- Can download videos
-- Stable [CSS hooks for browser userstyles](./docs/userstyles.md)
-- Stay on a page when switching accounts
-- 'Mutuals' in place of 'Following' when relevant
-- Pet label (option to toggle, & visibility for everyone else)
-- No unread notifications badge limit (✗30+)
-- No age assurance or blocks based on location
-- No push notifications (hopefully will be added later)
-- Kept as up-to-date as possible (sporadically unstable as a result)
+## From Witchsky (`witchsky.app`) & Deer (`deer-social`)
 
-### Runes
+Built on top of `bluesky-social/social-app`:
 
-These are all available as options in the Runes sub-page of the app's settings.
+- **Core tweaks**: custom branding, themes/hue slider/Material You, OAuth login, account switcher sort/filter, hold/right-click interaction buttons to act as another account, custom "post" phrase, `witchsky.app`/`bsky.app` share links, `stream.place` embeds, configurable ATProto explorer/Skythread/bridged fedi links, delete & redraft, alt-text-required & autoplay-off defaults, deleted/deactivated chat threads, unique repost icons, repost carousels, video downloads, [CSS userstyle hooks](./docs/userstyles.md), stay on page when switching accounts, "Mutuals" label, pet label, no `30+` unread badge cap, and no age assurance or geo-blocks.
+- **Runes settings**:
+  - **Menus**: custom ATProto explorer name/link, Clearsky profile link.
+  - **Badges**: custom & AppView trusted verifiers, PDS badges (with Bluesky-host hide toggle), favicon service.
+  - **Impressions**: Hidden / Lite / Visible / Exact display for post counts, profile counts, "Followed by" avatars, and "Follows you" label.
+  - **Usability**: feed fallback/tab/composer/top-button/plus-icon/unrepliable-post toggles; profile handles vs DIDs, domain links, Germ DM button, standard labeler UI, hide similar accounts; `go.bsky.app` redirect, hide follow buttons, follow confirm, disable email reminder.
+  - **Display**: "Also liked" recommendations, compact account switcher & posts, client-used badge, blur hidden attachments, custom post phrase, thumbnail/full-size/download image formats & small PNG loading.
+  - **Infrastructure**: translation providers (Google, Kagi, Papago, LibreTranslate + custom instance), image CDN, PLC directory, Constellation instance, custom AppView DID.
+  - **Settings sync**: cloud push/load, optional OpenRouter API key sync.
+  - **Extra**: direct PDS quote recovery, auto-like reposts, disable via-repost notifications, Discover debug context, omit `via` field, developer mode, feature gates.
 
-- Menus
-  - Configure the ATProto explorer name and link used by Open menus
-  - Show Clearsky in profile Open menu
-- Badges
-  - Trusted verifiers
-    - Use own selection of trusted verifiers
-    - Trust verifiers from current AppView
-  - PDS badges
-    - Show a PDS badge next to the display name on profiles
-    - Hide PDS badge for Bluesky-hosted accounts
-    - Change favicon service
-- Impressions
-  - Set visibility (Hidden, Lite, Visible, or Exact) of
-    - Post like, repost, quote, save, and reply counts
-    - Profile follower, following, and post counts
-    - "Followed by" avatars on profiles
-    - Extra "Follows you" label
-- Usability
-  - Feeds
-    - Do not fall back to discover feed
-    - Hide "Feeds ✨" tab when only one feed is selected
-    - Disable composer prompt
-    - Disable top-of-feed button
-    - Show plus icon on unfollowed feed avatars
-    - Hide posts that cannot be replied to from feeds
-  - Profiles
-    - Use handles in profile links instead of DIDs
-    - On non-bsky.social handles, show a link to that URL
-    - Only show URL on handles with working links
-    - Show Germ DM button on profiles
-    - Show standard profile UI on labeler accounts
-    - Disable similar accounts recommendations
-  - Redirect through go.bsky.app
-  - Hide follow button on posts and scrolled profile header
-  - Confirm before following or unfollowing
-  - Disable verify email reminder
-- Display
-  - Also liked
-    - Show "Also liked" recommendations under post replies
-    - Collapse "Also liked" by default
-  - Density
-    - Account switcher
-      - Use compact account switcher
-      - Automatically use compact account switcher with more than 6 accounts
-    - Anything else
-      - Compact posts
-  - Show client used to post
-  - Blur hidden attachments instead of collapsing them ("Hidden" overlay; click the preview to reveal; image and video previews retain their normal layout without shifting; moderation restrictions still apply)
-  - Change custom post phrase
-  - Images
-    - Thumbnail format
-    - Full-size format
-    - Download format
-    - Load especially small images as PNGs
-- Infrastructure
-  - Post translation provider
-    - Google Translate
-    - Kagi Translate
-    - Naver Papago
-    - LibreTranslate
-    - Change LibreTranslate instance
-  - Change image CDN
-  - Change PLC directory
-  - Change Constellation instance
-  - Set custom AppView DID
-- Settings sync
-  - Sync settings between devices
-  - Include OpenRouter API key in synced settings
-  - Push settings to cloud
-  - Load settings from cloud
-- Extra
-  - Fetch records directly from PDS to fix broken quotes
-  - Auto-like what you repost
-  - Disable via repost notifications
-  - Show debug context for posts in Discover feed
-  - Don't include the 'via' field in own posts
-  - Developer mode
-  - Feature gates
+---
 
-### TODO: Xan
+## Build, Forking & License
 
-- [ ] Setup App Linking for Android (.well-known w/ app package fingerprint)
-- [ ] Change followed accounts [on onboarding](https://github.com/blacksky-algorithms/blacksky.community/commit/e36ee43efb4999f070860d7f70122e45b28c1e2b)
-- [ ] Visual replies indicator like the [Firmament userstyle](https://witchsky.app/profile/did:plc:jwhxcrf5uvl3vyw7nurecgt5/post/3m4rr3vzmak2a)
-- [ ] Permit editing Menu options in Runes > Menus (remember [Outlinks page](https://witchsky.app/profile/did:plc:q7suwaz53ztc4mbiqyygbn43/post/3m5zjhhshic2g)?)
-  - [ ] ShareMenuItems.tsx, ShareMenuItems.web.tsx
-- [ ] Add Open bridged OG fedi account page option to ProfileMenu.tsx
-- [ ] Witchsky PDS and .social site (list good songs containing 'bitch' in their titles on related site)
+This is a personal, unofficial build—not endorsed by Bluesky, Witchsky, or upstream Purrsky. Do not report fork-specific bugs upstream.
 
-### Upcoming or wishful features
-
-- [ ] Collapse labels past a customizable number (from the same labeler?) into a labeler clip "(+)"
-- [ ] Submit releases to the Google Play Store and iOS App Store
-- [ ] Move from [Cloudflare Pages](https://pages.cloudflare.com/) to [wisp.place](https://wisp.place/) (needs serverless for embeds)
-- [ ] Move Terms and Privacy policy to Jollywhoppers.com
-- [ ] Ignore `!no-unauthenticated` labels
-- [ ] Better OpenGraph support for sharing profiles & posts (including videos & fixing quotes)
-- [ ] Seeing past blocks in threads (the nuclear block in reply chains)
-
-
-## Development Resources
-
-This is a [React Native](https://reactnative.dev/) application, written in the TypeScript programming language. It builds on the `atproto` TypeScript packages (like [`@atproto/api`](https://www.npmjs.com/package/@atproto/api)), which are also open source, but in [a different git repository](https://github.com/bluesky-social/atproto).
-
-There is vestigial Go language source code (in `./bskyweb/`), for a web service that returns the React Native Web application in the social app deployment. However, it is not used in current Witchsky deployments.
-For Witchsky, the intended deployment is with a webserver that can serve static files, and reroute to `index.html` as needed. [Witchsky](https://witchsky.app) is currently hosted on [Cloudflare Pages](https://pages.cloudflare.com/).
-
-The [Build Instructions](./docs/build.md) are a good place to get started with the app itself. If you use nix (and especially direnv) then `flake.nix` will get you a working environment for the web version of the app.
-
-The Authenticated Transfer Protocol ("AT Protocol" or "atproto") is a decentralized social media protocol. You don't *need* to understand AT Protocol to work with this application, but it can help.
-You may wish to reference [resources linked in social-app](https://github.com/bluesky-social/social-app#development-resources). However, please don't harass the Bluesky team with issues or questions pertaining to Witchsky.
-
-Witchsky is a fork of the official Bluesky client, social-app. It encompasses a set of schemas and APIs built in the overall AT Protocol framework. The namespace for these "Lexicons" is `app.bsky.*`.
-
-## Contributions
-
-> Witchsky is a community fork, and we'd love to merge your PR!
-
-As a rule of thumb, the best features for Witchsky are those that have a disproportionately positive impact on the user experience compared to the maintenance overhead. Unlike some open source projects, since Witchsky is a soft fork, any features (patches) we add on top of upstream social-app need to be maintained. For example, a change to the way posts are composed may be very invasive, touching lots of code across the codebase. If upstream refactors this component, we will need to rewrite this feature to be compatible or drop it from the client.
-
-For this reason, only features that require changing only a small amount of code from upstream should be considered.
-
-Without an overriding motivation, opinionated features should exist behind a toggle that is not enabled by default. This allows Witchsky to cater to as many users as possible.
-
-### Guidelines
-
-- Check for existing issues before filing a new one please.
-- Open an issue and give some time for discussion before submitting a PR.
-  - This isn't strictly necessary, but the lead developers would love to give their thoughts and scope out your willingness to maintain the feature before you write it.
-- Stay away from PRs like...
-  - Changing "Quote" to "Bitch."
-  - Refactoring the codebase, e.g., to replace React Query with Redux Toolkit, etc.
-- Include a new toggle and preference for your feature.
-
-If we don't merge your PR for whatever reason, you are welcome to fork and/or self-host:
-
-## Forking guidelines
-
-Just like social-app, you have our blessing 🪄✨ to fork this application! However, it's very important to make it clear to users when you're giving them a fork.
-
-Please be sure to:
-
-- Change all branding in the repository and UI to clearly differentiate from Bluesky.
-- Change any support links (feedback, email, terms of service, etc) to your own systems.
-- Replace any analytics or error-collection systems with your own so we don't get super confused.
-- Replace the landing-screen illustration in `assets/illustrations/`. It is commissioned artwork licensed to Bluesky alone, and our MIT license does not cover it.
-- Source your own UI icons. The glyph set in `assets/icons/` is licensed to us by a third party for our own use, and that license does not extend to you.
-- Replace the Bluesky logo, app icons, and other brand assets. Our trademarks are not licensed with the code.
-
-Please read [./ASSETS.md](./ASSETS.md) before you ship. Not every file in this repository is
-covered by our MIT license — some of the artwork, icons, fonts, and brand assets are licensed to
-us by third parties or are trademarks, and `ASSETS.md` says which ones and what to do about them.
-That file is new. Its absence is why some forks have shipped assets they did not have rights to,
-and that was our omission rather than theirs.
-
-## Self hosting & personal builds
-
-Self hosting is great! It is our intention that Witchsky is easy to self host and build on your own. If you host your own instance of Witchsky, or make your own builds, please make some level of effort to clarify that it is not an "official" build or instance. This can be in the form of a different domain or branding, but can also be as simple as not advertising your hosted instance or builds as "official" releases.
-
-## Security disclosures
-
-If you discover any security issues, please privately disclose them to [xan.lol](https://xan.lol/).
-If the issue pertains to infastructure, code, or systems outside the scope of Witchsky, please refer to the [disclosure guidelines on social-app](https://github.com/bluesky-social/social-app#security-disclosures) if it is hosted by Bluesky PBC. Otherwise, reference the security policy of that system as applicable <3
-
-## License (MIT)
-
-See [./LICENSE](./LICENSE) for the full license, which covers the source code in this repository.
-
-It does not cover every file. Certain images, icons, fonts, and brand assets are licensed to us
-by third parties, or are trademarks, and are carved out — see [./ASSETS.md](./ASSETS.md). Required
-third-party attribution notices are collected in [./NOTICE.md](./NOTICE.md).
-
-Bluesky Social PBC has committed to a software patent non-aggression pledge. For details see [the original announcement](https://bsky.social/about/blog/10-01-2025-patent-pledge).
-
-## P.S.
-
-We ❤️ you and all of the ways you support us. Thank you for making Witchsky so great! ^.^
+- **Build instructions**: [./docs/build.md](./docs/build.md) (Nix users can use `flake.nix` for web builds).
+- **License**: [./LICENSE](./LICENSE) (MIT for source code; see Bluesky's [software patent non-aggression pledge](https://bsky.social/about/blog/10-01-2025-patent-pledge)).
+- **Assets & notices**: third-party artwork, icons, fonts, and trademarks are carved out in [./ASSETS.md](./ASSETS.md); required attributions live in [./NOTICE.md](./NOTICE.md).
