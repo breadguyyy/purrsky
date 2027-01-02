@@ -64,6 +64,10 @@ export type CommonNavigatorParams = {
     host?: string
     postUri?: string
   }
+  /** Native standard.site blogging reader & writer (`features/articles`). */
+  Articles: undefined
+  ArticleComposer: {publicationUri?: string; editRkey?: string} | undefined
+  ArticleReader: {did: string; rkey: string; url?: string}
   NewsFeed: undefined
   NewsSettings: undefined
   Frontpage: {name?: string; view?: 'conversation'}

@@ -36,6 +36,12 @@ const appRouter = new Router<AllNavigatableRoutes>({
   Forums: '/forums',
   ForumThread: '/forums/:provider/c/:community/:author/:rkey',
   ForumCommunity: '/forums/:provider/c/:community',
+  /*
+   * Native standard.site articles: static `/articles/new` before dynamic doc route.
+   */
+  Articles: '/articles',
+  ArticleComposer: '/articles/new',
+  ArticleReader: '/articles/doc/:did/:rkey',
   NewsFeed: '/news',
   NewsSettings: '/news/settings',
   /*

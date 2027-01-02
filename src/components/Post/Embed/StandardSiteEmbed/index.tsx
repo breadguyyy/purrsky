@@ -25,10 +25,17 @@ import {matchStandardSiteHostByPublication} from '#/components/Post/Embed/Standa
 import {StandardSiteMetaRow} from '#/components/Post/Embed/StandardSiteEmbed/StandardSiteMetaRow'
 import {StandardSiteThemeProvider} from '#/components/Post/Embed/StandardSiteEmbed/StandardSiteThemeProvider'
 import type * as ssTypes from '#/components/Post/Embed/StandardSiteEmbed/types'
-import {isStandardSitePublicationEmbed} from '#/components/Post/Embed/StandardSiteEmbed/utils'
+import {
+  isStandardSiteDocumentUri,
+  isStandardSitePublicationEmbed,
+} from '#/components/Post/Embed/StandardSiteEmbed/utils'
 import {Text} from '#/components/Typography'
 import {useAnalytics} from '#/analytics'
 import {IS_ANDROID, IS_NATIVE} from '#/env'
+import {
+  makeArticleReaderLink,
+  parseAtRecordUri,
+} from '#/features/articles/url'
 import {PostEmbedViewContext} from '../types'
 
 const PUBLICATION_AVATAR_STYLE = {
@@ -133,6 +140,18 @@ export const StandardSiteEmbed = ({
     )
   }
 
+  const docRef = view.associatedRefs?.find(ref =>
+    isStandardSiteDocumentUri(ref.uri),
+  )
+  const docParts = docRef ? parseAtRecordUri(docRef.uri) : undefined
+  const readerTo = docParts
+    ? makeArticleReaderLink({
+        did: docParts.did,
+        rkey: docParts.rkey,
+        webUrl: view.uri,
+      })
+    : undefined
+
   return (
     <View
       style={[
@@ -153,9 +172,9 @@ export const StandardSiteEmbed = ({
        */}
       <Link
         testID="postEmbedOpenBtn"
-        peek
-        shouldProxy
-        to={view.uri}
+        peek={!readerTo}
+        shouldProxy={!readerTo}
+        to={readerTo ?? view.uri}
         label={view.title || l`Open link to ${niceUrl}`}
         onPress={onPress}
         onLongPress={onLongPress}

@@ -26,6 +26,10 @@ import {type ImageSource} from '#/components/Lightbox/types'
 import {Link} from '#/components/Link'
 import {RichText} from '#/components/RichText'
 import {Text} from '#/components/Typography'
+import {
+  makeArticleReaderLink,
+  parseAtRecordUri,
+} from '#/features/articles/url'
 import {formatCompactCount, formatForumScore} from '../threadTree'
 import {type ForumEmbed, type ForumImage, type ForumPost} from '../types'
 
@@ -183,22 +187,26 @@ function ForumEmbedPreview({
 
   if (embed.kind === 'article') {
     const domain = embed.uri ? toNiceDomain(embed.uri) : undefined
-    return (
-      <Pressable
-        accessibilityRole="link"
-        accessibilityLabel={embed.title}
-        disabled={!embed.uri}
-        onPress={() => {
-          if (embed.uri) void openLink(embed.uri)
-        }}
-        style={[
-          a.rounded_md,
-          a.border,
-          a.overflow_hidden,
-          t.atoms.border_contrast_low,
-          t.atoms.bg_contrast_25,
-          sharp,
-        ]}>
+    const articleParts = embed.articleUri
+      ? parseAtRecordUri(embed.articleUri)
+      : undefined
+    const readerTo = articleParts
+      ? makeArticleReaderLink({
+          did: articleParts.did,
+          rkey: articleParts.rkey,
+          webUrl: embed.uri,
+        })
+      : undefined
+    const cardStyle = [
+      a.rounded_md,
+      a.border,
+      a.overflow_hidden,
+      t.atoms.border_contrast_low,
+      t.atoms.bg_contrast_25,
+      sharp,
+    ]
+    const cardInner = (
+      <>
         {embed.cover ? (
           <Image
             source={{uri: embed.cover}}
@@ -241,6 +249,27 @@ function ForumEmbedPreview({
             </Text>
           ) : null}
         </View>
+      </>
+    )
+
+    if (readerTo) {
+      return (
+        <Link to={readerTo} label={embed.title} style={cardStyle}>
+          {cardInner}
+        </Link>
+      )
+    }
+
+    return (
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel={embed.title}
+        disabled={!embed.uri}
+        onPress={() => {
+          if (embed.uri) void openLink(embed.uri)
+        }}
+        style={cardStyle}>
+        {cardInner}
       </Pressable>
     )
   }
