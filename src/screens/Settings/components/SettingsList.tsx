@@ -9,10 +9,12 @@ import {useLingui} from '@lingui/react/macro'
 
 import {HITSLOP_10, UNREAD_NOTIFICATION_CAP} from '#/lib/constants'
 import {getShapeStyle} from '#/lib/shapes'
+import {isExternalUrl} from '#/lib/strings/url-helpers'
 import {useEnableSquareButtons} from '#/state/preferences/enable-square-buttons'
 import {atoms as a, useTheme, type ViewStyleProp} from '#/alf'
 import * as Button from '#/components/Button'
 import {ChevronRight_Stroke2_Corner0_Rounded as ChevronRightIcon} from '#/components/icons/Chevron'
+import {SquareArrowTopRight_Stroke2_Corner0_Rounded as ExternalLinkSvg} from '#/components/icons/Square'
 import {Link, type LinkProps} from '#/components/Link'
 import {createPortalGroup} from '#/components/Portal'
 import {Text} from '#/components/Typography'
@@ -32,6 +34,37 @@ export function Container({children}: {children: React.ReactNode}) {
       {...{dataSet: {keyboardNavigationSettings: 'true'}}}
       style={[a.flex_1, a.py_md]}>
       {children}
+    </View>
+  )
+}
+
+export function SectionHeading({
+  children,
+  icon: Icon,
+  style,
+}: {
+  children: React.ReactNode
+  icon?: React.ComponentProps<typeof Button.ButtonIcon>['icon']
+  style?: StyleProp<ViewStyle>
+}) {
+  const t = useTheme()
+  return (
+    <View
+      accessible
+      accessibilityRole="header"
+      style={[
+        a.flex_row,
+        a.align_center,
+        a.gap_xs,
+        a.px_xl,
+        a.pt_sm,
+        a.pb_2xs,
+        style,
+      ]}>
+      {Icon ? <Icon size="sm" style={[t.atoms.text_contrast_medium]} /> : null}
+      <Text style={[a.text_sm, a.font_bold, t.atoms.text_contrast_medium]}>
+        {children}
+      </Text>
     </View>
   )
 }
@@ -61,7 +94,7 @@ export function Group({
     <View style={[a.w_full, style]}>
       <Portal.Provider>
         <ItemContext.Provider value={context}>
-          <Item style={[a.pb_2xs, {minHeight: 42}]}>
+          <Item style={[a.pt_sm, a.pb_2xs, a.gap_xs, {minHeight: 32}]}>
             <Portal.Outlet />
           </Item>
           <Item
@@ -134,13 +167,17 @@ export function LinkItem({
   destructive = false,
   contentContainerStyle,
   chevronColor,
+  external,
   ...props
 }: Omit<LinkProps, Button.UninheritableButtonProps> & {
   contentContainerStyle?: StyleProp<ViewStyle>
   destructive?: boolean
   chevronColor?: string
+  external?: boolean
 }) {
   const t = useTheme()
+  const isExternal =
+    external ?? (typeof props.to === 'string' && isExternalUrl(props.to))
 
   return (
     <Link {...props}>
@@ -152,7 +189,11 @@ export function LinkItem({
             contentContainerStyle,
           ]}>
           {typeof children === 'function' ? children(args) : children}
-          <Chevron color={chevronColor} />
+          {isExternal ? (
+            <ExternalLinkIcon color={chevronColor} />
+          ) : (
+            <Chevron color={chevronColor} />
+          )}
         </Item>
       )}
     </Link>
@@ -191,13 +232,14 @@ export function PressableItem({
 
 export function ItemIcon({
   icon: Comp,
-  size = 'lg',
+  size: sizeProp,
   color: colorProp,
 }: Omit<React.ComponentProps<typeof Button.ButtonIcon>, 'position'> & {
   color?: string
 }) {
   const t = useTheme()
   const {destructive, withinGroup} = useContext(ItemContext)
+  const size = sizeProp ?? (withinGroup && !destructive ? 'sm' : 'lg')
 
   /*
    * Copied here from icons/common.tsx so we can tweak if we need to, but
@@ -216,7 +258,12 @@ export function ItemIcon({
   }[size]
 
   const color =
-    colorProp ?? (destructive ? t.palette.negative_500 : t.atoms.text.color)
+    colorProp ??
+    (destructive
+      ? t.palette.negative_500
+      : withinGroup
+        ? t.atoms.text_contrast_medium.color
+        : t.atoms.text.color)
 
   const content = (
     <View style={[a.z_20, {width: iconSize, height: iconSize}]}>
@@ -241,11 +288,15 @@ export function ItemText({
   const content = (
     <Button.ButtonText
       style={[
-        a.text_md,
-        a.font_normal,
+        withinGroup && !destructive
+          ? [a.text_sm, a.font_bold, t.atoms.text_contrast_medium]
+          : [
+              a.text_md,
+              a.font_normal,
+              destructive ? {color: t.palette.negative_500} : t.atoms.text,
+            ],
         a.text_left,
         a.flex_1,
-        destructive ? {color: t.palette.negative_500} : t.atoms.text,
         style,
       ]}
       {...props}
@@ -280,6 +331,14 @@ export function Chevron({color: colorProp}: {color?: string}) {
   const color =
     colorProp ?? (destructive ? t.palette.negative_500 : t.palette.contrast_500)
   return <ItemIcon icon={ChevronRightIcon} size="md" color={color} />
+}
+
+export function ExternalLinkIcon({color: colorProp}: {color?: string}) {
+  const {destructive} = useContext(ItemContext)
+  const t = useTheme()
+  const color =
+    colorProp ?? (destructive ? t.palette.negative_500 : t.palette.contrast_500)
+  return <ItemIcon icon={ExternalLinkSvg} size="md" color={color} />
 }
 
 export function BadgeText({

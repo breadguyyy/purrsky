@@ -632,16 +632,9 @@ export function SettingsScreen({}: Props) {
           )}
           {matchingNestedSettings.length > 0 && (
             <>
-              <View style={[a.px_xl, a.pt_md, a.pb_xs]}>
-                <Text
-                  style={[
-                    a.text_xs,
-                    a.font_bold,
-                    t.atoms.text_contrast_medium,
-                  ]}>
-                  <Trans>Matching settings</Trans>
-                </Text>
-              </View>
+              <SettingsList.SectionHeading>
+                <Trans>Matching settings</Trans>
+              </SettingsList.SectionHeading>
               {matchingNestedSettings.map(entry => (
                 <SettingsList.LinkItem
                   key={entry.id}
