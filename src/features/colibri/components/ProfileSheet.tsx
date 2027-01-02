@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react'
+import {useEffect, useRef} from 'react'
 import {
   Pressable as RNPressable,
   ScrollView,
@@ -12,19 +12,13 @@ import {useNavigation} from '@react-navigation/native'
 
 import {type NavigationProp} from '#/lib/routes/types'
 import {atoms as a, useTheme, web} from '#/alf'
-import {Admonition} from '#/components/Admonition'
 import {Loader} from '#/components/Loader'
 import {Portal} from '#/components/Portal'
 import {Text} from '#/components/Typography'
 import {IS_WEB} from '#/env'
 import {DecoratedName} from '#/features/avatarDecorations'
 import {useColibriRuntime} from '../runtime/provider'
-import {asColibriDid} from '../state/ids'
-import {useColibriPreferencesActions} from '../state/preferences'
-import {
-  useColibriPreferencesQuery,
-  useColibriProfileQuery,
-} from '../state/queries'
+import {useColibriProfileQuery} from '../state/queries'
 import {HoverPressable as Pressable} from './HoverPressable'
 import {type ProfileAnchor} from './profileAnchor'
 
@@ -45,10 +39,6 @@ export function ProfileSheet({
   const navigation = useNavigation<NavigationProp>()
   const {runtime} = useColibriRuntime()
   const profile = useColibriProfileQuery(did)
-  const preferences = useColibriPreferencesQuery()
-  const actions = useColibriPreferencesActions()
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState('')
   const {width, height} = useWindowDimensions()
   const panelRef = useRef<React.ComponentRef<typeof View>>(null)
 
@@ -77,42 +67,6 @@ export function ProfileSheet({
   }, [onClose])
 
   const own = runtime?.did === did
-  const blocked =
-    preferences.data?.blocks.some(block => block.subject === did) ?? false
-  const muted = preferences.data?.mutes.find(
-    mute => mute.subject.kind === 'actor' && mute.subject.did === did,
-  )
-
-  const toggleBlock = async () => {
-    if (!preferences.data || pending) return
-    setPending(true)
-    setError('')
-    try {
-      await actions.toggleBlock(preferences.data, did)
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setPending(false)
-    }
-  }
-
-  const toggleMute = async () => {
-    if (!preferences.data || pending) return
-    setPending(true)
-    setError('')
-    try {
-      if (muted) await actions.removeMute(preferences.data, muted)
-      else
-        await actions.addMute(preferences.data, {
-          kind: 'actor',
-          did: asColibriDid(did),
-        })
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setPending(false)
-    }
-  }
 
   const panelWidth = Math.min(PANEL_WIDTH, Math.max(260, width - MARGIN * 2))
   const anchorRect = anchor ?? {
@@ -235,7 +189,6 @@ export function ProfileSheet({
                 {profile.data.presence.status.text}
               </Text>
             ) : null}
-            {error ? <Admonition type="error">{error}</Admonition> : null}
             {own ? (
               <Pressable
                 accessibilityRole="button"
@@ -253,40 +206,7 @@ export function ProfileSheet({
                 ]}>
                 <Text style={[a.font_semi_bold]}>{l`Edit profile`}</Text>
               </Pressable>
-            ) : (
-              <View style={[a.flex_row, a.gap_sm]}>
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={pending}
-                  onPress={() => void toggleMute()}
-                  style={[
-                    a.flex_1,
-                    a.p_sm,
-                    a.rounded_md,
-                    a.align_center,
-                    t.atoms.bg_contrast_25,
-                  ]}>
-                  <Text style={[a.text_sm, a.font_semi_bold]}>
-                    {muted ? l`Unmute` : l`Mute`}
-                  </Text>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  disabled={pending}
-                  onPress={() => void toggleBlock()}
-                  style={[
-                    a.flex_1,
-                    a.p_sm,
-                    a.rounded_md,
-                    a.align_center,
-                    t.atoms.bg_contrast_25,
-                  ]}>
-                  <Text style={[a.text_sm, a.font_semi_bold]}>
-                    {blocked ? l`Unblock` : l`Block`}
-                  </Text>
-                </Pressable>
-              </View>
-            )}
+            ) : null}
             <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
               {profile.data.did}
             </Text>

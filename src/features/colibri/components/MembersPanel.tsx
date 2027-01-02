@@ -1,5 +1,5 @@
 import {memo, useDeferredValue, useState} from 'react'
-import {SectionList, TextInput, View} from 'react-native'
+import {Linking, SectionList, TextInput, View} from 'react-native'
 import {Image} from 'expo-image'
 import {type MemberView} from '@colibri-social/sdk'
 import {type HideMessagesWindow} from '@colibri-social/sdk/spaces'
@@ -8,9 +8,15 @@ import {useQueryClient} from '@tanstack/react-query'
 
 import {useNonReactiveCallback} from '#/lib/hooks/useNonReactiveCallback'
 import {atoms as a, useTheme} from '#/alf'
+import {
+  Bell_Stroke2_Corner0_Rounded as BellIcon,
+  Bell2Off_Stroke2_Corner0_Rounded as BellOffIcon,
+} from '#/components/icons/Bell'
 import {Check_Stroke2_Corner0_Rounded as CheckIcon} from '#/components/icons/Check'
+import {CircleBanSign_Stroke2_Corner0_Rounded as BlockIcon} from '#/components/icons/Circle'
 import {DotGrid3x1_Stroke2_Corner0_Rounded as EllipsisIcon} from '#/components/icons/DotGrid'
 import {EditBig_Stroke2_Corner0_Rounded as EditIcon} from '#/components/icons/EditBig'
+import {SquareArrowTopRight_Stroke2_Corner0_Rounded as ExternalIcon} from '#/components/icons/Square'
 import {TimesLarge_Stroke2_Corner0_Rounded as CloseIcon} from '#/components/icons/Times'
 import {Trash_Stroke2_Corner0_Rounded as TrashIcon} from '#/components/icons/Trash'
 import {UserCircle_Stroke2_Corner0_Rounded as ProfileIcon} from '#/components/icons/UserCircle'
@@ -25,7 +31,12 @@ import {asColibriDid} from '../state/ids'
 import {colibriKeys} from '../state/keys'
 import {useColibriLocal} from '../state/localStore'
 import {groupMembers} from '../state/memberGroups'
-import {type ColibriSpaceLayout, useColibriBansQuery} from '../state/queries'
+import {useColibriPreferencesActions} from '../state/preferences'
+import {
+  type ColibriSpaceLayout,
+  useColibriBansQuery,
+  useColibriPreferencesQuery,
+} from '../state/queries'
 import {confirmColibri} from './confirm'
 import {HoverPressable as Pressable} from './HoverPressable'
 import {type ProfileAnchor, profileAnchorFromEvent} from './profileAnchor'
@@ -428,6 +439,7 @@ export function MembersPanel({
             canRole={canRole(member)}
             canKick={canKick(member)}
             canBan={canBan(member)}
+            onError={setError}
           />
         )}
         ListFooterComponent={
@@ -494,6 +506,7 @@ const MemberRow = memo(function MemberRow({
   canRole,
   canKick,
   canBan,
+  onError,
 }: {
   member: MemberView
   /** Of the role the member is listed under. */
@@ -506,11 +519,45 @@ const MemberRow = memo(function MemberRow({
   canRole: boolean
   canKick: boolean
   canBan: boolean
+  onError: (message: string) => void
 }) {
   const {t: l} = useLingui()
   const t = useTheme()
+  const {runtime} = useColibriRuntime()
+  const preferences = useColibriPreferencesQuery()
+  const actions = useColibriPreferencesActions()
+  const own = runtime?.did === member.actor.did
+  const muted = preferences.data?.mutes.find(
+    mute => mute.subject.kind === 'actor' && mute.subject.did === member.actor.did,
+  )
+  const blocked =
+    preferences.data?.blocks.some(block => block.subject === member.actor.did) ??
+    false
   const hasActions = canRole || canKick || canBan
   const {props: rowProps, anchor} = useRightClickMenu()
+  const toggleMute = async () => {
+    if (!preferences.data || own) return
+    try {
+      if (muted) await actions.removeMute(preferences.data, muted)
+      else
+        await actions.addMute(preferences.data, {
+          kind: 'actor',
+          did: asColibriDid(member.actor.did),
+        })
+    } catch (err) {
+      onError(err instanceof Error ? err.message : String(err))
+    }
+  }
+  const toggleBlock = async () => {
+    if (!preferences.data || own) return
+    try {
+      await actions.toggleBlock(preferences.data, member.actor.did)
+    } catch (err) {
+      onError(err instanceof Error ? err.message : String(err))
+    }
+  }
+  const viewOnBluesky = () =>
+    void Linking.openURL(`https://bsky.app/profile/${member.actor.handle}`)
   return (
     <View
       {...rowProps}
@@ -634,6 +681,33 @@ const MemberRow = memo(function MemberRow({
                 <InlineMenu.ItemIcon icon={ProfileIcon} />
                 <InlineMenu.ItemText>{l`View profile`}</InlineMenu.ItemText>
               </InlineMenu.Item>
+            ) : null}
+            <InlineMenu.Item
+              label={l`View on Bluesky`}
+              onPress={viewOnBluesky}>
+              <InlineMenu.ItemIcon icon={ExternalIcon} />
+              <InlineMenu.ItemText>{l`View on Bluesky`}</InlineMenu.ItemText>
+            </InlineMenu.Item>
+            {!own ? (
+              <>
+                <InlineMenu.Item
+                  label={muted ? l`Unmute` : l`Mute`}
+                  onPress={() => void toggleMute()}>
+                  <InlineMenu.ItemIcon icon={muted ? BellOffIcon : BellIcon} />
+                  <InlineMenu.ItemText>
+                    {muted ? l`Unmute` : l`Mute`}
+                  </InlineMenu.ItemText>
+                </InlineMenu.Item>
+                <InlineMenu.Item
+                  label={blocked ? l`Unblock` : l`Block`}
+                  destructive={!blocked}
+                  onPress={() => void toggleBlock()}>
+                  <InlineMenu.ItemIcon icon={BlockIcon} />
+                  <InlineMenu.ItemText>
+                    {blocked ? l`Unblock` : l`Block`}
+                  </InlineMenu.ItemText>
+                </InlineMenu.Item>
+              </>
             ) : null}
             {canRole ? (
               <InlineMenu.Item
