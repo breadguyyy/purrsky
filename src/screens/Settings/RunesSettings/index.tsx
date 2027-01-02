@@ -14,12 +14,14 @@ import {Pet_Stroke as PetIcon} from '#/components/icons/Pet'
 import {Sparkle_Stroke2_Corner0_Rounded as SparkleIcon} from '#/components/icons/Sparkle'
 import {Verified_Stroke2_Corner2_Rounded as VerifiedIcon} from '#/components/icons/Verified'
 import {IS_WEB} from '#/env'
+import {useForYouIntegrationEnabled} from '#/features/foryou/state/store'
 import {RunesScreenLayout} from './components/RunesScreenLayout'
 
 type Props = NativeStackScreenProps<CommonNavigatorParams>
 
 export function RunesSettingsScreen({}: Props) {
   const {t: l} = useLingui()
+  const forYouEnabled = useForYouIntegrationEnabled()
 
   return (
     <RunesScreenLayout titleText={l`Runes`}>
@@ -73,6 +75,11 @@ export function RunesSettingsScreen({}: Props) {
         <SettingsList.ItemText>
           <Trans>For You</Trans>
         </SettingsList.ItemText>
+        {!forYouEnabled && (
+          <SettingsList.BadgeText>
+            <Trans>Off</Trans>
+          </SettingsList.BadgeText>
+        )}
       </SettingsList.LinkItem>
       <SettingsList.LinkItem
         to="/settings/runes/infrastructure"

@@ -15,6 +15,7 @@ type StoredReplyLabelRules = {
 }
 
 export type ForYouStoreState = {
+  enabled: boolean
   personalizedReplySortEnabled: boolean
   showAlignmentDot: boolean
   replySortPreset: ReplySortPresetId
@@ -29,6 +30,7 @@ const STORAGE_KEY = 'state'
 const storage = new MMKV({id: 'foryou-v1'})
 
 const DEFAULT_STATE: ForYouStoreState = {
+  enabled: true,
   personalizedReplySortEnabled: false,
   showAlignmentDot: true,
   replySortPreset: 'listnet',
@@ -99,6 +101,7 @@ function readPersistedState(): ForYouStoreState {
     }
 
     return {
+      enabled: parsed.enabled !== false,
       personalizedReplySortEnabled:
         parsed.personalizedReplySortEnabled === true,
       showAlignmentDot: parsed.showAlignmentDot !== false,
@@ -142,6 +145,14 @@ function getSnapshot(): ForYouStoreState {
 
 export function useForYouStore(): ForYouStoreState {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+}
+
+export function useForYouIntegrationEnabled(): boolean {
+  return useForYouStore().enabled
+}
+
+export function setForYouIntegrationEnabled(enabled: boolean) {
+  updateState({enabled})
 }
 
 export function setPersonalizedReplySortEnabled(enabled: boolean) {

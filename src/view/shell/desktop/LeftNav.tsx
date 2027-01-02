@@ -159,6 +159,7 @@ import {
   useColibriMentionCount,
 } from '#/features/colibri/state/unread'
 import {isFollowingV2HomeDotEnabled} from '#/features/followingV2/eligibility'
+import {useForYouIntegrationEnabled} from '#/features/foryou/state/store'
 import {useActorStatus} from '#/features/liveNow'
 import {NEWS_V2_ENABLED} from '#/features/newsFeed/config'
 import {accentForeground} from '#/features/themes/accentForeground'
@@ -990,6 +991,7 @@ export function DesktopLeftNav({
   const isAtmosphereEnabled = ax.features.enabled(
     ax.features.AtmosphereScreenEnable,
   )
+  const forYouEnabled = useForYouIntegrationEnabled()
   const insets = useSafeAreaInsets()
 
   const leftNavMinimal = isMessagesRelatedScreen || leftNavMinimalBreakpoint
@@ -1092,20 +1094,22 @@ export function DesktopLeftNav({
               active: ArticlesIcon,
             }}
           />
-          <NavItem
-            label={l({
-              message: 'For You',
-              context: 'link to native foryou.club hub',
-            })}
-            href="/for-you"
-            navItem="foryou"
-            relatedRoutes={FORYOU_ROUTES}
-            minimal={leftNavMinimal}
-            icons={{
-              inactive: ForYouIcon,
-              active: ForYouFilledIcon,
-            }}
-          />
+          {forYouEnabled && (
+            <NavItem
+              label={l({
+                message: 'For You',
+                context: 'link to native foryou.club hub',
+              })}
+              href="/for-you"
+              navItem="foryou"
+              relatedRoutes={FORYOU_ROUTES}
+              minimal={leftNavMinimal}
+              icons={{
+                inactive: ForYouIcon,
+                active: ForYouFilledIcon,
+              }}
+            />
+          )}
           <Divider style={[a.my_xs, !leftNavMinimal && a.mx_md]} />
           <NavItem
             label={l`Explore`}

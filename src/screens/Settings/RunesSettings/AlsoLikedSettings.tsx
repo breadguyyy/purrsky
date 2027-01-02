@@ -13,10 +13,12 @@ import * as Toggle from '#/components/forms/Toggle'
 import {ChevronBottom_Stroke2_Corner0_Rounded as ChevronDownIcon} from '#/components/icons/Chevron'
 import {Heart2_Stroke2_Corner0_Rounded as HeartIcon} from '#/components/icons/Heart2'
 import {SimpleInlineLinkText} from '#/components/Link'
+import {useForYouIntegrationEnabled} from '#/features/foryou/state/store'
 import {RunesScreenLayout} from './components/RunesScreenLayout'
 
 export function RunesDisplayAlsoLikedSettingsScreen() {
   const {t: l} = useLingui()
+  const forYouEnabled = useForYouIntegrationEnabled()
 
   const alsoLikedFeedEnabled = useAlsoLikedFeedEnabled()
   const setAlsoLikedFeedEnabled = useSetAlsoLikedFeedEnabled()
@@ -55,28 +57,31 @@ export function RunesDisplayAlsoLikedSettingsScreen() {
       <SettingsList.Item>
         <Admonition type="info" style={[a.flex_1]}>
           <Trans>
-            Powered by the{' '}
+            Powered by{' '}
             <SimpleInlineLinkText
               to="/profile/spacecowboy17.bsky.social/feed/for-you"
               label={l`For You`}>
               For You
             </SimpleInlineLinkText>{' '}
-            feed. Posts must have likes, reposts, or have been created in the
-            last 90 days to appear. The poster is counted as a liker. Learn more
-            at{' '}
+            (
             <SimpleInlineLinkText
               to="https://foryou.club/"
               label={l`for you dot club`}>
               foryou.club
             </SimpleInlineLinkText>
+            ).
           </Trans>
         </Admonition>
       </SettingsList.Item>
-      <SettingsList.LinkItem to="/for-you/settings" label={l`For You settings`}>
-        <SettingsList.ItemText>
-          <Trans>All For You settings & tools</Trans>
-        </SettingsList.ItemText>
-      </SettingsList.LinkItem>
+      {forYouEnabled && (
+        <SettingsList.LinkItem
+          to="/for-you/settings"
+          label={l`For You settings`}>
+          <SettingsList.ItemText>
+            <Trans>For You settings</Trans>
+          </SettingsList.ItemText>
+        </SettingsList.LinkItem>
+      )}
     </RunesScreenLayout>
   )
 }

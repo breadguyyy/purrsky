@@ -111,6 +111,7 @@ import {
   useNameStyle,
 } from '#/features/avatarDecorations'
 import {useActorStatus} from '#/features/liveNow'
+import {useForYouIntegrationEnabled} from '#/features/foryou/state/store'
 import {accentForeground} from '#/features/themes/accentForeground'
 import {useActiveThemeUpdate} from '#/features/themes/api'
 import {TILES_AVAILABLE} from '#/features/tiles/availability'
@@ -466,6 +467,8 @@ let DrawerContent = ({
     setDrawerOpen(false)
   }, [navigation, setDrawerOpen, ax])
 
+  const forYouEnabled = useForYouIntegrationEnabled()
+
   const onPressForYou = useCallback(() => {
     ax.metric('nav:click', {item: 'foryou', surface: 'drawer'})
     navigation.dispatch(
@@ -572,8 +575,8 @@ let DrawerContent = ({
                 a.pt_xs,
                 a.pb_2xs,
                 a.text_xs,
-                a.font_semi_bold,
-                t.atoms.text_contrast_low,
+                a.font_bold,
+                t.atoms.text_contrast_medium,
               ]}>
               <Trans>ATProto</Trans>
             </Text>
@@ -581,7 +584,7 @@ let DrawerContent = ({
             <DriveMenuItem onPress={onPressDrive} />
             <ForumsMenuItem onPress={onPressForums} />
             <ArticlesMenuItem onPress={onPressArticles} />
-            <ForYouMenuItem onPress={onPressForYou} />
+            {forYouEnabled && <ForYouMenuItem onPress={onPressForYou} />}
             <NewsMenuItem onPress={onPressNews} />
             <Divider style={[a.mx_xl, a.my_xs]} />
             <ChatMenuItem isActive={isAtMessages} onPress={onPressMessages} />

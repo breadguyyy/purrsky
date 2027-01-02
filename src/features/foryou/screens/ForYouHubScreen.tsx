@@ -1,4 +1,4 @@
-import {useCallback, useMemo, useState} from 'react'
+import {useCallback, useMemo, useRef, useState} from 'react'
 import {Pressable, ScrollView, View} from 'react-native'
 import {AtUri} from '@atproto/syntax'
 import {Trans, useLingui} from '@lingui/react/macro'
@@ -12,20 +12,23 @@ import {
   usePreferencesQuery,
 } from '#/state/queries/preferences'
 import {useSession} from '#/state/session'
+import {Pager, type PagerRef} from '#/view/com/pager/Pager'
+import {TabBar} from '#/view/com/pager/TabBar'
 import {List} from '#/view/com/util/List'
 import * as Toast from '#/view/com/util/Toast'
 import {UserAvatar} from '#/view/com/util/UserAvatar'
-import {atoms as a, useTheme} from '#/alf'
+import {atoms as a, useTheme, web} from '#/alf'
 import {Admonition} from '#/components/Admonition'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
-import {ArrowTopRight_Stroke2_Corner0_Rounded as ExternalIcon} from '#/components/icons/Arrow'
 import {Pin_Filled_Corner0_Rounded as PinFilledIcon} from '#/components/icons/Pin'
 import {Pin_Stroke2_Corner0_Rounded as PinIcon} from '#/components/icons/Pin'
 import {SettingsGear2_Stroke2_Corner0_Rounded as GearIcon} from '#/components/icons/SettingsGear2'
+import {SquareArrowTopRight_Stroke2_Corner0_Rounded as ExternalIcon} from '#/components/icons/Square'
 import * as Layout from '#/components/Layout'
 import {Link} from '#/components/Link'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
+import {accentForeground} from '#/features/themes/accentForeground'
 import {
   ATMOSPHERE_NSID_FILTERS,
   FORYOU_FEED_CATALOG,
@@ -36,13 +39,13 @@ import {
   useForYouAtmosphereInfiniteQuery,
   useForYouStatsQuery,
 } from '../state/queries'
+import {useForYouIntegrationEnabled} from '../state/store'
 import {
   type ForYouFeedCatalogItem,
   type HydratedAtmosphereRecord,
 } from '../types'
 
 type Props = NativeStackScreenProps<CommonNavigatorParams, 'ForYou'>
-type HubTab = 'atmosphere' | 'stats' | 'feeds'
 
 const STATS_DAYS_OPTIONS = [7, 30, 90] as const
 
@@ -151,6 +154,7 @@ function AtmosphereTab() {
   const {t: l} = useLingui()
   const {hasSession} = useSession()
   const openLink = useOpenLink()
+  const primaryFg = accentForeground(t, t.palette.primary_500)
   const [selectedFilterId, setSelectedFilterId] = useState<string>('all')
 
   const activeFilter = useMemo(
@@ -191,7 +195,7 @@ function AtmosphereTab() {
     return (
       <Layout.Center style={[a.p_lg]}>
         <Admonition type="info">
-          <Trans>Sign in to browse your personalized Atmosphere feed.</Trans>
+          <Trans>Sign in to view Atmosphere recommendations.</Trans>
         </Admonition>
       </Layout.Center>
     )
@@ -238,7 +242,7 @@ function AtmosphereTab() {
                     style={[
                       a.text_xs,
                       a.font_semi_bold,
-                      active ? {color: '#fff'} : t.atoms.text,
+                      active ? {color: primaryFg} : t.atoms.text,
                     ]}>
                     {filter.label}
                   </Text>
@@ -345,6 +349,7 @@ function StatsTab() {
   const navigation = useNavigation<NavigationProp>()
   const {hasSession} = useSession()
   const openLink = useOpenLink()
+  const primaryFg = accentForeground(t, t.palette.primary_500)
   const [days, setDays] = useState<number>(30)
   const query = useForYouStatsQuery(days)
 
@@ -371,14 +376,16 @@ function StatsTab() {
     return (
       <Layout.Center style={[a.p_lg]}>
         <Admonition type="info">
-          <Trans>Sign in to view your For You stats.</Trans>
+          <Trans>Sign in to view stats.</Trans>
         </Admonition>
       </Layout.Center>
     )
   }
 
   return (
-    <Layout.Content contentContainerStyle={[a.p_lg, a.gap_lg]}>
+    <ScrollView
+      style={[a.flex_1]}
+      contentContainerStyle={[a.p_lg, a.gap_lg, {paddingBottom: 96}]}>
       <View style={[a.flex_row, a.gap_xs]}>
         {STATS_DAYS_OPTIONS.map(opt => {
           const active = days === opt
@@ -404,7 +411,7 @@ function StatsTab() {
                 style={[
                   a.text_xs,
                   a.font_semi_bold,
-                  active ? {color: '#fff'} : t.atoms.text,
+                  active ? {color: primaryFg} : t.atoms.text,
                 ]}>
                 {`${opt}d`}
               </Text>
@@ -422,7 +429,7 @@ function StatsTab() {
           <Text style={[a.text_sm, t.atoms.text_contrast_medium, a.text_center]}>
             {query.error instanceof Error
               ? query.error.message
-              : l`Could not load For You stats.`}
+              : l`Could not load stats.`}
           </Text>
           <Button
             label={l`Retry`}
@@ -438,7 +445,7 @@ function StatsTab() {
       ) : query.data ? (
         <>
           <View style={[a.gap_sm]}>
-            <Text style={[a.text_md, a.font_bold, t.atoms.text]}>
+            <Text style={[a.text_sm, a.font_bold, t.atoms.text_contrast_medium]}>
               <Trans>Your activity</Trans>
             </Text>
             <View style={[a.flex_row, a.flex_wrap, a.gap_sm]}>
@@ -462,7 +469,7 @@ function StatsTab() {
           </View>
 
           <View style={[a.gap_sm]}>
-            <Text style={[a.text_md, a.font_bold, t.atoms.text]}>
+            <Text style={[a.text_sm, a.font_bold, t.atoms.text_contrast_medium]}>
               <Trans>Curator impact</Trans>
             </Text>
             <View style={[a.flex_row, a.flex_wrap, a.gap_sm]}>
@@ -499,7 +506,13 @@ function StatsTab() {
                   style={[a.text_xs, t.atoms.text_contrast_medium, a.flex_1]}>
                   {post.url}
                 </Text>
-                <Text style={[a.text_xs, a.font_bold, t.atoms.text]}>
+                <Text
+                  style={[
+                    a.text_xs,
+                    a.font_bold,
+                    t.atoms.text,
+                    {fontVariant: ['tabular-nums']},
+                  ]}>
                   {l`${post.likes} likes`}
                 </Text>
               </Pressable>
@@ -507,8 +520,8 @@ function StatsTab() {
           </View>
 
           <View style={[a.gap_sm]}>
-            <Text style={[a.text_md, a.font_bold, t.atoms.text]}>
-              <Trans>Your posts in For You</Trans>
+            <Text style={[a.text_sm, a.font_bold, t.atoms.text_contrast_medium]}>
+              <Trans>Your posts</Trans>
             </Text>
             <View style={[a.flex_row, a.flex_wrap, a.gap_sm]}>
               <MetricTile
@@ -540,7 +553,13 @@ function StatsTab() {
                   style={[a.text_xs, t.atoms.text_contrast_medium, a.flex_1]}>
                   {post.url}
                 </Text>
-                <Text style={[a.text_xs, a.font_bold, t.atoms.text]}>
+                <Text
+                  style={[
+                    a.text_xs,
+                    a.font_bold,
+                    t.atoms.text,
+                    {fontVariant: ['tabular-nums']},
+                  ]}>
                   {l`${post.likes} likes`}
                 </Text>
               </Pressable>
@@ -548,7 +567,7 @@ function StatsTab() {
           </View>
         </>
       ) : null}
-    </Layout.Content>
+    </ScrollView>
   )
 }
 
@@ -608,7 +627,7 @@ function FeedsTab() {
   )
 
   return (
-    <Layout.Content>
+    <ScrollView style={[a.flex_1]} contentContainerStyle={{paddingBottom: 96}}>
       {FORYOU_FEED_CATALOG.map(feed => {
         const pinned = pinnedUris.has(feed.uri)
         return (
@@ -672,7 +691,7 @@ function FeedsTab() {
           </View>
         )
       })}
-    </Layout.Content>
+    </ScrollView>
   )
 }
 
@@ -680,82 +699,83 @@ export function ForYouHubScreen(_props: Props) {
   const {t: l} = useLingui()
   const t = useTheme()
   const navigation = useNavigation<NavigationProp>()
-  const [tab, setTab] = useState<HubTab>('atmosphere')
+  const forYouEnabled = useForYouIntegrationEnabled()
+  const pagerRef = useRef<PagerRef>(null)
+
+  const header = (
+    <Layout.Header.Outer noBottomBorder={forYouEnabled}>
+      <Layout.Header.BackButton />
+      <Layout.Header.Content>
+        <Layout.Header.TitleText>
+          <Trans>For You</Trans>
+        </Layout.Header.TitleText>
+      </Layout.Header.Content>
+      <Layout.Header.Slot>
+        <Button
+          label={l`For You settings`}
+          size="small"
+          variant="ghost"
+          color="secondary"
+          shape="round"
+          onPress={() => navigation.navigate('ForYouSettings')}>
+          <ButtonIcon icon={GearIcon} size="md" />
+        </Button>
+      </Layout.Header.Slot>
+    </Layout.Header.Outer>
+  )
+
+  if (!forYouEnabled) {
+    return (
+      <Layout.Screen testID="forYouHubScreen">
+        {header}
+        <Layout.Center style={[a.flex_1, a.px_xl, a.py_3xl, a.align_center, a.gap_md]}>
+          <Text style={[a.text_md, a.font_semi_bold, t.atoms.text]}>
+            <Trans>For You integration is disabled</Trans>
+          </Text>
+          <Button
+            label={l`Open settings`}
+            size="small"
+            color="primary"
+            onPress={() => navigation.navigate('ForYouSettings')}>
+            <ButtonText>
+              <Trans>Open settings</Trans>
+            </ButtonText>
+          </Button>
+        </Layout.Center>
+      </Layout.Screen>
+    )
+  }
 
   return (
     <Layout.Screen testID="forYouHubScreen">
-      <Layout.Header.Outer>
-        <Layout.Header.BackButton />
-        <Layout.Header.Content>
-          <Layout.Header.TitleText>
-            <Trans>For You</Trans>
-          </Layout.Header.TitleText>
-        </Layout.Header.Content>
-        <Layout.Header.Slot>
-          <Button
-            label={l`For You settings`}
-            size="small"
-            variant="ghost"
-            color="secondary"
-            shape="round"
-            onPress={() => navigation.navigate('ForYouSettings')}>
-            <ButtonIcon icon={GearIcon} size="md" />
-          </Button>
-        </Layout.Header.Slot>
-      </Layout.Header.Outer>
-
-      <Layout.Center
-        style={[
-          a.flex_row,
-          a.border_b,
-          t.atoms.border_contrast_low,
-          t.atoms.bg,
-        ]}>
-        {(
-          [
-            {id: 'atmosphere', label: l`Atmosphere`},
-            {id: 'stats', label: l`Stats`},
-            {id: 'feeds', label: l`Feeds`},
-          ] as const
-        ).map(entry => {
-          const active = tab === entry.id
-          return (
-            <Pressable
-              key={entry.id}
-              accessibilityRole="tab"
-              accessibilityState={{selected: active}}
-              onPress={() => setTab(entry.id)}
-              style={[
-                a.flex_1,
-                a.py_md,
-                a.align_center,
-                a.border_b,
-                active
-                  ? {borderBottomWidth: 3, borderBottomColor: t.palette.primary_500}
-                  : {borderBottomWidth: 3, borderBottomColor: 'transparent'},
-              ]}>
-              <Text
-                style={[
-                  a.text_sm,
-                  a.font_semi_bold,
-                  active ? t.atoms.text : t.atoms.text_contrast_medium,
-                ]}>
-                {entry.label}
-              </Text>
-            </Pressable>
-          )
-        })}
-      </Layout.Center>
-
-      <View style={[a.flex_1]}>
-        {tab === 'atmosphere' ? (
+      <Pager
+        ref={pagerRef}
+        testID="forYouPager"
+        initialPage={0}
+        renderTabBar={props => (
+          <Layout.Center style={[a.z_10, web([a.sticky, {top: 0}])]}>
+            {header}
+            <TabBar
+              testID="forYouTabBar"
+              items={[l`Atmosphere`, l`Stats`, l`Feeds`]}
+              {...props}
+            />
+          </Layout.Center>
+        )}>
+        <View key="atmosphere" style={a.flex_1}>
           <AtmosphereTab />
-        ) : tab === 'stats' ? (
-          <StatsTab />
-        ) : (
-          <FeedsTab />
-        )}
-      </View>
+        </View>
+        <View key="stats" style={a.flex_1}>
+          <Layout.Center style={a.flex_1}>
+            <StatsTab />
+          </Layout.Center>
+        </View>
+        <View key="feeds" style={a.flex_1}>
+          <Layout.Center style={a.flex_1}>
+            <FeedsTab />
+          </Layout.Center>
+        </View>
+      </Pager>
     </Layout.Screen>
   )
 }

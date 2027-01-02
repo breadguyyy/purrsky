@@ -514,10 +514,11 @@ export function usePersonalizedReplySort(items: ThreadItem[], sort: string) {
   const store = useForYouStore()
   const {rulesByKey} = useReplyLabelRules()
 
-  const enabled = store.personalizedReplySortEnabled
+  const enabled = store.enabled && store.personalizedReplySortEnabled
   const weights = store.replySortWeights
   const shouldFetch = hasSession && enabled && sort === 'top'
-  const shouldApplyDemote = hasSession && sort === 'top' && rulesByKey.size > 0
+  const shouldApplyDemote =
+    hasSession && store.enabled && sort === 'top' && rulesByKey.size > 0
 
   const [metaByUri, setMetaByUri] = useState<Map<
     string,

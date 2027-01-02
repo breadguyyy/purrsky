@@ -90,7 +90,7 @@ export function ForYouGenerateAltTextButton({
     }
   }, [hasSession, isLoading, imagePath, pdsClient, langPrefs.primaryLanguage, onGenerated, l])
 
-  if (!hasSession || !store.aiAltTextEnabled) return null
+  if (!store.enabled || !hasSession || !store.aiAltTextEnabled) return null
 
   return (
     <View style={[a.gap_xs]}>

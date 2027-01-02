@@ -92,11 +92,14 @@ export function ForYouPostMenuDialogs({
   const {t: l} = useLingui()
   const t = useTheme()
   const openLink = useOpenLink()
+  const store = useForYouStore()
 
   const onCopyTranslation = useCallback(() => {
     void Clipboard.setStringAsync(dialogs.translation)
     Toast.show(l`Copied translation`)
   }, [dialogs.translation, l])
+
+  if (!store.enabled) return null
 
   return (
     <>
@@ -314,12 +317,13 @@ export function ForYouPostMenuItems({
   const showIgnoreLike = isLiked
 
   if (
-    !showExplain &&
-    !showContext &&
-    !showTranslate &&
-    !showDislike &&
-    !showMute &&
-    !showIgnoreLike
+    !store.enabled ||
+    (!showExplain &&
+      !showContext &&
+      !showTranslate &&
+      !showDislike &&
+      !showMute &&
+      !showIgnoreLike)
   ) {
     return null
   }

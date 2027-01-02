@@ -19,7 +19,7 @@ export function ForYouReplySortMenuSection({
   const navigation = useNavigation<NavigationProp>()
   const store = useForYouStore()
 
-  if (!hasSession) return null
+  if (!hasSession || !store.enabled) return null
 
   const presetLabel =
     store.replySortPreset === 'custom'

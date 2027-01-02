@@ -661,5 +661,24 @@ export function useNestedSettingsSearchEntries(): SettingsSearchEntry[] {
         {id: 'upload-several', label: l`Upload several at once`},
       ],
     ),
+
+    ...entriesFor(
+      'runes-foryou',
+      '/for-you/settings',
+      `${runes} › ${l`For You`}`,
+      EclipseIcon,
+      [
+        {
+          id: 'enable',
+          label: l`Enable For You integration`,
+          keywords: 'foryou for you club disable hide integration',
+        },
+        {
+          id: 'reply-sort',
+          label: l`Sort Top replies with For You`,
+          keywords: 'foryou reply sorting',
+        },
+      ],
+    ),
   ]
 }
