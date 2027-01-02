@@ -63,6 +63,7 @@ import * as Layout from '#/components/Layout'
 import {ScreenHider} from '#/components/moderation/ScreenHider'
 import {ProfileStarterPacks} from '#/components/StarterPack/ProfileStarterPacks'
 import {ProfilePacks} from '#/features/bluemoji/packs/ProfilePacks'
+import {ProfileArticles} from '#/features/articles/components/ProfileArticles'
 import {ProfileEvents} from '#/features/events/components/ProfileEvents'
 import {accentForeground} from '#/features/themes/accentForeground'
 import {
@@ -346,6 +347,7 @@ function ProfileScreenView({
   const listsSectionRef = useRef<SectionRef>(null)
   const starterPacksSectionRef = useRef<SectionRef>(null)
   const packsSectionRef = useRef<SectionRef>(null)
+  const articlesSectionRef = useRef<SectionRef>(null)
   const labelsSectionRef = useRef<SectionRef>(null)
 
   useSetTitle(combinedDisplayName({...profile, hideDisplayNames}))
@@ -378,6 +380,7 @@ function ProfileScreenView({
    * owner's repo only when opened.
    */
   const showPacksTab = hasSession
+  const showArticlesTab = hasSession
   // Pack links need an identifier that resolves; a handle that does not is
   // still shown in the UI but must not end up in a shared URL.
   const packAuthorName = isInvalidHandle(profile.handle)
@@ -402,6 +405,7 @@ function ProfileScreenView({
     showFeedsTab ? _(msg`Feeds`) : undefined,
     showStarterPacksTab ? _(msg`Starter Packs`) : undefined,
     showPacksTab ? _(msg`Emoji Packs`) : undefined,
+    showArticlesTab ? _(msg`Articles`) : undefined,
     showListsTab && !useLabelerTabOrder ? _(msg`Lists`) : undefined,
   ].filter(Boolean) as string[]
 
@@ -416,6 +420,7 @@ function ProfileScreenView({
   let feedsIndex: number | null = null
   let starterPacksIndex: number | null = null
   let packsIndex: number | null = null
+  let articlesIndex: number | null = null
   let listsIndex: number | null = null
   if (showFiltersTab) {
     filtersIndex = nextIndex++
@@ -449,6 +454,9 @@ function ProfileScreenView({
   }
   if (showPacksTab) {
     packsIndex = nextIndex++
+  }
+  if (showArticlesTab) {
+    articlesIndex = nextIndex++
   }
   if (showListsTab && !useLabelerTabOrder) {
     listsIndex = nextIndex++
@@ -502,6 +510,8 @@ function ProfileScreenView({
         starterPacksSectionRef.current?.scrollToTop()
       } else if (index === packsIndex) {
         packsSectionRef.current?.scrollToTop()
+      } else if (index === articlesIndex) {
+        articlesSectionRef.current?.scrollToTop()
       } else if (index === listsIndex) {
         listsSectionRef.current?.scrollToTop()
       }
@@ -518,6 +528,7 @@ function ProfileScreenView({
       listsIndex,
       starterPacksIndex,
       packsIndex,
+      articlesIndex,
     ],
   )
 
@@ -815,6 +826,18 @@ function ProfileScreenView({
                 ref={packsSectionRef}
                 did={profile.did}
                 name={packAuthorName}
+                isMe={isMe}
+                scrollElRef={scrollElRef as ListRef}
+                headerOffset={headerHeight}
+                enabled={isFocused}
+              />
+            )
+          : null}
+        {showArticlesTab
+          ? ({headerHeight, isFocused, scrollElRef}) => (
+              <ProfileArticles
+                ref={articlesSectionRef}
+                did={profile.did}
                 isMe={isMe}
                 scrollElRef={scrollElRef as ListRef}
                 headerOffset={headerHeight}

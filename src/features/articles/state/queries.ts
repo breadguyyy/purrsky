@@ -1,6 +1,8 @@
+import {useEffect} from 'react'
 import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query'
 
 import {usePdsClient, useSession} from '#/state/session'
+import {onAtmosphereLikeMutation} from '#/components/atmosphere/LikeButton/useAtmosphereLike'
 import {
   createStandardPublication,
   fetchRepoDocuments,
@@ -12,7 +14,7 @@ import {
   toggleDocumentRecommendation,
   togglePublicationSubscription,
 } from '../api'
-import {type StandardDocument} from '../types'
+import {type StandardDocument, type StandardPublication} from '../types'
 import {parseAtRecordUri} from '../url'
 
 const MAX_SUBSCRIBED_AUTHORS = 15
@@ -25,6 +27,7 @@ export const articleKeys = {
     [...articleKeys.all, 'publications', did] as const,
   repoDocuments: (did: string) =>
     [...articleKeys.all, 'documents', did] as const,
+  profile: (did: string) => [...articleKeys.all, 'profile', did] as const,
   subscriptions: (did: string) =>
     [...articleKeys.all, 'subscriptions', did] as const,
   recommendations: (did: string) =>
@@ -209,4 +212,52 @@ export function usePublishArticleMutation() {
       }
     },
   })
+}
+
+export function useRepoArticlesQuery({
+  did,
+  enabled = true,
+}: {
+  did: string
+  enabled?: boolean
+}) {
+  return useQuery<{
+    publications: StandardPublication[]
+    documents: StandardDocument[]
+  }>({
+    queryKey: articleKeys.profile(did),
+    enabled: enabled && Boolean(did),
+    staleTime: 60_000,
+    queryFn: async ({signal}) => {
+      const [publications, documents] = await Promise.all([
+        fetchRepoPublications(did, signal).catch(
+          () => [] as StandardPublication[],
+        ),
+        fetchRepoDocuments(did, 50, signal).catch(() => [] as StandardDocument[]),
+      ])
+      return {publications, documents}
+    },
+  })
+}
+
+export function useSyncAtmosphereStandardSiteQueries() {
+  const queryClient = useQueryClient()
+  const {currentAccount} = useSession()
+  const did = currentAccount?.did ?? ''
+
+  useEffect(() => {
+    return onAtmosphereLikeMutation(kind => {
+      if (!did) return
+      if (kind === 'subscribe') {
+        void queryClient.invalidateQueries({
+          queryKey: articleKeys.subscriptions(did),
+        })
+        void queryClient.invalidateQueries({queryKey: articleKeys.all})
+      } else if (kind === 'recommend') {
+        void queryClient.invalidateQueries({
+          queryKey: articleKeys.recommendations(did),
+        })
+      }
+    })
+  }, [did, queryClient])
 }

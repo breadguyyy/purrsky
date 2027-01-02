@@ -55,7 +55,18 @@ export type CommonNavigatorParams = {
   DriveItem: {name: string; rkey: string; private?: boolean | '1'}
   /** Agnostic ATProto forums prototype (`features/forums`). */
   Forums: undefined
-  ForumCommunity: {provider: string; community: string; host?: string}
+  ForumCommunity: {
+    provider: string
+    community: string
+    host?: string
+    shareArticle?: {
+      articleUri: string
+      articleCid: string
+      uri: string
+      title: string
+      description?: string
+    }
+  }
   ForumThread: {
     provider: string
     community: string

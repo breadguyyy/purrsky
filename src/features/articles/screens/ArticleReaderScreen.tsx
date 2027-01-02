@@ -1,8 +1,10 @@
+import {useState} from 'react'
 import {Pressable, ScrollView, View} from 'react-native'
 import {Image} from 'expo-image'
 import {Trans, useLingui} from '@lingui/react/macro'
 import {useNavigation} from '@react-navigation/native'
 
+import {useOpenComposer} from '#/lib/hooks/useOpenComposer'
 import {useOpenLink} from '#/lib/hooks/useOpenLink'
 import {makeProfileLink} from '#/lib/routes/links'
 import {
@@ -17,8 +19,14 @@ import {UserAvatar} from '#/view/com/util/UserAvatar'
 import {atoms as a, useTheme} from '#/alf'
 import {Admonition} from '#/components/Admonition'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
-import {ArrowTopRight_Stroke2_Corner0_Rounded as ExternalIcon} from '#/components/icons/Arrow'
-import {Bubble_Stroke2_Corner2_Rounded as CommentIcon} from '#/components/icons/Bubble'
+import {
+  ArrowOutOfBox_Stroke2_Corner0_Rounded as ShareIcon,
+  ArrowTopRight_Stroke2_Corner0_Rounded as ExternalIcon,
+} from '#/components/icons/Arrow'
+import {
+  Bubble_Stroke2_Corner2_Rounded as CommentIcon,
+  Bubbles_Stroke2_Corner2_Rounded as ForumsIcon,
+} from '#/components/icons/Bubble'
 import {Leaflet as LeafletIcon} from '#/components/icons/community/Leaflet'
 import {Offprint as OffprintIcon} from '#/components/icons/community/Offprint'
 import {Pckt as PcktIcon} from '#/components/icons/community/Pckt'
@@ -32,11 +40,15 @@ import {useLightboxControls} from '#/components/Lightbox/state'
 import {Link} from '#/components/Link'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
+import {useForumCommunitiesQuery} from '#/features/forums/state/queries'
+import {useForumsStore} from '#/features/forums/state/store'
+import {DEFAULT_REDTHAT_PROVIDER_ID} from '#/features/forums/url'
 import {ArticleBlockRenderer} from '../components/ArticleBlockRenderer'
 import {
   useMyRecommendationsQuery,
   useMySubscriptionsQuery,
   useStandardDocumentQuery,
+  useSyncAtmosphereStandardSiteQueries,
   useToggleRecommendationMutation,
   useToggleSubscriptionMutation,
 } from '../state/queries'
@@ -64,11 +76,20 @@ export function ArticleReaderScreen({route}: Props) {
   const t = useTheme()
   const {t: l} = useLingui()
   const openLink = useOpenLink()
+  const {openComposer} = useOpenComposer()
   const navigation = useNavigation<NavigationProp>()
   const {hasSession} = useSession()
   const {openLightbox} = useLightboxControls()
   const shapePreference = useEnableSquareButtons()
   const sharp = shapePreference === 'sharp' && SHARP_CORNERS
+  const [showForumPicker, setShowForumPicker] = useState(false)
+
+  useSyncAtmosphereStandardSiteQueries()
+  const savedCommunities = useForumsStore(state => state.savedCommunities)
+  const forumCommunitiesQuery = useForumCommunitiesQuery({
+    providerId: DEFAULT_REDTHAT_PROVIDER_ID,
+    enabled: showForumPicker,
+  })
 
   const docQuery = useStandardDocumentQuery({did, rkey})
   const subsQuery = useMySubscriptionsQuery()
@@ -393,6 +414,30 @@ export function ArticleReaderScreen({route}: Props) {
                   </ButtonText>
                 </Button>
               ) : null}
+              {hasSession && webUrl ? (
+                <Button
+                  label={l`Share to Bluesky`}
+                  size="small"
+                  color="secondary"
+                  onPress={() => openComposer({externalUri: webUrl})}>
+                  <ButtonIcon icon={ShareIcon} />
+                  <ButtonText>
+                    <Trans>Share</Trans>
+                  </ButtonText>
+                </Button>
+              ) : null}
+              {hasSession && doc.uri && doc.cid && webUrl ? (
+                <Button
+                  label={l`Discuss in Forums`}
+                  size="small"
+                  color={showForumPicker ? 'primary_subtle' : 'secondary'}
+                  onPress={() => setShowForumPicker(prev => !prev)}>
+                  <ButtonIcon icon={ForumsIcon} />
+                  <ButtonText>
+                    <Trans>Forums</Trans>
+                  </ButtonText>
+                </Button>
+              ) : null}
               {webUrl ? (
                 <Button
                   label={l`Open original web page`}
@@ -406,6 +451,96 @@ export function ArticleReaderScreen({route}: Props) {
                 </Button>
               ) : null}
             </View>
+
+            {showForumPicker && doc.uri && doc.cid && webUrl ? (
+              <View
+                style={[
+                  a.p_md,
+                  a.rounded_md,
+                  a.border,
+                  t.atoms.border_contrast_low,
+                  t.atoms.bg_contrast_25,
+                  a.gap_sm,
+                  sharp,
+                ]}>
+                <Text style={[a.text_xs, a.font_semi_bold, t.atoms.text_contrast_medium]}>
+                  <Trans>Pick a forum community to share this article</Trans>
+                </Text>
+                {(() => {
+                  const shareArticle = {
+                    articleUri: doc.uri,
+                    articleCid: doc.cid,
+                    uri: webUrl,
+                    title: doc.title,
+                    description: doc.description,
+                  }
+                  const seen = new Set<string>()
+                  const options: Array<{
+                    key: string
+                    providerId: string
+                    community: string
+                    host?: string
+                    name: string
+                  }> = []
+                  for (const saved of savedCommunities) {
+                    const key = `${saved.providerId}:${saved.host}:${saved.did}`
+                    if (seen.has(key)) continue
+                    seen.add(key)
+                    options.push({
+                      key,
+                      providerId: saved.providerId,
+                      community: saved.handle || saved.did,
+                      host: saved.host,
+                      name: saved.name,
+                    })
+                  }
+                  for (const found of forumCommunitiesQuery.data?.communities ?? []) {
+                    const key = `${found.providerId}:${found.host}:${found.did}`
+                    if (seen.has(key)) continue
+                    seen.add(key)
+                    options.push({
+                      key,
+                      providerId: found.providerId,
+                      community: found.handle || found.did,
+                      host: found.host,
+                      name: found.name,
+                    })
+                    if (options.length >= 12) break
+                  }
+                  if (options.length === 0) {
+                    return forumCommunitiesQuery.isLoading ? (
+                      <Loader size="sm" />
+                    ) : (
+                      <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
+                        <Trans>No forum communities available yet.</Trans>
+                      </Text>
+                    )
+                  }
+                  return (
+                    <View style={[a.flex_row, a.flex_wrap, a.gap_xs]}>
+                      {options.map(opt => (
+                        <Button
+                          key={opt.key}
+                          label={opt.name}
+                          size="tiny"
+                          color="secondary"
+                          onPress={() => {
+                            setShowForumPicker(false)
+                            navigation.navigate('ForumCommunity', {
+                              provider: opt.providerId,
+                              community: opt.community,
+                              host: opt.host,
+                              shareArticle,
+                            })
+                          }}>
+                          <ButtonText>{opt.name}</ButtonText>
+                        </Button>
+                      ))}
+                    </View>
+                  )
+                })()}
+              </View>
+            ) : null}
           </View>
         </ScrollView>
       )}

@@ -1,6 +1,8 @@
+import {type Did} from '@atproto/api'
 import {type Client} from '@atproto/lex'
 
 import {uploadBlob} from '#/lib/api'
+import {resolvePdsServiceUrl} from '#/state/queries/resolve-identity'
 import {com} from '#/lexicons'
 import {emitStandardContent} from './formats/emit'
 import {blocksToPlaintext, markdownToBlocks} from './formats/markdown'
@@ -27,7 +29,6 @@ export const STANDARD_SUBSCRIPTION_COLLECTION = 'site.standard.graph.subscriptio
 export const STANDARD_RECOMMEND_COLLECTION = 'site.standard.graph.recommend'
 
 const PUBLIC_BSKY_API = 'https://public.api.bsky.app'
-const pdsCache = new Map<string, string>()
 
 type UnknownRecord = Record<string, unknown>
 
@@ -86,37 +87,12 @@ export async function resolveHandleDid(
 
 export async function resolvePdsEndpoint(
   did: string,
-  signal?: AbortSignal,
+  _signal?: AbortSignal,
 ): Promise<string> {
-  const cached = pdsCache.get(did)
-  if (cached) return cached
-
-  let docUrl: string
-  if (did.startsWith('did:plc:')) {
-    docUrl = `https://plc.directory/${encodeURIComponent(did)}`
-  } else if (did.startsWith('did:web:')) {
-    const host = did.slice('did:web:'.length)
-    docUrl = `https://${host}/.well-known/did.json`
-  } else {
-    throw new Error(`Unsupported DID method: ${did}`)
-  }
-
-  const doc = await fetchJson(docUrl, signal)
-  const services = Array.isArray(doc.service) ? doc.service : []
-  const pds = services
-    .map(asRecord)
-    .find(
-      svc =>
-        svc &&
-        (svc.id === '#atproto_pds' ||
-          svc.type === 'AtprotoPersonalDataServer') &&
-        typeof svc.serviceEndpoint === 'string',
-    )
-  const endpoint = asString(pds?.serviceEndpoint)?.replace(/\/+$/, '')
+  const endpoint = (await resolvePdsServiceUrl(did as Did))?.replace(/\/+$/, '')
   if (!endpoint) {
     throw new Error(`No PDS endpoint found for ${did}`)
   }
-  pdsCache.set(did, endpoint)
   return endpoint
 }
 

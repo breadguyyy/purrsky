@@ -1,18 +1,24 @@
 import {useMemo} from 'react'
 import {Pressable, ScrollView, View} from 'react-native'
 import {Image} from 'expo-image'
+import {RichText as RichTextAPI} from '@bsky/sdk/richtext'
 import {useLingui} from '@lingui/react/macro'
 
 import {useOpenLink} from '#/lib/hooks/useOpenLink'
 import {SHARP_CORNERS} from '#/lib/shapes'
 import {toNiceDomain} from '#/lib/strings/url-helpers'
 import {useEnableSquareButtons} from '#/state/preferences/enable-square-buttons'
+import {usePostQuery} from '#/state/queries/post'
+import {TimeElapsed} from '#/view/com/util/TimeElapsed'
+import {UserAvatar} from '#/view/com/util/UserAvatar'
 import {atoms as a, useTheme} from '#/alf'
+import {HighlightedCode} from '#/components/HighlightedCode'
 import {Globe_Stroke2_Corner0_Rounded as GlobeIcon} from '#/components/icons/Globe'
 import {Bubble_Stroke2_Corner2_Rounded as PostIcon} from '#/components/icons/Bubble'
 import {useLightboxControls} from '#/components/Lightbox/state'
 import {type ImageSource} from '#/components/Lightbox/types'
 import {Link} from '#/components/Link'
+import {RichText} from '#/components/RichText'
 import {Text} from '#/components/Typography'
 import {
   type ArticleBlock,
@@ -138,6 +144,145 @@ function ListItemsView({
       ))}
     </View>
   )
+}
+
+function ArticleBskyPostEmbed({
+  uri,
+  sharp,
+}: {
+  uri: string
+  sharp: typeof SHARP_CORNERS | false
+}) {
+  const t = useTheme()
+  const {t: l} = useLingui()
+  const parsed = parseAtRecordUri(uri)
+  const postTo = parsed
+    ? `/profile/${encodeURIComponent(parsed.did)}/post/${encodeURIComponent(parsed.rkey)}`
+    : undefined
+  const {data: post} = usePostQuery(uri)
+
+  const record = post?.record as
+    | {text?: string; facets?: unknown[]; createdAt?: string}
+    | undefined
+  const richText = useMemo(() => {
+    const text = typeof record?.text === 'string' ? record.text.trim() : ''
+    if (!text) return undefined
+    if (Array.isArray(record?.facets) && record.facets.length > 0) {
+      return new RichTextAPI({
+        text,
+        facets: record.facets as ConstructorParameters<
+          typeof RichTextAPI
+        >[0]['facets'],
+      })
+    }
+    const rt = new RichTextAPI({text})
+    rt.detectFacetsWithoutResolution()
+    return rt
+  }, [record?.text, record?.facets])
+
+  const firstThumb = (
+    post?.embed as {images?: Array<{thumb?: string}>} | undefined
+  )?.images?.[0]?.thumb
+
+  const cardStyle = [
+    a.p_md,
+    a.rounded_md,
+    a.border,
+    t.atoms.border_contrast_low,
+    t.atoms.bg_contrast_25,
+    a.gap_xs,
+    sharp,
+  ]
+
+  const card = post ? (
+    <View style={cardStyle}>
+      <View style={[a.flex_row, a.align_center, a.gap_xs]}>
+        <UserAvatar
+          type="user"
+          size={20}
+          avatar={post.author.avatar}
+          did={post.author.did}
+        />
+        <Text
+          numberOfLines={1}
+          style={[a.text_xs, a.font_bold, t.atoms.text, a.flex_shrink]}>
+          {post.author.displayName || `@${post.author.handle}`}
+        </Text>
+        <Text
+          numberOfLines={1}
+          style={[a.text_xs, t.atoms.text_contrast_medium, a.flex_shrink]}>
+          @{post.author.handle}
+        </Text>
+        {post.indexedAt ? (
+          <>
+            <Text style={[a.text_xs, t.atoms.text_contrast_low]}>·</Text>
+            <TimeElapsed timestamp={post.indexedAt}>
+              {({timeElapsed}) => (
+                <Text style={[a.text_xs, t.atoms.text_contrast_medium]}>
+                  {timeElapsed}
+                </Text>
+              )}
+            </TimeElapsed>
+          </>
+        ) : null}
+      </View>
+      {richText ? (
+        <RichText
+          value={richText}
+          numberOfLines={6}
+          style={[a.text_sm, a.leading_snug]}
+        />
+      ) : null}
+      {firstThumb ? (
+        <Image
+          source={{uri: firstThumb}}
+          accessibilityIgnoresInvertColors
+          contentFit="cover"
+          style={[a.w_full, a.rounded_sm, {height: 160}]}
+        />
+      ) : null}
+    </View>
+  ) : (
+    <View
+      style={[
+        a.p_md,
+        a.rounded_md,
+        a.border,
+        t.atoms.border_contrast_low,
+        t.atoms.bg_contrast_25,
+        a.flex_row,
+        a.align_center,
+        a.gap_sm,
+        sharp,
+      ]}>
+      <PostIcon size="sm" style={{color: t.palette.primary_500}} />
+      <Text
+        numberOfLines={1}
+        style={[
+          a.text_sm,
+          a.font_semi_bold,
+          {color: t.palette.primary_500},
+          a.flex_1,
+        ]}>
+        {l`View embedded Bluesky post`}
+      </Text>
+    </View>
+  )
+
+  if (postTo) {
+    return (
+      <Link
+        to={postTo}
+        label={
+          post?.author.handle
+            ? l`View post by @${post.author.handle}`
+            : l`View embedded Bluesky post`
+        }>
+        {card}
+      </Link>
+    )
+  }
+  return card
 }
 
 export function ArticleBlockRenderer({
@@ -280,15 +425,15 @@ export function ArticleBlockRenderer({
                 </View>
               ) : null}
               <ScrollView horizontal contentContainerStyle={[a.p_md]}>
-                <Text
+                <HighlightedCode
+                  code={block.code}
+                  language={block.language ?? ''}
                   selectable
                   style={[
                     a.text_sm,
-                    t.atoms.text,
-                    {fontFamily: 'monospace', lineHeight: 20},
-                  ]}>
-                  {block.code}
-                </Text>
+                    {backgroundColor: 'transparent', lineHeight: 20},
+                  ]}
+                />
               </ScrollView>
             </View>
           )
@@ -416,39 +561,13 @@ export function ArticleBlockRenderer({
         }
 
         if (block.kind === 'bskyPost') {
-          const parsed = parseAtRecordUri(block.uri)
-          const postTo = parsed
-            ? `/profile/${encodeURIComponent(parsed.did)}/post/${encodeURIComponent(parsed.rkey)}`
-            : undefined
-          const card = (
-            <View
-              style={[
-                a.p_md,
-                a.rounded_md,
-                a.border,
-                t.atoms.border_contrast_low,
-                t.atoms.bg_contrast_25,
-                a.flex_row,
-                a.align_center,
-                a.gap_sm,
-                sharp,
-              ]}>
-              <PostIcon size="sm" style={{color: t.palette.primary_500}} />
-              <Text
-                numberOfLines={1}
-                style={[a.text_sm, a.font_semi_bold, {color: t.palette.primary_500}, a.flex_1]}>
-                {l`View embedded Bluesky post`}
-              </Text>
-            </View>
+          return (
+            <ArticleBskyPostEmbed
+              key={index}
+              uri={block.uri}
+              sharp={sharp}
+            />
           )
-          if (postTo) {
-            return (
-              <Link key={index} to={postTo} label={l`View embedded Bluesky post`}>
-                {card}
-              </Link>
-            )
-          }
-          return <View key={index}>{card}</View>
         }
 
         return block.fallbackText ? (

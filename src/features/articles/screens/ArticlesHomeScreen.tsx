@@ -34,6 +34,7 @@ import {
   useMyPublicationsQuery,
   useMySubscriptionsQuery,
   useSubscribedArticlesQuery,
+  useSyncAtmosphereStandardSiteQueries,
 } from '../state/queries'
 import {useArticlesStore} from '../state/store'
 import {type StandardDocument, type StandardFormat} from '../types'
@@ -64,6 +65,7 @@ export function ArticlesHomeScreen({}: Props) {
   const shapePreference = useEnableSquareButtons()
   const sharp = shapePreference === 'sharp' && SHARP_CORNERS
 
+  useSyncAtmosphereStandardSiteQueries()
   const draft = useArticlesStore(state => state.draft)
   const subsQuery = useMySubscriptionsQuery()
   const feedQuery = useSubscribedArticlesQuery()
