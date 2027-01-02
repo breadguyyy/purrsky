@@ -36,13 +36,31 @@ interface Props {
 }
 
 export function VideoEmbed({embed, post, hidden = false}: Props) {
-  const [key, setKey] = useState(0)
+  const mediaKey = getVideoMediaKey({
+    postUri: post?.uri,
+    playlist: embed.playlist,
+  })
+  const [retryState, setRetryState] = useState<{
+    count: number
+    mediaKey: string | null
+  }>({count: 0, mediaKey: null})
+
+  const isRetry = retryState.count > 0 && retryState.mediaKey === mediaKey
+  const errorBoundaryKey = `${mediaKey}:${isRetry ? retryState.count : 0}`
 
   const renderError = useCallback(
     (error: unknown) => (
-      <VideoError error={error} retry={() => setKey(key + 1)} />
+      <VideoError
+        error={error}
+        retry={() =>
+          setRetryState(prev => ({
+            count: prev.mediaKey === mediaKey ? prev.count + 1 : 1,
+            mediaKey,
+          }))
+        }
+      />
     ),
-    [key],
+    [mediaKey],
   )
 
   let aspectRatio: number | undefined
@@ -61,11 +79,12 @@ export function VideoEmbed({embed, post, hidden = false}: Props) {
   }
 
   const contents = (
-    <ErrorBoundary renderError={renderError} key={key}>
+    <ErrorBoundary renderError={renderError} key={errorBoundaryKey}>
       <InnerWrapper
-        key={getVideoMediaKey({postUri: post?.uri, playlist: embed.playlist})}
+        key={mediaKey}
         embed={embed}
         post={post}
+        autoPlayOnMount={isRetry}
       />
     </ErrorBoundary>
   )
@@ -92,7 +111,11 @@ export function VideoEmbed({embed, post, hidden = false}: Props) {
   )
 }
 
-function InnerWrapper({embed, post}: Props) {
+function InnerWrapper({
+  embed,
+  post,
+  autoPlayOnMount = false,
+}: Props & {autoPlayOnMount?: boolean}) {
   const {_} = useLingui()
   const ax = useAnalytics()
   const videoWatchBinding = useVideoWatchBinding()
@@ -105,6 +128,8 @@ function InnerWrapper({embed, post}: Props) {
   )
   const [isLoading, setIsLoading] = useState(false)
   const [isActive, setIsActive] = useState(false)
+  const isActiveRef = useRef(false)
+  const isLoadingRef = useRef(false)
   const showSpinner = useThrottledValue(isActive && isLoading, 100)
 
   /*
@@ -165,6 +190,12 @@ function InnerWrapper({embed, post}: Props) {
     }
   }, [durationTracker])
 
+  useEffect(() => {
+    if (autoPlayOnMount && !isActiveRef.current && !isLoadingRef.current) {
+      ref.current?.togglePlayback()
+    }
+  }, [autoPlayOnMount])
+
   const showOverlay =
     !isActive ||
     isLoading ||
@@ -187,6 +218,7 @@ function InnerWrapper({embed, post}: Props) {
           }
         }}
         setIsLoading={loading => {
+          isLoadingRef.current = loading
           setIsLoading(loading)
           durationTracker.setBuffering(loading)
           if (!loading) {
@@ -194,6 +226,7 @@ function InnerWrapper({embed, post}: Props) {
           }
         }}
         setIsActive={active => {
+          isActiveRef.current = active
           setIsActive(active)
           durationTracker.setActive(active)
           if (active) {

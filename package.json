@@ -157,7 +157,7 @@
     "@bsky.app/react-native-uitextview": "^2.7.4",
     "@bsky.app/sift": "^0.4.3",
     "@bsky.app/tapper": "^0.8.0",
-    "@bsky.app/video": "0.5.2",
+    "@bsky.app/video": "0.5.4",
     "@bsky.app/video-compressor": "0.3.3",
     "@bsky/sdk": "2.0.0",
     "@colibri-social/lexicons": "2.53.2",
