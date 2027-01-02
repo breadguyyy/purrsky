@@ -375,7 +375,7 @@ export function createAtRedthForumProvider(opts?: {
       commentSorts: REDTH_COMMENT_SORTS,
       supportsCommunityDiscovery: true,
       supportsCustomHost: true,
-      supportsAuthWrite: false,
+      supportsAuthWrite: true,
     },
 
     matchesUrl(url: URL): ForumTarget | null {

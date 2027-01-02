@@ -1,4 +1,4 @@
-import {useCallback, useMemo, useState} from 'react'
+import {useCallback, useEffect, useMemo, useState} from 'react'
 import {Pressable, ScrollView, View} from 'react-native'
 import {Image} from 'expo-image'
 import {Trans, useLingui} from '@lingui/react/macro'
@@ -12,21 +12,34 @@ import {
 } from '#/lib/routes/types'
 import {SHARP_CORNERS} from '#/lib/shapes'
 import {useEnableSquareButtons} from '#/state/preferences/enable-square-buttons'
+import {useSession} from '#/state/session'
 import {List} from '#/view/com/util/List'
 import {atoms as a, useTheme} from '#/alf'
+import {Admonition} from '#/components/Admonition'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
+import {OAuthPermissionGate} from '#/components/dialogs/OAuthPermissionGate'
+import * as TextField from '#/components/forms/TextField'
 import {ArrowTopRight_Stroke2_Corner0_Rounded as ExternalIcon} from '#/components/icons/Arrow'
 import {
   Bookmark_Filled_Corner0_Rounded as BookmarkFilledIcon,
   Bookmark_Stroke2_Corner0_Rounded as BookmarkIcon,
 } from '#/components/icons/Bookmark'
 import {Bubbles_Stroke2_Corner2_Rounded as ForumsIcon} from '#/components/icons/Bubble'
+import {StandardSite as StandardSiteIcon} from '#/components/icons/community/StandardSite'
+import {PlusLarge_Stroke2_Corner0_Rounded as PlusIcon} from '#/components/icons/Plus'
 import * as Layout from '#/components/Layout'
 import {Loader} from '#/components/Loader'
 import {Text} from '#/components/Typography'
+import {
+  ForumSpacesUnavailableError,
+  isForumScopeError,
+} from '../api/write'
 import {ForumPostCard} from '../components/ForumPostCard'
 import {getForumProvider} from '../providers/registry'
-import {useForumPostsInfiniteQuery} from '../state/queries'
+import {
+  useCreateForumPostMutation,
+  useForumPostsInfiniteQuery,
+} from '../state/queries'
 import {
   isCommunitySaved,
   toggleSavedCommunity,
@@ -39,10 +52,16 @@ import {parseSpacePostUri} from '../url'
 type Props = NativeStackScreenProps<CommonNavigatorParams, 'ForumCommunity'>
 
 export function ForumCommunityScreen({route}: Props) {
-  const {provider: providerId, community: communityParam, host} = route.params
+  const {
+    provider: providerId,
+    community: communityParam,
+    host,
+    shareArticle: initialShareArticle,
+  } = route.params
   const t = useTheme()
   const {t: l} = useLingui()
   const openLink = useOpenLink()
+  const {hasSession} = useSession()
   const navigation = useNavigation<NavigationProp>()
   const shapePreference = useEnableSquareButtons()
   const sharp = shapePreference === 'sharp' && SHARP_CORNERS
@@ -53,6 +72,23 @@ export function ForumCommunityScreen({route}: Props) {
 
   const [sort, setSort] = useState<ForumSort>('hot')
   const [selectedTopic, setSelectedTopic] = useState<string | undefined>()
+  const [showComposer, setShowComposer] = useState(Boolean(initialShareArticle))
+  const [postTitle, setPostTitle] = useState(initialShareArticle?.title ?? '')
+  const [postText, setPostText] = useState('')
+  const [postLink, setPostLink] = useState('')
+  const [postTopic, setPostTopic] = useState<string | undefined>()
+  const [attachedArticle, setAttachedArticle] = useState(initialShareArticle)
+  const [postError, setPostError] = useState<string | undefined>()
+  const [spacesUnavailable, setSpacesUnavailable] = useState(false)
+  const [showAuthGate, setShowAuthGate] = useState(false)
+
+  useEffect(() => {
+    if (initialShareArticle) {
+      setAttachedArticle(initialShareArticle)
+      setPostTitle(initialShareArticle.title)
+      setShowComposer(true)
+    }
+  }, [initialShareArticle])
 
   const getSortLabel = (option: ForumSort) => {
     switch (option) {
@@ -77,6 +113,8 @@ export function ForumCommunityScreen({route}: Props) {
   })
 
   const community = postsQuery.data?.pages[0]?.community
+  const createPostMutation = useCreateForumPostMutation(community?.did)
+
   const posts = useMemo(() => {
     const pages = postsQuery.data?.pages ?? []
     const seen = new Set<string>()
@@ -126,6 +164,54 @@ export function ForumCommunityScreen({route}: Props) {
     },
     [navigation, community?.handle, communityParam, provider?.defaultHost],
   )
+
+  const handlePublish = useCallback(() => {
+    if (!postTitle.trim() || !community?.did) return
+    setPostError(undefined)
+    setSpacesUnavailable(false)
+    setShowAuthGate(false)
+    createPostMutation.mutate(
+      {
+        title: postTitle,
+        text: postText || undefined,
+        topic: postTopic,
+        linkUrl: attachedArticle ? undefined : postLink || undefined,
+        article: attachedArticle,
+      },
+      {
+        onSuccess: () => {
+          setPostTitle('')
+          setPostText('')
+          setPostLink('')
+          setPostTopic(undefined)
+          setAttachedArticle(undefined)
+          setShowComposer(false)
+          void postsQuery.refetch()
+        },
+        onError: err => {
+          if (err instanceof ForumSpacesUnavailableError) {
+            setSpacesUnavailable(true)
+          } else if (isForumScopeError(err)) {
+            setShowAuthGate(true)
+          } else {
+            setPostError(
+              err instanceof Error ? err.message : l`Failed to publish post.`,
+            )
+          }
+        },
+      },
+    )
+  }, [
+    postTitle,
+    postText,
+    postLink,
+    postTopic,
+    attachedArticle,
+    community?.did,
+    createPostMutation,
+    postsQuery,
+    l,
+  ])
 
   const renderHeader = () => (
     <View style={[a.border_b, t.atoms.border_contrast_low, t.atoms.bg]}>
@@ -182,6 +268,199 @@ export function ForumCommunityScreen({route}: Props) {
           <Text style={[a.text_sm, a.leading_snug, t.atoms.text_contrast_high]}>
             {community.description}
           </Text>
+        ) : null}
+
+        {showComposer && hasSession && community?.did ? (
+          <View
+            style={[
+              a.p_md,
+              a.rounded_md,
+              a.border,
+              t.atoms.border_contrast_low,
+              t.atoms.bg_contrast_25,
+              a.gap_sm,
+              sharp,
+            ]}>
+            <OAuthPermissionGate permission="forums">
+              <View
+                style={[a.flex_row, a.align_center, a.justify_between]}>
+                <Text style={[a.text_sm, a.font_bold, t.atoms.text]}>
+                  <Trans>New post</Trans>
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={l`Close composer`}
+                  onPress={() => setShowComposer(false)}>
+                  <Text
+                    style={[
+                      a.text_xs,
+                      a.font_semi_bold,
+                      t.atoms.text_contrast_medium,
+                    ]}>
+                    <Trans>Cancel</Trans>
+                  </Text>
+                </Pressable>
+              </View>
+
+              {attachedArticle ? (
+                <View
+                  style={[
+                    a.p_sm,
+                    a.rounded_sm,
+                    a.border,
+                    t.atoms.border_contrast_low,
+                    t.atoms.bg,
+                    a.flex_row,
+                    a.align_center,
+                    a.justify_between,
+                    a.gap_sm,
+                    sharp,
+                  ]}>
+                  <View
+                    style={[
+                      a.flex_row,
+                      a.align_center,
+                      a.gap_xs,
+                      a.flex_1,
+                    ]}>
+                    <StandardSiteIcon
+                      size="xs"
+                      style={t.atoms.text_contrast_medium}
+                    />
+                    <Text
+                      numberOfLines={1}
+                      style={[a.text_xs, a.font_semi_bold, a.flex_1]}>
+                      {attachedArticle.title}
+                    </Text>
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={l`Remove attached article`}
+                    onPress={() => setAttachedArticle(undefined)}>
+                    <Text
+                      style={[
+                        a.text_xs,
+                        t.atoms.text_contrast_medium,
+                      ]}>
+                      <Trans>Remove</Trans>
+                    </Text>
+                  </Pressable>
+                </View>
+              ) : null}
+
+              <TextField.Root>
+                <TextField.Input
+                  label={l`Post title`}
+                  placeholder={l`Title`}
+                  value={postTitle}
+                  onChangeText={setPostTitle}
+                />
+              </TextField.Root>
+
+              {community.topics.length > 0 ? (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={[a.flex_row, a.gap_xs]}>
+                  {community.topics.map(topic => {
+                    const active = postTopic === topic
+                    return (
+                      <Pressable
+                        key={topic}
+                        accessibilityRole="button"
+                        accessibilityState={{selected: active}}
+                        onPress={() =>
+                          setPostTopic(active ? undefined : topic)
+                        }
+                        style={[
+                          a.px_sm,
+                          a.py_2xs,
+                          a.rounded_full,
+                          active
+                            ? {backgroundColor: t.palette.primary_500}
+                            : t.atoms.bg,
+                          sharp,
+                        ]}>
+                        <Text
+                          style={[
+                            a.text_xs,
+                            a.font_semi_bold,
+                            active
+                              ? {color: '#fff'}
+                              : t.atoms.text_contrast_high,
+                          ]}>
+                          {topic}
+                        </Text>
+                      </Pressable>
+                    )
+                  })}
+                </ScrollView>
+              ) : null}
+
+              <TextField.Root>
+                <TextField.Input
+                  label={l`Post body`}
+                  placeholder={l`Body text (optional)`}
+                  value={postText}
+                  onChangeText={setPostText}
+                  multiline
+                  numberOfLines={4}
+                  style={{minHeight: 88, textAlignVertical: 'top'}}
+                />
+              </TextField.Root>
+
+              {!attachedArticle ? (
+                <TextField.Root>
+                  <TextField.Input
+                    label={l`Link URL`}
+                    placeholder={l`Link URL (optional)`}
+                    value={postLink}
+                    onChangeText={setPostLink}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    keyboardType="url"
+                  />
+                </TextField.Root>
+              ) : null}
+
+              {spacesUnavailable ? (
+                <Admonition type="info">
+                  <Trans>
+                    Your PDS does not support ATProto Spaces yet. Open this
+                    community on the web to post.
+                  </Trans>
+                </Admonition>
+              ) : null}
+
+              {showAuthGate ? (
+                <Admonition type="warning">
+                  <Trans>
+                    Forum posting permission is required. Re-authorize your
+                    account and try again.
+                  </Trans>
+                </Admonition>
+              ) : null}
+
+              {postError ? (
+                <Admonition type="error">{postError}</Admonition>
+              ) : null}
+
+              <View style={[a.flex_row, a.justify_end]}>
+                <Button
+                  label={l`Publish post`}
+                  size="small"
+                  color="primary"
+                  disabled={!postTitle.trim() || createPostMutation.isPending}
+                  onPress={handlePublish}>
+                  <ButtonText>
+                    {createPostMutation.isPending
+                      ? l`Publishing…`
+                      : l`Publish`}
+                  </ButtonText>
+                </Button>
+              </View>
+            </OAuthPermissionGate>
+          </View>
         ) : null}
 
         {community?.topics && community.topics.length > 0 ? (
@@ -287,6 +566,16 @@ export function ForumCommunityScreen({route}: Props) {
           </Layout.Header.TitleText>
         </Layout.Header.Content>
         <View style={[a.flex_row, a.align_center, a.gap_xs]}>
+          {hasSession && community ? (
+            <Button
+              label={l`New post`}
+              size="small"
+              color={showComposer ? 'primary_subtle' : 'primary'}
+              shape="round"
+              onPress={() => setShowComposer(prev => !prev)}>
+              <ButtonIcon icon={PlusIcon} />
+            </Button>
+          ) : null}
           {community ? (
             <Button
               label={saved ? l`Remove from saved` : l`Save community`}

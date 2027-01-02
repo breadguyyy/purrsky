@@ -1,5 +1,18 @@
-import {useInfiniteQuery, useQuery} from '@tanstack/react-query'
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 
+import {usePdsClient, useSession} from '#/state/session'
+import {
+  castForumVote,
+  createForumComment,
+  createForumPost,
+  fetchViewerCommunityVotes,
+  type ForumVoteDirection,
+} from '../api/write'
 import {getForumProvider} from '../providers/registry'
 import {type ForumCommentSort, type ForumSort} from '../types'
 
@@ -9,6 +22,8 @@ const STALE_THREAD_MS = 30_000
 
 export const forumKeys = {
   all: ['forums'] as const,
+  viewerVotes: (did: string, communityDid: string) =>
+    [...forumKeys.all, 'viewerVotes', did, communityDid] as const,
   communities: (providerId: string, host?: string, nsfw?: boolean) =>
     [...forumKeys.all, 'communities', providerId, host ?? '', !!nsfw] as const,
   posts: (
@@ -221,4 +236,115 @@ export function useForumThreadByRefQuery({
       return threadQuery.refetch()
     },
   }
+}
+
+export function useForumViewerVotesQuery(communityDid: string | undefined) {
+  const pdsClient = usePdsClient()
+  const {currentAccount, hasSession} = useSession()
+  const did = currentAccount?.did ?? ''
+
+  return useQuery<Record<string, ForumVoteDirection>>({
+    queryKey: forumKeys.viewerVotes(did, communityDid ?? ''),
+    enabled: hasSession && Boolean(did) && Boolean(communityDid),
+    staleTime: 60_000,
+    queryFn: () => fetchViewerCommunityVotes(pdsClient, communityDid!),
+  })
+}
+
+export function useForumVoteMutation(communityDid: string | undefined) {
+  const pdsClient = usePdsClient()
+  const {currentAccount} = useSession()
+  const queryClient = useQueryClient()
+  const did = currentAccount?.did ?? ''
+
+  return useMutation({
+    mutationFn: (input: {
+      subjectUri: string
+      subjectCid: string
+      direction: ForumVoteDirection | null
+    }) => {
+      if (!communityDid) throw new Error('Community unavailable')
+      return castForumVote(pdsClient, {communityDid, ...input})
+    },
+    onMutate: async input => {
+      if (!did || !communityDid) return {prev: undefined}
+      const key = forumKeys.viewerVotes(did, communityDid)
+      await queryClient.cancelQueries({queryKey: key})
+      const prev = queryClient.getQueryData<Record<string, ForumVoteDirection>>(
+        key,
+      )
+      queryClient.setQueryData<Record<string, ForumVoteDirection>>(key, old => {
+        const next = {...(old ?? {})}
+        if (input.direction === null) delete next[input.subjectUri]
+        else next[input.subjectUri] = input.direction
+        return next
+      })
+      return {prev}
+    },
+    onError: (_err, _input, ctx) => {
+      if (!did || !communityDid || !ctx) return
+      queryClient.setQueryData(
+        forumKeys.viewerVotes(did, communityDid),
+        ctx.prev,
+      )
+    },
+    onSettled: () => {
+      if (did && communityDid) {
+        void queryClient.invalidateQueries({
+          queryKey: forumKeys.viewerVotes(did, communityDid),
+        })
+      }
+      void queryClient.invalidateQueries({queryKey: forumKeys.all})
+    },
+  })
+}
+
+export function useCreateForumCommentMutation(
+  communityDid: string | undefined,
+) {
+  const pdsClient = usePdsClient()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (input: {
+      rootUri: string
+      rootCid: string
+      parentUri: string
+      parentCid: string
+      text: string
+    }) => {
+      if (!communityDid) throw new Error('Community unavailable')
+      return createForumComment(pdsClient, {communityDid, ...input})
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({queryKey: forumKeys.all})
+    },
+  })
+}
+
+export function useCreateForumPostMutation(communityDid: string | undefined) {
+  const pdsClient = usePdsClient()
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: (input: {
+      title: string
+      text?: string
+      topic?: string
+      linkUrl?: string
+      article?: {
+        articleUri: string
+        articleCid: string
+        uri: string
+        title: string
+        description?: string
+      }
+    }) => {
+      if (!communityDid) throw new Error('Community unavailable')
+      return createForumPost(pdsClient, {communityDid, ...input})
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({queryKey: forumKeys.all})
+    },
+  })
 }

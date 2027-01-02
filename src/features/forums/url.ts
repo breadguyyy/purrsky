@@ -192,3 +192,21 @@ export function buildRedthSpacePostUri(
 ): string {
   return `at:space/${communityDid}/at.redth.forum/self/${authorDid}/at.redth.forum.post/${rkey}`
 }
+
+export const REDTH_FORUM_SPACE_TYPE = 'at.redth.forum'
+
+export function forumSpaceRef(communityDid: string): string {
+  if (!communityDid.startsWith('did:')) {
+    throw new Error(`Invalid community DID: ${communityDid}`)
+  }
+  return `at:space/${communityDid}/${REDTH_FORUM_SPACE_TYPE}/self`
+}
+
+/**
+ * Matches the `at.redth.forum.vote` lexicon rkey rule: `<authorDid>:<rkey>`.
+ */
+export function forumVoteRkey(subjectUri: string): string | undefined {
+  const parsed = parseSpacePostUri(subjectUri)
+  if (!parsed) return undefined
+  return `${parsed.authorDid}:${parsed.rkey}`
+}

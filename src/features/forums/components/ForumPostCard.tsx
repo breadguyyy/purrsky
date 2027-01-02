@@ -13,6 +13,8 @@ import {TimeElapsed} from '#/view/com/util/TimeElapsed'
 import {atoms as a, useTheme} from '#/alf'
 import {Button, ButtonIcon, ButtonText} from '#/components/Button'
 import {
+  ArrowBottom_Stroke2_Corner0_Rounded as DownvoteIcon,
+  ArrowOutOfBox_Stroke2_Corner0_Rounded as ShareIcon,
   ArrowTop_Stroke2_Corner0_Rounded as UpvoteIcon,
   ArrowTopRight_Stroke2_Corner0_Rounded as ExternalIcon,
 } from '#/components/icons/Arrow'
@@ -30,6 +32,7 @@ import {
   makeArticleReaderLink,
   parseAtRecordUri,
 } from '#/features/articles/url'
+import {type ForumVoteDirection} from '../api/write'
 import {formatCompactCount, formatForumScore} from '../threadTree'
 import {type ForumEmbed, type ForumImage, type ForumPost} from '../types'
 
@@ -331,12 +334,22 @@ export function ForumPostCard({
   showCommunity = true,
   onPressCommunity,
   onPressPost,
+  viewerVote,
+  voteDelta = 0,
+  onVote,
+  votePending,
+  onShareToBsky,
 }: {
   post: ForumPost
   variant: 'feed' | 'detail'
   showCommunity?: boolean
   onPressCommunity?: () => void
   onPressPost?: () => void
+  viewerVote?: ForumVoteDirection
+  voteDelta?: number
+  onVote?: (dir: ForumVoteDirection | null) => void
+  votePending?: boolean
+  onShareToBsky?: () => void
 }) {
   const t = useTheme()
   const {t: l} = useLingui()
@@ -481,11 +494,62 @@ export function ForumPostCard({
               t.atoms.bg_contrast_25,
               sharp,
             ]}>
-            <UpvoteIcon size="xs" style={t.atoms.text_contrast_medium} />
-            <Text
-              style={[a.text_xs, a.font_semi_bold, t.atoms.text_contrast_high]}>
-              {formatForumScore(post.ups, post.downs)}
-            </Text>
+            {onVote ? (
+              <>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={l`Upvote post`}
+                  disabled={votePending}
+                  hitSlop={6}
+                  onPress={() => onVote(viewerVote === 'up' ? null : 'up')}>
+                  <UpvoteIcon
+                    size="xs"
+                    style={{
+                      color:
+                        viewerVote === 'up'
+                          ? t.palette.primary_500
+                          : t.atoms.text_contrast_medium.color,
+                    }}
+                  />
+                </Pressable>
+                <Text
+                  style={[
+                    a.text_xs,
+                    a.font_semi_bold,
+                    viewerVote === 'up'
+                      ? {color: t.palette.primary_500}
+                      : viewerVote === 'down'
+                        ? {color: t.palette.negative_500}
+                        : t.atoms.text_contrast_high,
+                  ]}>
+                  {formatForumScore(post.ups + voteDelta, post.downs)}
+                </Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={l`Downvote post`}
+                  disabled={votePending}
+                  hitSlop={6}
+                  onPress={() => onVote(viewerVote === 'down' ? null : 'down')}>
+                  <DownvoteIcon
+                    size="xs"
+                    style={{
+                      color:
+                        viewerVote === 'down'
+                          ? t.palette.negative_500
+                          : t.atoms.text_contrast_medium.color,
+                    }}
+                  />
+                </Pressable>
+              </>
+            ) : (
+              <>
+                <UpvoteIcon size="xs" style={t.atoms.text_contrast_medium} />
+                <Text
+                  style={[a.text_xs, a.font_semi_bold, t.atoms.text_contrast_high]}>
+                  {formatForumScore(post.ups, post.downs)}
+                </Text>
+              </>
+            )}
           </View>
           <View
             style={[
@@ -506,19 +570,35 @@ export function ForumPostCard({
           </View>
         </View>
 
-        {variant === 'detail' && post.webUrl ? (
-          <Button
-            label={l`Open on web`}
-            size="tiny"
-            color="secondary"
-            onPress={() => {
-              if (post.webUrl) void openLink(post.webUrl)
-            }}>
-            <ButtonText>
-              <Trans>Open on web</Trans>
-            </ButtonText>
-            <ButtonIcon icon={ExternalIcon} position="right" />
-          </Button>
+        {variant === 'detail' ? (
+          <View style={[a.flex_row, a.align_center, a.gap_xs]}>
+            {onShareToBsky ? (
+              <Button
+                label={l`Share to Bluesky`}
+                size="tiny"
+                color="secondary"
+                onPress={onShareToBsky}>
+                <ButtonIcon icon={ShareIcon} />
+                <ButtonText>
+                  <Trans>Share</Trans>
+                </ButtonText>
+              </Button>
+            ) : null}
+            {post.webUrl ? (
+              <Button
+                label={l`Open on web`}
+                size="tiny"
+                color="secondary"
+                onPress={() => {
+                  if (post.webUrl) void openLink(post.webUrl)
+                }}>
+                <ButtonText>
+                  <Trans>Open on web</Trans>
+                </ButtonText>
+                <ButtonIcon icon={ExternalIcon} position="right" />
+              </Button>
+            ) : null}
+          </View>
         ) : null}
       </View>
     </View>

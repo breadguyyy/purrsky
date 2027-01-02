@@ -18,6 +18,8 @@ import {
 import {type ForumCommentItem, type ForumProvider} from '../types'
 import {
   buildRedthSpacePostUri,
+  forumSpaceRef,
+  forumVoteRkey,
   makeForumCommunityLink,
   makeForumThreadLink,
   parseForumUrl,
@@ -318,5 +320,28 @@ describe('provider registry', () => {
     expect(
       listBuiltInForumProviders().some(p => p.id === 'mock-board'),
     ).toBe(true)
+  })
+})
+
+describe('forum Space URI helpers', () => {
+  it('builds valid at.redth.forum Space refs and rejects non-DIDs', () => {
+    expect(forumSpaceRef('did:plc:community123')).toBe(
+      'at:space/did:plc:community123/at.redth.forum/self',
+    )
+    expect(() => forumSpaceRef('not-a-did')).toThrow()
+  })
+
+  it('derives vote rkeys as <authorDid>:<rkey> per at.redth.forum.vote lexicon', () => {
+    expect(
+      forumVoteRkey(
+        'at:space/did:plc:comm/at.redth.forum/self/did:plc:alice/at.redth.forum.post/3k9post',
+      ),
+    ).toBe('did:plc:alice:3k9post')
+    expect(
+      forumVoteRkey(
+        'at:space/did:plc:comm/at.redth.forum/self/did:plc:bob/at.redth.forum.comment/3k9cmt',
+      ),
+    ).toBe('did:plc:bob:3k9cmt')
+    expect(forumVoteRkey('https://redth.at/c/meta')).toBeUndefined()
   })
 })

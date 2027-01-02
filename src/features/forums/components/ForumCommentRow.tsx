@@ -9,10 +9,14 @@ import {useEnableSquareButtons} from '#/state/preferences/enable-square-buttons'
 import {TimeElapsed} from '#/view/com/util/TimeElapsed'
 import {UserAvatar} from '#/view/com/util/UserAvatar'
 import {atoms as a, useTheme} from '#/alf'
-import {ArrowTop_Stroke2_Corner0_Rounded as UpvoteIcon} from '#/components/icons/Arrow'
+import {
+  ArrowBottom_Stroke2_Corner0_Rounded as DownvoteIcon,
+  ArrowTop_Stroke2_Corner0_Rounded as UpvoteIcon,
+} from '#/components/icons/Arrow'
 import {Link} from '#/components/Link'
 import {RichText} from '#/components/RichText'
 import {Text} from '#/components/Typography'
+import {type ForumVoteDirection} from '../api/write'
 import {formatForumScore, type VisibleCommentRow} from '../threadTree'
 import {ForumImageStrip} from './ForumPostCard'
 
@@ -35,10 +39,18 @@ export function ForumCommentRow({
   row,
   postAuthorDid,
   onToggleCollapse,
+  viewerVote,
+  voteDelta = 0,
+  onVote,
+  onReply,
 }: {
   row: VisibleCommentRow
   postAuthorDid: string
   onToggleCollapse: (uri: string) => void
+  viewerVote?: ForumVoteDirection
+  voteDelta?: number
+  onVote?: (dir: ForumVoteDirection | null) => void
+  onReply?: () => void
 }) {
   const t = useTheme()
   const {t: l} = useLingui()
@@ -232,6 +244,76 @@ export function ForumCommentRow({
                 coverSensitive={comment.hasSelfLabels}
                 sharp={sharp}
               />
+            ) : null}
+            {onVote || onReply ? (
+              <View style={[a.flex_row, a.align_center, a.gap_md, a.pt_2xs]}>
+                {onVote ? (
+                  <View style={[a.flex_row, a.align_center, a.gap_xs]}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={l`Upvote comment`}
+                      hitSlop={6}
+                      onPress={() =>
+                        onVote(viewerVote === 'up' ? null : 'up')
+                      }>
+                      <UpvoteIcon
+                        size="xs"
+                        style={{
+                          color:
+                            viewerVote === 'up'
+                              ? t.palette.primary_500
+                              : t.atoms.text_contrast_medium.color,
+                        }}
+                      />
+                    </Pressable>
+                    <Text
+                      style={[
+                        a.text_xs,
+                        a.font_semi_bold,
+                        viewerVote === 'up'
+                          ? {color: t.palette.primary_500}
+                          : viewerVote === 'down'
+                            ? {color: t.palette.negative_500}
+                            : t.atoms.text_contrast_medium,
+                      ]}>
+                      {formatForumScore(comment.ups + voteDelta, comment.downs)}
+                    </Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={l`Downvote comment`}
+                      hitSlop={6}
+                      onPress={() =>
+                        onVote(viewerVote === 'down' ? null : 'down')
+                      }>
+                      <DownvoteIcon
+                        size="xs"
+                        style={{
+                          color:
+                            viewerVote === 'down'
+                              ? t.palette.negative_500
+                              : t.atoms.text_contrast_medium.color,
+                        }}
+                      />
+                    </Pressable>
+                  </View>
+                ) : null}
+                {onReply ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={l`Reply to comment`}
+                    hitSlop={6}
+                    onPress={onReply}>
+                    <Text
+                      style={[
+                        a.text_xs,
+                        a.font_semi_bold,
+                        t.atoms.text_contrast_medium,
+                      ]}>
+                      <Trans>Reply</Trans>
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
             ) : null}
           </View>
         ) : null}
