@@ -601,9 +601,10 @@ export function PostThread({
     return thread.state.view === 'reader'
       ? buildReaderThread(thread.data.items, {
           isPlainText: item => isPlainTextPart(item, renderBridgedHtml),
+          preferredUri: uri,
         })
       : null
-  }, [thread.state.view, thread.data.items, renderBridgedHtml])
+  }, [thread.state.view, thread.data.items, renderBridgedHtml, uri])
   const sourceItems = reader?.items ?? thread.data.items
   const readerParts = reader?.parts ?? NO_PARTS
   const readerTotal = getReaderThreadCount(readerParts)
@@ -793,7 +794,13 @@ export function PostThread({
         return (
           <ThreadItemReadMore
             item={item}
-            view={thread.state.view === 'tree' ? 'tree' : 'linear'}
+            view={
+              readerParts.length > 0
+                ? 'reader'
+                : thread.state.view === 'tree'
+                  ? 'tree'
+                  : 'linear'
+            }
           />
         )
       } else if (item.type === 'readMoreUp') {

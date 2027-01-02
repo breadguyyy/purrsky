@@ -66,6 +66,7 @@ export function hasReaderThread(items: ThreadItem[]): boolean {
   if (!anchor) return false
   return (
     getReaderRoot(items) !== anchor.uri ||
+    (anchor.value.opThreadPostCount ?? 0) > 1 ||
     items.some(
       item =>
         item.type === 'threadPost' &&
@@ -96,10 +97,27 @@ export type ReaderBlockItem = {
 
 export type ReaderItem = ThreadItem | ReaderBlockItem
 
+function subtreeContainsUri(
+  items: ThreadItem[],
+  startIndex: number,
+  targetUri: string,
+): boolean {
+  const root = items[startIndex]
+  if (!root || !('depth' in root)) return false
+  if (root.type === 'threadPost' && root.uri === targetUri) return true
+  for (let i = startIndex + 1; i < items.length; i++) {
+    const item = items[i]
+    if (!('depth' in item)) continue
+    if (item.depth <= root.depth) break
+    if (item.type === 'threadPost' && item.uri === targetUri) return true
+  }
+  return false
+}
+
 /**
  * Transforms linear thread items into the reader view: the anchor (rendered
- * as just its author header) and the author's contiguous self-thread below
- * it become blocks of post bodies, so a multi-part thread reads as one post.
+ * as just its author header) and the author's self-thread below it become
+ * blocks of post bodies, so a multi-part thread reads as one post.
  * Interactions live in a floating bar for whichever post has focus.
  *
  * Items before the anchor (parents) pass through unchanged. If no chain is
@@ -109,12 +127,18 @@ export function buildReaderThread(
   items: ThreadItem[],
   {
     isPlainText = () => false,
+    preferredUri,
   }: {
     /**
      * Whether a post is plain text that can merge with its neighbours into
      * one text run.
      */
     isPlainText?: (item: ThreadPostItem) => boolean
+    /**
+     * Originally opened post URI. When a self-thread branches, prefer the
+     * branch containing this post.
+     */
+    preferredUri?: string
   } = {},
 ): {
   items: ReaderItem[]
@@ -131,44 +155,46 @@ export function buildReaderThread(
   const anchor = items[anchorIndex] as ThreadPostItem
   const anchorDid = anchor.value.post.author.did
 
-  /*
-   * Locate the start of the self-thread chain: a depth-1 reply by the anchor
-   * author. The appview usually serves it directly below the anchor, but
-   * depending on sort it may not be the first sibling, so scan all hydrated
-   * depth-1 replies.
-   */
-  const chainStart = items.findIndex(
-    (item, i) =>
-      i > anchorIndex &&
-      item.type === 'threadPost' &&
-      item.depth === 1 &&
-      item.value.post.author.did === anchorDid,
-  )
-  if (chainStart === -1) return noChain
+  const chain: ThreadPostItem[] = []
+  let parentIndex = anchorIndex
 
-  /*
-   * Collect the contiguous chain. Branches are served depth-first, one post
-   * per level in linear view, so the chain is a contiguous run of items each
-   * one level deeper than the last. Anything else - a tombstone, a read more
-   * link, a reply by someone else - ends the chain, and we keep only the
-   * clean prefix. Other people's replies are a tap away via "Open in thread".
-   */
-  const chain: ThreadPostItem[] = [items[chainStart] as ThreadPostItem]
-  let chainEnd = chainStart
-  for (let i = chainStart + 1; i < items.length; i++) {
-    const item = items[i]
-    const prev = chain[chain.length - 1]
-    if (
-      item.type === 'threadPost' &&
-      item.depth === prev.depth + 1 &&
-      item.value.post.author.did === anchorDid
-    ) {
-      chain.push(item)
-      chainEnd = i
-    } else {
-      break
+  while (parentIndex < items.length) {
+    const parent = items[parentIndex] as ThreadPostItem
+    const targetDepth = parent.depth + 1
+    const candidates: Array<{index: number; item: ThreadPostItem}> = []
+
+    for (let j = parentIndex + 1; j < items.length; j++) {
+      const item = items[j]
+      if (!('depth' in item)) continue
+      if (item.depth <= parent.depth) break
+      if (item.depth !== targetDepth) continue
+      if (
+        item.type !== 'threadPost' ||
+        item.value.post.author.did !== anchorDid
+      ) {
+        continue
+      }
+      const parentUri = item.value.post.record.reply?.parent?.uri
+      if (parentUri && parentUri !== parent.uri) continue
+      candidates.push({index: j, item})
     }
+
+    if (candidates.length === 0) break
+
+    let chosen = candidates[0]
+    if (candidates.length > 1) {
+      const preferredMatch = preferredUri
+        ? candidates.find(c => subtreeContainsUri(items, c.index, preferredUri))
+        : undefined
+      const opMatch = candidates.find(c => c.item.value.opThread)
+      chosen = preferredMatch ?? opMatch ?? candidates[0]
+    }
+
+    chain.push(chosen.item)
+    parentIndex = chosen.index
   }
+
+  if (chain.length === 0) return noChain
 
   const parts = [anchor, ...chain]
   const result: ReaderItem[] = items.slice(0, anchorIndex + 1)
@@ -191,14 +217,27 @@ export function buildReaderThread(
   })
 
   /*
-   * A "read more" immediately following the chain belongs to the chain's
-   * branch (sibling branches always start with a depth-1 post), so it
-   * continues the reader thread.
+   * Find a "read more" belonging to the tip of the chain so the reader can
+   * continue loading downwards even when sibling replies exist after it.
    */
-  const afterChain = items[chainEnd + 1]
+  const tip = chain[chain.length - 1]
+  let readMoreItem: ThreadItem | undefined
+  if (items[parentIndex + 1]?.type === 'readMore') {
+    readMoreItem = items[parentIndex + 1]
+  } else {
+    for (let j = parentIndex + 1; j < items.length; j++) {
+      const item = items[j]
+      if (!('depth' in item)) continue
+      if (item.depth <= tip.depth) break
+      if (item.type === 'readMore' && item.depth === tip.depth + 1) {
+        readMoreItem = item
+        break
+      }
+    }
+  }
   const lastItem = result.at(-1)
-  if (afterChain?.type === 'readMore') {
-    result.push(afterChain)
+  if (readMoreItem) {
+    result.push(readMoreItem)
   } else if (lastItem?.type === 'readerBlock') {
     lastItem.isThreadEnd = true
   }

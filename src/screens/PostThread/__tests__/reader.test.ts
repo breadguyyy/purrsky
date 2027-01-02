@@ -258,4 +258,65 @@ describe('reader threads in replies', () => {
     replyTo(anchor, other)
     expect(getReaderRoot([anchor])).toBe(anchor.uri)
   })
+
+  it('offers reader view when anchor advertises opThreadPostCount > 1', () => {
+    const anchor = post({rkey: 'anchor', depth: 0})
+    anchor.value.opThreadPostCount = 3
+    expect(hasReaderThread([anchor])).toBe(true)
+  })
+
+  it('descends past interleaved non-author replies at depth >= 2', () => {
+    const anchor = post({rkey: 'a', depth: 0})
+    const one = replyTo(post({rkey: 'b', depth: 1, opThread: true}), anchor)
+    const other = replyTo(
+      post({rkey: 'other', depth: 2, did: 'did:plc:other'}),
+      one,
+    )
+    const two = replyTo(post({rkey: 'c', depth: 2, opThread: true}), one)
+    const three = replyTo(post({rkey: 'd', depth: 3, opThread: true}), two)
+
+    const {parts} = buildReaderThread([anchor, one, other, two, three])
+    expect(parts).toEqual([anchor, one, two, three])
+  })
+
+  it('follows preferredUri when a self-thread branches', () => {
+    const anchor = post({rkey: 'a', depth: 0})
+    const branchA = replyTo(post({rkey: 'b1', depth: 1, opThread: true}), anchor)
+    const branchB = replyTo(post({rkey: 'b2', depth: 1, opThread: true}), anchor)
+    const leafB = replyTo(post({rkey: 'c2', depth: 2, opThread: true}), branchB)
+
+    const {parts} = buildReaderThread([anchor, branchA, branchB, leafB], {
+      preferredUri: leafB.uri,
+    })
+    expect(parts).toEqual([anchor, branchB, leafB])
+  })
+
+  it('retains readMore at the tip even when sibling replies exist after it', () => {
+    const anchor = post({rkey: 'a', depth: 0})
+    const one = replyTo(post({rkey: 'b', depth: 1, opThread: true}), anchor)
+    const otherChild = replyTo(
+      post({rkey: 'x', depth: 2, did: 'did:plc:other'}),
+      one,
+    )
+    const readMore: ThreadItem = {
+      type: 'readMore',
+      key: `readMore:${one.uri}`,
+      depth: 2,
+      indent: 2,
+      href: '/x',
+      moreReplies: 2,
+      skippedIndentIndices: new Set(),
+    }
+    const sibling = replyTo(
+      post({rkey: 'sib', depth: 1, did: 'did:plc:other'}),
+      anchor,
+    )
+    const {items} = buildReaderThread([anchor, one, otherChild, readMore, sibling])
+    expect(items.map(i => i.type)).toEqual([
+      'threadPost',
+      'readerBlock',
+      'readerBlock',
+      'readMore',
+    ])
+  })
 })

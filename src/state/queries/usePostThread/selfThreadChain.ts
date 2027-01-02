@@ -16,52 +16,64 @@ function isOpChainPost(
   )
 }
 
-/**
- * Locates the OP self-thread chain hanging off the response anchor: the first
- * depth-1 post by `did`, plus the contiguous one-level-deeper run
- * below it. Mirrors the chain walk in PostThread/reader.ts, but over raw
- * response items. Chain items are contiguous indices `start..end` because
- * branches are served depth-first.
- */
-function findChain(
-  thread: RawThreadItem[],
-  did: string,
-): {start: number; end: number} | undefined {
-  const start = thread.findIndex(
-    item => item.depth === 1 && isOpChainPost(item, did),
-  )
-  if (start === -1) return undefined
-  let end = start
-  while (end + 1 < thread.length) {
-    const next = thread[end + 1]
-    if (next.depth === thread[end].depth + 1 && isOpChainPost(next, did)) {
-      end++
-    } else {
-      break
-    }
+function getParentUri(item: RawThreadItem): string | undefined {
+  if (!bsky.isType(app.bsky.unspecced.defs.threadItemPost, item.value)) {
+    return undefined
   }
-  return {start, end}
+  const record = item.value.post.record as {reply?: {parent?: {uri?: string}}}
+  return record?.reply?.parent?.uri
+}
+
+/**
+ * Locates the author's self-thread chain descending from the response anchor
+ * (`depth === 0`), skipping non-author sibling replies at each level. Prefers
+ * candidates flagged `opThread === true` when multiple same-author direct
+ * children exist.
+ */
+function findChainIndices(
+  thread: RawThreadItem[],
+  anchorIndex: number,
+  did: string,
+): number[] {
+  const chainIndices: number[] = []
+  let parentIndex = anchorIndex
+
+  while (parentIndex < thread.length) {
+    const parent = thread[parentIndex]
+    const targetDepth = parent.depth + 1
+    let firstMatch = -1
+    let opMatch = -1
+
+    for (let j = parentIndex + 1; j < thread.length; j++) {
+      const candidate = thread[j]
+      if (candidate.depth <= parent.depth) break
+      if (candidate.depth !== targetDepth) continue
+      if (!isOpChainPost(candidate, did)) continue
+      const candidateParentUri = getParentUri(candidate)
+      if (candidateParentUri && candidateParentUri !== parent.uri) continue
+      if (firstMatch === -1) firstMatch = j
+      if (candidate.value.opThread && opMatch === -1) {
+        opMatch = j
+        break
+      }
+    }
+
+    const nextIndex = opMatch !== -1 ? opMatch : firstMatch
+    if (nextIndex === -1) break
+    chainIndices.push(nextIndex)
+    parentIndex = nextIndex
+  }
+
+  return chainIndices
 }
 
 /**
  * The endpoint caps the depth served per request, and linear-shaped fetches
  * descend the OP self-thread one level per post, so a long enough
- * self-thread arrives truncated. When the chain ends at the depth cap,
- * refetch anchored at the deepest post and splice the continuation into the
- * response, repeating until the chain ends naturally or `maxFetches` is
- * reached.
- *
- * The cap is whatever the server actually enforces, which can be lower than
- * the requested `below` (the appview currently clamps to 10 despite the
- * lexicon allowing 20), so truncation is detected structurally: a chain tip
- * with no hydrated child sat at the cap, while a tip followed by any
- * hydrated child - another author's reply, a tombstone - ended for real.
- *
- * The splice keeps the response linear-shaped (depth-first, depths made
- * absolute), so downstream traversal and the reader transform are unaware of
- * the stitching. The old tip's `moreReplies` is decremented since its chain
- * continuation is now present in the response - reader seam counts rely on
- * that value being exact, see `createSeam` in PostThread/reader.ts.
+ * self-thread arrives truncated. When the chain ends at the depth cap (or has
+ * unhydrated replies under its tip alongside non-author replies), refetch
+ * anchored at the deepest post and splice the continuation into the response,
+ * repeating until the chain ends naturally or `maxFetches` is reached.
  */
 export async function extendSelfThreadChain({
   thread,
@@ -73,38 +85,46 @@ export async function extendSelfThreadChain({
   /** Fetches more levels anchored at the given post, without parents. */
   fetchBelow: (anchorUri: string) => Promise<RawThreadItem[]>
 }): Promise<RawThreadItem[]> {
-  const anchor = thread.find(item => item.depth === 0)
-  if (
-    !anchor ||
-    !bsky.isType(app.bsky.unspecced.defs.threadItemPost, anchor.value)
-  ) {
+  const anchorIndex = thread.findIndex(item => item.depth === 0)
+  if (anchorIndex === -1) return thread
+  const anchor = thread[anchorIndex]
+  if (!bsky.isType(app.bsky.unspecced.defs.threadItemPost, anchor.value)) {
     return thread
   }
   const did = anchor.value.post.author.did
 
-  const chain = findChain(thread, did)
-  if (!chain) return thread
+  const initialChain = findChainIndices(thread, anchorIndex, did)
+  if (initialChain.length === 0) return thread
 
   let result = thread
-  let tipIndex = chain.end
-  let tipMaybeTruncated = !hasHydratedChild(thread, chain.end)
+  let tipIndex = initialChain[initialChain.length - 1]
 
-  for (let i = 0; i < maxFetches && tipMaybeTruncated; i++) {
+  for (let i = 0; i < maxFetches; i++) {
     const tip = result[tipIndex]
-    const tipValue = tip.value
-    if (!bsky.isType(app.bsky.unspecced.defs.threadItemPost, tipValue)) break
-    if (tipValue.moreReplies === 0 && (tipValue.post.replyCount ?? 0) === 0) {
-      // the tip has no replies at all, so there is nothing to extend
+    const tipValue = tip?.value
+    if (!tip || !bsky.isType(app.bsky.unspecced.defs.threadItemPost, tipValue)) {
+      break
+    }
+    const hydratedChild = hasHydratedChild(result, tipIndex)
+    const shouldFetch =
+      tipValue.moreReplies > 0 ||
+      (!hydratedChild && (tipValue.post.replyCount ?? 0) > 0)
+    if (!shouldFetch) {
       break
     }
 
     const continuation = await fetchBelow(tip.uri)
-    const contChain = findChain(continuation, did)
-    if (!contChain) break
+    const contAnchorIndex = continuation.findIndex(item => item.depth === 0)
+    if (contAnchorIndex === -1) break
+    const contIndices = findChainIndices(continuation, contAnchorIndex, did)
+    if (contIndices.length === 0) break
 
-    const contItems = continuation
-      .slice(contChain.start, contChain.end + 1)
+    const contItems = contIndices
+      .map(idx => continuation[idx])
+      .filter(item => item.uri !== tip.uri)
       .map(item => ({...item, depth: item.depth + tip.depth}))
+    if (contItems.length === 0) break
+
     const settledTip: RawThreadItem = {
       ...tip,
       value: {
@@ -119,7 +139,6 @@ export async function extendSelfThreadChain({
       ...result.slice(tipIndex + 1),
     ]
     tipIndex += contItems.length
-    tipMaybeTruncated = !hasHydratedChild(continuation, contChain.end)
   }
 
   return result

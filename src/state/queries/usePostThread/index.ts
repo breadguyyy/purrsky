@@ -107,9 +107,14 @@ export function usePostThread({
       const placeholder = getThreadPlaceholder(qc, anchor!)
       const data = await client.call(app.bsky.unspecced.getPostThreadV2, {
         anchor: anchor! as AtUriString,
-        branchingFactor: apiView === 'linear' ? LINEAR_VIEW_BF : TREE_VIEW_BF,
+        branchingFactor:
+          view === 'reader'
+            ? READER_VIEW_BF
+            : apiView === 'linear'
+              ? LINEAR_VIEW_BF
+              : TREE_VIEW_BF,
         below,
-        sort: sort,
+        sort: view === 'reader' ? 'oldest' : sort,
       })
 
       if (view === 'reader') {
@@ -122,8 +127,8 @@ export function usePostThread({
                 anchor: anchorUri as AtUriString,
                 above: false,
                 below,
-                branchingFactor: LINEAR_VIEW_BF,
-                sort,
+                branchingFactor: READER_VIEW_BF,
+                sort: 'oldest',
               },
             )
             return continuation.thread || []
