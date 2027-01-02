@@ -83,6 +83,12 @@ jest.mock('#/features/events/url', () => ({
   eventFromRefs: () => undefined,
   parseEventUrl: () => undefined,
 }))
+jest.mock('#/features/forums/components/ForumEmbed', () => ({
+  ForumEmbed: () => null,
+}))
+jest.mock('#/features/forums/url', () => ({
+  parseForumUrl: () => undefined,
+}))
 jest.mock('#/components/PostTags', () => ({
   PostTags: () => null,
 }))

@@ -173,6 +173,9 @@ import {ColibriThreadScreen} from '#/features/colibri/screens/ColibriThreadScree
 import {DriveEditorScreen} from '#/features/drive/screens/DriveEditorScreen'
 import {DriveItemScreen} from '#/features/drive/screens/DriveItemScreen'
 import {DriveScreen} from '#/features/drive/screens/DriveScreen'
+import {ForumCommunityScreen} from '#/features/forums/screens/ForumCommunityScreen'
+import {ForumsHomeScreen} from '#/features/forums/screens/ForumsHomeScreen'
+import {ForumThreadScreen} from '#/features/forums/screens/ForumThreadScreen'
 import {HomeScreen} from '#/features/followingV2/home'
 import {OutletDirectoryScreen} from '#/features/frontpages/directory'
 import {FrontpageScreen} from '#/features/frontpages/FrontpageScreen'
@@ -537,6 +540,21 @@ function commonScreens(Stack: typeof Flat, unreadCountLabel?: string) {
         name="DriveItem"
         getComponent={() => DriveItemScreen}
         options={{title: title(msg`File`)}}
+      />
+      <Stack.Screen
+        name="Forums"
+        getComponent={() => ForumsHomeScreen}
+        options={{title: title(msg`Forums`)}}
+      />
+      <Stack.Screen
+        name="ForumCommunity"
+        getComponent={() => ForumCommunityScreen}
+        options={{title: title(msg`Community`)}}
+      />
+      <Stack.Screen
+        name="ForumThread"
+        getComponent={() => ForumThreadScreen}
+        options={{title: title(msg`Thread`)}}
       />
       <Stack.Screen
         name="EmojiPack"

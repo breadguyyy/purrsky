@@ -69,6 +69,9 @@ import {
   Bookmark_Filled_Corner0_Rounded as BookmarkFilledIcon,
   Bookmark_Stroke2_Corner0_Rounded as BookmarkIcon,
 } from '#/components/icons/Bookmark'
+import {
+  Bubbles_Stroke2_Corner2_Rounded as ForumsIcon,
+} from '#/components/icons/Bubble'
 import {BulletList_Stroke2_Corner0_Rounded as ListIcon} from '#/components/icons/BulletList'
 import {Earth_Stroke2_Corner0_Rounded as EarthIcon} from '#/components/icons/Earth'
 import {Folder_Stroke2_Corner0_Rounded as DriveIcon} from '#/components/icons/Folder'
@@ -439,6 +442,17 @@ let DrawerContent = ({
     setDrawerOpen(false)
   }, [navigation, setDrawerOpen, ax])
 
+  const onPressForums = useCallback(() => {
+    ax.metric('nav:click', {item: 'forums', surface: 'drawer'})
+    navigation.dispatch(
+      getCommonNavigationAction(
+        {name: 'Forums', params: undefined},
+        navigation.getState(),
+      ),
+    )
+    setDrawerOpen(false)
+  }, [navigation, setDrawerOpen, ax])
+
   const onPressNews = useCallback(() => {
     ax.metric('nav:click', {item: 'news', surface: 'drawer'})
     navigation.dispatch(
@@ -529,6 +543,7 @@ let DrawerContent = ({
             <HomeMenuItem isActive={isAtHome} onPress={onPressHome} />
             {TILES_AVAILABLE && <AppsMenuItem onPress={onPressApps} />}
             <DriveMenuItem onPress={onPressDrive} />
+            <ForumsMenuItem onPress={onPressForums} />
             <NewsMenuItem onPress={onPressNews} />
             <ChatMenuItem isActive={isAtMessages} onPress={onPressMessages} />
             <NotificationsMenuItem
@@ -861,6 +876,23 @@ let DriveMenuItem = ({onPress}: {onPress: () => void}): React.ReactNode => {
   )
 }
 DriveMenuItem = memo(DriveMenuItem)
+
+let ForumsMenuItem = ({onPress}: {onPress: () => void}): React.ReactNode => {
+  const {t: l} = useLingui()
+  const t = useTheme()
+
+  return (
+    <MenuItem
+      icon={<ForumsIcon style={[t.atoms.text]} width={iconWidth} />}
+      label={l({
+        message: 'Forums',
+        context: 'link to ATProto community forums',
+      })}
+      onPress={onPress}
+    />
+  )
+}
+ForumsMenuItem = memo(ForumsMenuItem)
 
 let NewsMenuItem = ({onPress}: {onPress: () => void}): React.ReactNode => {
   const {t: l} = useLingui()

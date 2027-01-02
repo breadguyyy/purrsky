@@ -63,6 +63,8 @@ import {PackEmbed} from '#/features/bluemoji/packs/PackEmbed'
 import {isEmojiPackEmbed} from '#/features/bluemoji/packs/util'
 import {EventEmbed} from '#/features/events/components/EventEmbed'
 import {eventFromRefs, parseEventUrl} from '#/features/events/url'
+import {ForumEmbed} from '#/features/forums/components/ForumEmbed'
+import {parseForumUrl} from '#/features/forums/url'
 import {TileEmbed} from '#/features/tiles/components/TileEmbed'
 import {getTileRef} from '#/features/tiles/record'
 import {TokimekiPollEmbed} from '#/features/tokimeki/components/TokimekiPollEmbed'
@@ -307,6 +309,22 @@ function MediaEmbed({
             activeStyle={[a.mt_sm]}>
             <EventEmbed
               eventRef={eventRef}
+              link={embed.view.external}
+              onOpen={rest.onOpen}
+              style={[a.mt_sm, rest.style]}
+            />
+          </ContentHider>
+        )
+      }
+      const forumTarget = parseForumUrl(embed.view.external.uri)
+      if (forumTarget) {
+        return (
+          <ContentHider
+            modui={rest.moderation?.ui('contentMedia')}
+            hiddenPreview={<HiddenAttachmentPreview embed={embed} />}
+            activeStyle={[a.mt_sm]}>
+            <ForumEmbed
+              target={forumTarget}
               link={embed.view.external}
               onOpen={rest.onOpen}
               style={[a.mt_sm, rest.style]}

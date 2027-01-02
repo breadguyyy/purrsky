@@ -5,6 +5,9 @@ import {Embed, PostEmbedViewContext} from './index'
 jest.mock('#/features/events/components/EventEmbed', () => ({
   EventEmbed: () => null,
 }))
+jest.mock('#/features/forums/components/ForumEmbed', () => ({
+  ForumEmbed: () => null,
+}))
 jest.mock('#/Navigation', () => ({}))
 jest.mock('#/lib/hooks/useIntentHandler', () => ({
   useGroupChatJoinIntent: () => () => false,

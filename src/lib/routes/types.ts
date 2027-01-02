@@ -53,6 +53,17 @@ export type CommonNavigatorParams = {
    * of the author's repos holds it: the space's, or the public one.
    */
   DriveItem: {name: string; rkey: string; private?: boolean | '1'}
+  /** Agnostic ATProto forums prototype (`features/forums`). */
+  Forums: undefined
+  ForumCommunity: {provider: string; community: string; host?: string}
+  ForumThread: {
+    provider: string
+    community: string
+    author: string
+    rkey: string
+    host?: string
+    postUri?: string
+  }
   NewsFeed: undefined
   NewsSettings: undefined
   Frontpage: {name?: string; view?: 'conversation'}
